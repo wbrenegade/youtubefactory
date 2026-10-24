@@ -1,0 +1,50 @@
+/* Phase 16 SaaS shell. Reuses the dark tokens from ../styles.css. */
+.env-banner{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:6px 16px;background:repeating-linear-gradient(45deg,#3a2a08,#3a2a08 10px,#2f2207 10px,#2f2207 20px);color:#ffdf8f;font-size:11px;font-weight:700;letter-spacing:.4px}
+.env-banner b{background:#ffdf8f;color:#2a1d02;padding:1px 6px;border-radius:4px}.env-maint{color:#ffb4b4}
+.pub{min-height:100vh;background:var(--bg);color:var(--text)}
+.pub-nav{display:flex;justify-content:space-between;align-items:center;padding:16px 28px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.pub-nav nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px}.pub-nav .brand{margin:0}
+.hero{max-width:880px;margin:0 auto;padding:72px 20px 40px;text-align:center}.hero h1{font-size:40px;letter-spacing:-1.2px;margin:0 0 16px}
+.hero p{font-size:16px;color:#b8bcc2;line-height:1.6}.hero-actions{display:flex;gap:10px;justify-content:center;margin:24px 0 12px}.hero small{color:#868b94}
+.pub-section{max-width:1100px;margin:0 auto;padding:40px 20px}.pub-section h2{font-size:24px;margin:0 0 18px}
+.how{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:0;list-style:none;counter-reset:s}
+.how li{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);display:grid;gap:6px}.how span{color:#a2a7ae;font-size:12px}
+.feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.feature-grid div{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
+.feature-grid p{color:#a2a7ae;font-size:12px;line-height:1.5}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.plan-card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--panel);display:flex;flex-direction:column;gap:10px}
+.plan-card.current{border-color:#4b6230}.plan-price{font-size:22px}.plan-card ul{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:12px;color:#c9ccd2}
+.plan-card li{display:flex;gap:6px;align-items:center}.plan-card li svg{color:var(--lime)}
+.faq details{border-bottom:1px solid var(--line);padding:12px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{color:#a2a7ae}
+.pub-footer{display:flex;gap:18px;justify-content:center;padding:28px;border-top:1px solid var(--line);color:#868b94;font-size:12px;flex-wrap:wrap}
+.auth-card{max-width:420px;margin:60px auto;padding:28px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.auth-card h1{margin:0 0 18px;font-size:22px}.form-stack{display:flex;flex-direction:column;gap:12px}
+.form-stack label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#c9ccd2}
+.form-stack input,.form-stack select,.form-stack textarea,.create-step select,.row select,.channel-tile select{height:36px;border:1px solid #363941;background:#1b1d22;border-radius:8px;color:#e6e8e9;padding:0 10px;font-size:13px}
+.form-stack textarea{height:auto;padding:8px 10px}.muted{color:#868b94;font-size:12px}
+.ok-box,.info-box,.warn-box{padding:10px 12px;border-radius:9px;font-size:12px}.ok-box{background:#16241a;border:1px solid #2c4a32;color:#bfe8c8}
+.info-box{background:#151a23;border:1px solid #26324a;color:#b4c7e8}.warn-box{background:#231d12;border:1px solid #5b4a2a;color:#f1d7a4}
+.legal{max-width:760px;margin:0 auto;padding:40px 20px}.legal h2{font-size:16px;margin:24px 0 6px}.legal p{color:#c4c8ce;line-height:1.6}
+.draft-flag{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:9px;background:#2a1414;border:1px solid #5b2a2a;color:#ffc4c4;font-weight:700;font-size:12px}
+.saas-loading{padding:40px;display:flex;gap:10px;align-items:center;color:#a2a7ae}
+.saas-shell{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100vh - 28px)}
+.saas-side{border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:14px;background:var(--sidebar)}
+.saas-side nav{display:flex;flex-direction:column;gap:3px}.saas-side .nav-link.admin{color:#f0c98a}
+.saas-side-foot{margin-top:auto;display:grid;gap:4px;font-size:11px;color:#868b94}
+.saas-main{padding:24px 28px;display:flex;flex-direction:column;gap:14px;min-width:0}.saas-main h1{margin:0;font-size:24px}
+.saas-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.saas-grid .span-2{grid-column:span 2}
+.create-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}.create-step{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #22252a;font-size:13px}.row em{margin-left:auto;font-style:normal;color:#9ca1a9;font-size:11px}
+.row-link{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #22252a;font-size:13px}.row-link em{margin-left:auto;font-style:normal;color:#9ca1a9;font-size:11px}
+.job-card{display:grid;gap:10px;padding:12px;border:1px solid #24272d;border-radius:10px;margin-bottom:10px}
+.notif{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid #22252a}.notif small{color:#9ca1a9}.notif.read{opacity:.6}
+.saas-video{width:100%;border-radius:10px;background:#000}.billing-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.billing-facts span{display:block;font-size:10px;color:#868b94}.beta{font-size:11px;background:#2a1f3d;color:#cdb6ff;border-radius:6px;padding:2px 7px;vertical-align:middle}
+.day-row{display:flex;gap:6px}.day-row button{height:32px;min-width:44px;border:1px solid #363941;background:#1b1d22;color:#c9ccd2;border-radius:8px;cursor:pointer}
+.day-row button.on{background:#2d3a1f;border-color:#4b6230;color:var(--lime)}
+.onboard{max-width:900px;display:grid;gap:14px}.onboard-steps{display:flex;gap:8px;flex-wrap:wrap;font-size:11px}
+.onboard-steps span{padding:6px 10px;border-radius:8px;border:1px solid #24272d;color:#868b94;display:flex;gap:5px;align-items:center}
+.onboard-steps .cur{border-color:#4b6230;color:#eef6df}.onboard-steps .done{color:#b9c6a8}.onboard-body{display:grid;gap:14px}
+@media(max-width:900px){.saas-shell{grid-template-columns:1fr}.saas-side{flex-direction:row;flex-wrap:wrap}.saas-side nav{flex-direction:row;flex-wrap:wrap}
+  .saas-grid,.create-steps,.plan-grid,.feature-grid,.how{grid-template-columns:1fr}.saas-grid .span-2{grid-column:auto}.hero h1{font-size:28px}}
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}.checklist li{display:flex;gap:6px;align-items:center}.checklist li.ok{color:#bfe8c8}.checklist li.bad{color:#f1b4a4}.attempt{border-top:1px solid #22252a;padding:8px 0;display:grid;gap:4px}.kpi small{display:block;color:#9ca1a9;font-size:11px}

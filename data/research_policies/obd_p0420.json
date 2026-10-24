@@ -1,0 +1,41 @@
+{
+  "note": "Topic layer for OBD2 code P0420. Questions are search intents the video must answer; none of them is assumed true. Only fetched, quote-verified text becomes evidence.",
+  "questions_mode": "replace",
+  "questions": [
+    {"id": "definition", "section": "what_it_means", "required": true, "intent": "what P0420 (catalyst system efficiency below threshold, bank 1) officially means"},
+    {"id": "not_proof", "section": "what_it_does_not_prove", "required": true, "intent": "whether a P0420 code alone proves the catalytic converter has failed"},
+    {"id": "o2_monitor", "section": "how_the_system_decides", "required": true, "intent": "how upstream and downstream oxygen sensor signals are used by the catalyst efficiency monitor"},
+    {"id": "exhaust_leaks", "section": "possible_causes", "required": true, "intent": "exhaust leaks as a cause of P0420 or a diagnostic confounder"},
+    {"id": "sensor_wiring", "section": "possible_causes", "required": true, "intent": "oxygen sensor and wiring problems that can set or mimic P0420"},
+    {"id": "engine_problems", "section": "possible_causes", "required": true, "intent": "engine operating problems (misfire, fuel mixture, oil or coolant consumption) that damage or affect catalyst efficiency"},
+    {"id": "misdiagnosis", "section": "what_it_does_not_prove", "required": true, "intent": "why replacing the catalytic converter without diagnosis can be a misdiagnosis or lead to repeat failure"},
+    {"id": "checks", "section": "checks_before_replacing", "required": true, "intent": "diagnostic checks to perform before replacing the catalytic converter for P0420"},
+    {"id": "vehicle_specific", "section": "vehicle_specific_limits", "required": false, "intent": "which P0420 test procedures, sensor values and monitor conditions are vehicle-specific"},
+    {"id": "pro_help", "section": "when_to_get_help", "required": false, "intent": "when professional diagnosis, warranty coverage or manufacturer service information is appropriate for P0420"}
+  ],
+  "coverage_categories": [
+    {"id": "A", "label": "What P0420 means", "questions": ["definition"], "critical": true},
+    {"id": "B", "label": "What the code does NOT prove by itself", "questions": ["not_proof"], "critical": true},
+    {"id": "C", "label": "Catalyst monitoring vs upstream/downstream sensor information (general level)", "questions": ["o2_monitor"], "critical": false},
+    {"id": "D", "label": "Exhaust leaks as a diagnostic consideration", "questions": ["exhaust_leaks"], "critical": false},
+    {"id": "E", "label": "Sensor/wiring faults and related diagnostic considerations", "questions": ["sensor_wiring"], "critical": false},
+    {"id": "F", "label": "Engine operating problems that affect or damage the catalyst", "questions": ["engine_problems"], "critical": false},
+    {"id": "G", "label": "Why replacing the converter without diagnosis can be wrong", "questions": ["misdiagnosis"], "critical": false},
+    {"id": "H", "label": "Reasonable checks before replacing parts", "questions": ["checks"], "critical": true},
+    {"id": "I", "label": "Vehicle-specific procedures/specifications identified as vehicle-specific", "questions": ["vehicle_specific"], "critical": true, "kind": "vehicle_specific_segregation"},
+    {"id": "J", "label": "When manufacturer service information / professional diagnosis is appropriate", "questions": ["pro_help"], "critical": false}
+  ],
+  "focus_terms": ["P0420"],
+  "gap_search_hints": {
+    "A": "a page that states in general terms (not for one manufacturer's vehicles) what OBD2 code P0420 / 'Catalyst System Efficiency Below Threshold (Bank 1)' means: e.g. a component manufacturer's technical article (Bosch, Denso, NGK/NTK, Walker/Tenneco, Delphi), a state emissions or I/M program FAQ, a technical college course page, or a professional repair publication. Avoid single-vehicle service bulletins, spec books and forums.",
+    "B": "a general technical source stating that a catalyst efficiency code does not by itself prove the converter has failed.",
+    "H": "a general technical source listing checks to perform before replacing a catalytic converter."
+  },
+  "priority_search_domains": [
+    "epa.gov", "arb.ca.gov", "nhtsa.gov", "ecfr.gov", "boschautoparts.com", "bosch-mobility.com", "denso.com", "densoautoparts.com",
+    "ngksparkplugs.com", "ngk.com", "ntk.com", "ngkntk.com", "walkerexhaust.com", "tenneco.com", "drivparts.com", "delphiautoparts.com",
+    "snapon.com", "picoauto.com", "standardbrand.com", "acdelco.com", "motorcraftservice.com", "mahle.com"
+  ],
+  "keywords": ["p0420", "catalyst", "catalytic", "converter", "oxygen sensor", "o2 sensor", "downstream", "upstream", "rear sensor", "monitor", "efficiency", "oxygen storage"],
+  "trusted_search_domains_extra": ["arb.ca.gov", "epa.gov", "walkerexhaust.com", "drivparts.com", "ngksparkplugs.com", "boschautoparts.com", "densoautoparts.com"]
+}

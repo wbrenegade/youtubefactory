@@ -1,0 +1,189 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://example.invalid/test-only",
+      "domain": "example.invalid",
+      "tier": 1,
+      "status": "ok",
+      "title": "TEST ONLY FIXTURE SOURCE (not a real source)",
+      "fetched_at": "",
+      "sha256": "",
+      "chars": 0,
+      "snapshot": "",
+      "error": ""
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "text": "Most people think a purring cat is a happy cat.",
+      "source_id": "S1",
+      "quote": "Most people think a purring cat is a happy cat.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "But purring is not only a happy sound.",
+      "source_id": "S1",
+      "quote": "But purring is not only a happy sound.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C3",
+      "text": "Muscles in the throat move quickly as the cat breathes in and out.",
+      "source_id": "S1",
+      "quote": "Muscles in the throat move quickly as the cat breathes in and out.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C4",
+      "text": "The cat breathes in, the throat muscles move, and the cat breathes out, still purring.",
+      "source_id": "S1",
+      "quote": "The cat breathes in, the throat muscles move, and the cat breathes out, still purring.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C5",
+      "text": "Cats purr when feeling calm, when asking for food, and sometimes when feeling stressed.",
+      "source_id": "S1",
+      "quote": "Cats purr when feeling calm, when asking for food, and sometimes when feeling stressed.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C6",
+      "text": "Kittens also purr with their mother.",
+      "source_id": "S1",
+      "quote": "Kittens also purr with their mother.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C7",
+      "text": "Newborn kittens purr while nursing.",
+      "source_id": "S1",
+      "quote": "Newborn kittens purr while nursing.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C8",
+      "text": "As they grow, purring signals contact, and purring has many uses for adult cats.",
+      "source_id": "S1",
+      "quote": "As they grow, purring signals contact, and purring has many uses for adult cats.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C9",
+      "text": "Cats purr at home, at the vet, and on a lap, so purring happens in calm and stressful places.",
+      "source_id": "S1",
+      "quote": "Cats purr at home, at the vet, and on a lap, so purring happens in calm and stressful places.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C10",
+      "text": "To read a purr, look at the whole cat.",
+      "source_id": "S1",
+      "quote": "To read a purr, look at the whole cat.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C11",
+      "text": "A relaxed cat has soft eyes and a loose body.",
+      "source_id": "S1",
+      "quote": "A relaxed cat has soft eyes and a loose body.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C12",
+      "text": "A stressed cat has wide eyes and a tense body.",
+      "source_id": "S1",
+      "quote": "A stressed cat has wide eyes and a tense body.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C13",
+      "text": "A simple rule: a purr is a message, not a mood.",
+      "source_id": "S1",
+      "quote": "A simple rule: a purr is a message, not a mood.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why cats purr",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,435 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "topic": "Why the sky is blue",
+  "scene_count": 7,
+  "estimated_seconds": 51.9,
+  "average_scene_seconds": 7.4,
+  "chapters": [
+    {
+      "index": 0,
+      "title": "A simple question",
+      "kind": "hook"
+    },
+    {
+      "index": 1,
+      "title": "Light meets air",
+      "kind": "cause"
+    },
+    {
+      "index": 2,
+      "title": "A common myth",
+      "kind": "mistakes"
+    },
+    {
+      "index": 3,
+      "title": "The takeaway",
+      "kind": "ending"
+    }
+  ],
+  "unsupported_visuals": [],
+  "warnings": [],
+  "renderer_supported_types": [
+    "before_after",
+    "bullet_list",
+    "callout",
+    "cause_effect",
+    "charging_system",
+    "checklist",
+    "comparison",
+    "concept_illustration",
+    "diagnostic_path",
+    "flow",
+    "fullscreen_headline",
+    "hierarchy",
+    "icon_grid",
+    "image_placeholder",
+    "labeled_diagram",
+    "map_callout",
+    "overnight_failure",
+    "parasitic_draw",
+    "process_flow",
+    "quote_card",
+    "safety_warning",
+    "sequence",
+    "simple_chart",
+    "statistic_card",
+    "summary_flow",
+    "timeline",
+    "weak_battery"
+  ],
+  "scenes": [
+    {
+      "narration": "Sunlight looks white, yet the sky looks blue. Where does the blue come from?",
+      "claim_ids": [
+        "C1",
+        "C2"
+      ],
+      "sentences": [
+        {
+          "text": "Sunlight looks white, yet the sky looks blue.",
+          "type": "technical",
+          "claim_ids": [
+            "C1"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Where does the blue come from?",
+          "type": "technical",
+          "claim_ids": [
+            "C2"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Look Up on a Clear Day",
+      "subhead": "The question",
+      "captions": [
+        "Sunlight looks white, yet the sky looks blue.",
+        "Where does the blue come from?"
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "concept_illustration",
+        "statement": "Sunlight looks white, yet the sky looks blue.",
+        "icons": [
+          "bulb",
+          "gauge"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 0,
+        "count": 4,
+        "title": "A simple question",
+        "kind": "hook",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE QUESTION · 1/4",
+      "id": "scene_001",
+      "visual_type": "concept_illustration",
+      "visual_instructions": "Concept Illustration: {\"statement\": \"Sunlight looks white, yet the sky looks blue.\", \"icons\": [\"bulb\", \"gauge\"]}",
+      "estimated_seconds": 6.3
+    },
+    {
+      "narration": "White sunlight is a mix of colors, including red light, green light and blue light.",
+      "claim_ids": [
+        "C3"
+      ],
+      "sentences": [
+        {
+          "text": "White sunlight is a mix of colors, including red light, green light and blue light.",
+          "type": "technical",
+          "claim_ids": [
+            "C3"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "White Light Is a Mix",
+      "subhead": "Why it happens",
+      "captions": [
+        "White sunlight is a mix of colors, including red light, green light and blue light."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "hierarchy",
+        "root": "White sunlight",
+        "children": [
+          "Red light",
+          "Green light",
+          "Blue light"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Light meets air",
+        "kind": "cause",
+        "start": 0.0,
+        "end": 0.2727
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_002",
+      "visual_type": "hierarchy",
+      "visual_instructions": "Hierarchy: {\"root\": \"White sunlight\", \"children\": [\"Red light\", \"Green light\", \"Blue light\"]}",
+      "estimated_seconds": 6.7
+    },
+    {
+      "narration": "When sunlight hits tiny air molecules, blue light scatters more than red light. That scattered blue reaches your eyes from every part of the sky.",
+      "claim_ids": [
+        "C4",
+        "C5"
+      ],
+      "sentences": [
+        {
+          "text": "When sunlight hits tiny air molecules, blue light scatters more than red light.",
+          "type": "technical",
+          "claim_ids": [
+            "C4"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "That scattered blue reaches your eyes from every part of the sky.",
+          "type": "technical",
+          "claim_ids": [
+            "C5"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Air Scatters Blue More",
+      "subhead": "Why it happens",
+      "captions": [
+        "When sunlight hits tiny air molecules, blue light scatters more than red light.",
+        "That scattered blue reaches your eyes from every part of the sky."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "cause_effect",
+        "nodes": [
+          {
+            "text": "Sunlight hits tiny air molecules"
+          },
+          {
+            "text": "Blue light scatters more"
+          },
+          {
+            "text": "Scattered blue reaches your eyes"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Light meets air",
+        "kind": "cause",
+        "start": 0.2727,
+        "end": 0.7273
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_003",
+      "visual_type": "cause_effect",
+      "visual_instructions": "Cause Effect (flow layout): Sunlight hits tiny air molecules -> Blue light scatters more -> Scattered blue reaches your eyes",
+      "estimated_seconds": 11.2
+    },
+    {
+      "narration": "Blue light has shorter waves. Shorter waves scatter more, and red light has longer waves.",
+      "claim_ids": [
+        "C6",
+        "C7"
+      ],
+      "sentences": [
+        {
+          "text": "Blue light has shorter waves.",
+          "type": "technical",
+          "claim_ids": [
+            "C6"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Shorter waves scatter more, and red light has longer waves.",
+          "type": "technical",
+          "claim_ids": [
+            "C7"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Shorter Waves Scatter More",
+      "subhead": "Why it happens",
+      "captions": [
+        "Blue light has shorter waves.",
+        "Shorter waves scatter more, and red light has longer waves."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "statistic_card",
+        "value": "Blue",
+        "label": "Shorter waves scatter more",
+        "detail": "Red light has longer waves"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Light meets air",
+        "kind": "cause",
+        "start": 0.7273,
+        "end": 1.0
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_004",
+      "visual_type": "statistic_card",
+      "visual_instructions": "Statistic card: Blue - Shorter waves scatter more",
+      "estimated_seconds": 6.7
+    },
+    {
+      "narration": "A common myth says the sky reflects the ocean. A better idea is that air scatters sunlight.",
+      "claim_ids": [
+        "C8",
+        "C9"
+      ],
+      "sentences": [
+        {
+          "text": "A common myth says the sky reflects the ocean.",
+          "type": "technical",
+          "claim_ids": [
+            "C8"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "A better idea is that air scatters sunlight.",
+          "type": "technical",
+          "claim_ids": [
+            "C9"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Not a Reflection",
+      "subhead": "Common mistakes",
+      "captions": [
+        "A common myth says the sky reflects the ocean.",
+        "A better idea is that air scatters sunlight."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "comparison",
+        "left": {
+          "title": "Myth",
+          "items": [
+            "The sky reflects the ocean"
+          ]
+        },
+        "right": {
+          "title": "Better idea",
+          "items": [
+            "Air scatters sunlight"
+          ]
+        }
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "A common myth",
+        "kind": "mistakes",
+        "start": 0.0,
+        "end": 0.5
+      },
+      "kicker": "AVOID THIS · 3/4",
+      "id": "scene_005",
+      "visual_type": "comparison",
+      "visual_instructions": "Two-column comparison: 'Myth' vs 'Better idea', items reveal in order.",
+      "estimated_seconds": 7.6
+    },
+    {
+      "narration": "At sunset the sun sits low, so light crosses more air. Blue scatters away and red remains.",
+      "claim_ids": [
+        "C10",
+        "C11"
+      ],
+      "sentences": [
+        {
+          "text": "At sunset the sun sits low, so light crosses more air.",
+          "type": "technical",
+          "claim_ids": [
+            "C10"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Blue scatters away and red remains.",
+          "type": "technical",
+          "claim_ids": [
+            "C11"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Why Sunsets Look Red",
+      "subhead": "Common mistakes",
+      "captions": [
+        "At sunset the sun sits low, so light crosses more air.",
+        "Blue scatters away and red remains."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "sequence",
+        "nodes": [
+          {
+            "text": "Sun sits low"
+          },
+          {
+            "text": "Light crosses more air"
+          },
+          {
+            "text": "Blue scatters away, red remains"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "A common myth",
+        "kind": "mistakes",
+        "start": 0.5,
+        "end": 1.0
+      },
+      "kicker": "AVOID THIS · 3/4",
+      "id": "scene_006",
+      "visual_type": "sequence",
+      "visual_instructions": "Sequence (flow layout): Sun sits low -> Light crosses more air -> Blue scatters away, red remains",
+      "estimated_seconds": 7.6
+    },
+    {
+      "narration": "A simple way to remember it: the sky is sunlight, scattered by air.",
+      "claim_ids": [
+        "C12"
+      ],
+      "sentences": [
+        {
+          "text": "A simple way to remember it: the sky is sunlight, scattered by air.",
+          "type": "technical",
+          "claim_ids": [
+            "C12"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "One Way to Say It",
+      "subhead": "The answer",
+      "captions": [
+        "A simple way to remember it: the sky is sunlight, scattered by air."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "quote_card",
+        "quote": "The sky is sunlight, scattered by air.",
+        "attribution": "A simple way to remember it"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "The takeaway",
+        "kind": "ending",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_007",
+      "visual_type": "quote_card",
+      "visual_instructions": "Quote card: \"The sky is sunlight, scattered by air.\" - A simple way to remember it",
+      "estimated_seconds": 5.8
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE. Synthetic narration written for layout/render validation only. Evidence is TEST ONLY (not researched, not fact-checked). Never publish.",
+  "fixture": true,
+  "publishable": false,
+  "domain": "technology",
+  "idea": "Why Wi-Fi slows down at night",
+  "profile": "technology",
+  "thumbnail": {
+    "style": "concept_diagram",
+    "headline": "Wi-Fi Slow at Night?",
+    "subtext": "Crowded channels",
+    "icon": "chip"
+  },
+  "sections": [
+    {
+      "id": "hook",
+      "kind": "hook",
+      "title": "The evening slowdown",
+      "scenes": [
+        {
+          "headline": "Fast Morning, Slow Night",
+          "visual": {
+            "type": "fullscreen_headline",
+            "statement": "Same router. Slow at night."
+          },
+          "sentences": [
+            {
+              "text": "Your Wi-Fi feels fast in the morning and slow at night."
+            },
+            {
+              "text": "The router is the same, so what changed in the evening?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cause",
+      "kind": "cause",
+      "title": "Shared airwaves",
+      "scenes": [
+        {
+          "headline": "Everyone Shares the Air",
+          "visual": {
+            "type": "labeled_diagram",
+            "center": "Your router",
+            "labels": [
+              "Neighbor routers",
+              "Phones",
+              "Laptops",
+              "Streaming TVs"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Your router shares the same radio channels with neighbor routers."
+            },
+            {
+              "text": "In the evening, phones, laptops and streaming TVs all want airtime."
+            }
+          ]
+        },
+        {
+          "headline": "Taking Turns",
+          "visual": {
+            "type": "process_flow",
+            "nodes": [
+              {
+                "text": "Device waits for a quiet channel"
+              },
+              {
+                "text": "Device sends data"
+              },
+              {
+                "text": "Next device waits its turn"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Wi-Fi devices take turns."
+            },
+            {
+              "text": "A device waits for a quiet channel, sends data, and then the next device waits its turn."
+            }
+          ]
+        },
+        {
+          "headline": "More Devices After Dinner",
+          "visual": {
+            "type": "simple_chart",
+            "caption": "Active devices in this example home",
+            "unit": "devices",
+            "bars": [
+              {
+                "label": "Morning",
+                "value": 3
+              },
+              {
+                "label": "Evening",
+                "value": 9
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "In this example home, 3 devices are active in the morning and 9 devices are active in the evening."
+            },
+            {
+              "text": "More devices means more waiting."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mistakes",
+      "kind": "mistakes",
+      "title": "What people get wrong",
+      "scenes": [
+        {
+          "headline": "Not Always the Provider",
+          "visual": {
+            "type": "before_after",
+            "left": {
+              "title": "Assumed",
+              "items": [
+                "The provider is slow"
+              ]
+            },
+            "right": {
+              "title": "Often",
+              "items": [
+                "The channel is crowded"
+              ]
+            }
+          },
+          "sentences": [
+            {
+              "text": "Many people assume the provider is slow."
+            },
+            {
+              "text": "Often, the channel inside the home is simply crowded."
+            }
+          ]
+        },
+        {
+          "headline": "Common Crowding Sources",
+          "visual": {
+            "type": "icon_grid",
+            "items": [
+              {
+                "icon": "chip",
+                "text": "Neighbor routers"
+              },
+              {
+                "icon": "gauge",
+                "text": "Video streams"
+              },
+              {
+                "icon": "clock",
+                "text": "Backups"
+              },
+              {
+                "icon": "bulb",
+                "text": "Smart devices"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Neighbor routers, video streams, backups and smart devices all add to the crowding."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "kind": "ending",
+      "title": "What to try",
+      "scenes": [
+        {
+          "headline": "Simple Things to Check",
+          "visual": {
+            "type": "checklist",
+            "steps": [
+              {
+                "title": "Move the router to an open spot"
+              },
+              {
+                "title": "Try a less crowded channel"
+              },
+              {
+                "title": "Pause big backups at night"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Move the router to an open spot, try a less crowded channel, and pause big backups at night."
+            }
+          ]
+        },
+        {
+          "headline": "The Bottom Line",
+          "visual": {
+            "type": "callout",
+            "statement": "Night slowdowns are usually crowding, not a broken router.",
+            "icon": "bulb",
+            "tone": "info"
+          },
+          "sentences": [
+            {
+              "text": "Night slowdowns are usually crowding, not a broken router."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

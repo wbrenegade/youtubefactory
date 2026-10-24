@@ -1,0 +1,499 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "topic": "Why Wi-Fi slows down at night",
+  "scene_count": 8,
+  "estimated_seconds": 64.5,
+  "average_scene_seconds": 8.1,
+  "chapters": [
+    {
+      "index": 0,
+      "title": "The evening slowdown",
+      "kind": "hook"
+    },
+    {
+      "index": 1,
+      "title": "Shared airwaves",
+      "kind": "cause"
+    },
+    {
+      "index": 2,
+      "title": "What people get wrong",
+      "kind": "mistakes"
+    },
+    {
+      "index": 3,
+      "title": "What to try",
+      "kind": "ending"
+    }
+  ],
+  "unsupported_visuals": [],
+  "warnings": [],
+  "renderer_supported_types": [
+    "before_after",
+    "bullet_list",
+    "callout",
+    "cause_effect",
+    "charging_system",
+    "checklist",
+    "comparison",
+    "concept_illustration",
+    "diagnostic_path",
+    "flow",
+    "fullscreen_headline",
+    "hierarchy",
+    "icon_grid",
+    "image_placeholder",
+    "labeled_diagram",
+    "map_callout",
+    "overnight_failure",
+    "parasitic_draw",
+    "process_flow",
+    "quote_card",
+    "safety_warning",
+    "sequence",
+    "simple_chart",
+    "statistic_card",
+    "summary_flow",
+    "timeline",
+    "weak_battery"
+  ],
+  "scenes": [
+    {
+      "narration": "Your Wi-Fi feels fast in the morning and slow at night. The router is the same, so what changed in the evening?",
+      "claim_ids": [
+        "C1",
+        "C2"
+      ],
+      "sentences": [
+        {
+          "text": "Your Wi-Fi feels fast in the morning and slow at night.",
+          "type": "technical",
+          "claim_ids": [
+            "C1"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "The router is the same, so what changed in the evening?",
+          "type": "technical",
+          "claim_ids": [
+            "C2"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Fast Morning, Slow Night",
+      "subhead": "The question",
+      "captions": [
+        "Your Wi-Fi feels fast in the morning and slow at night.",
+        "The router is the same, so what changed in the evening?"
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "fullscreen_headline",
+        "statement": "Same router. Slow at night."
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 0,
+        "count": 4,
+        "title": "The evening slowdown",
+        "kind": "hook",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE QUESTION · 1/4",
+      "id": "scene_001",
+      "visual_type": "fullscreen_headline",
+      "visual_instructions": "Fullscreen Headline: {\"statement\": \"Same router. Slow at night.\"}",
+      "estimated_seconds": 9.9
+    },
+    {
+      "narration": "Your router shares the same radio channels with neighbor routers. In the evening, phones, laptops and streaming TVs all want airtime.",
+      "claim_ids": [
+        "C3",
+        "C4"
+      ],
+      "sentences": [
+        {
+          "text": "Your router shares the same radio channels with neighbor routers.",
+          "type": "technical",
+          "claim_ids": [
+            "C3"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "In the evening, phones, laptops and streaming TVs all want airtime.",
+          "type": "technical",
+          "claim_ids": [
+            "C4"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Everyone Shares the Air",
+      "subhead": "Why it happens",
+      "captions": [
+        "Your router shares the same radio channels with neighbor routers.",
+        "In the evening, phones, laptops and streaming TVs all want airtime."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "labeled_diagram",
+        "center": "Your router",
+        "labels": [
+          "Neighbor routers",
+          "Phones",
+          "Laptops",
+          "Streaming TVs"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Shared airwaves",
+        "kind": "cause",
+        "start": 0.0,
+        "end": 0.3182
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_002",
+      "visual_type": "labeled_diagram",
+      "visual_instructions": "Labeled Diagram: {\"center\": \"Your router\", \"labels\": [\"Neighbor routers\", \"Phones\", \"Laptops\", \"Streaming TVs\"]}",
+      "estimated_seconds": 9.4
+    },
+    {
+      "narration": "Wi-Fi devices take turns. A device waits for a quiet channel, sends data, and then the next device waits its turn.",
+      "claim_ids": [
+        "C5",
+        "C6"
+      ],
+      "sentences": [
+        {
+          "text": "Wi-Fi devices take turns.",
+          "type": "technical",
+          "claim_ids": [
+            "C5"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "A device waits for a quiet channel, sends data, and then the next device waits its turn.",
+          "type": "technical",
+          "claim_ids": [
+            "C6"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Taking Turns",
+      "subhead": "Why it happens",
+      "captions": [
+        "Wi-Fi devices take turns.",
+        "A device waits for a quiet channel, sends data, and then the next device waits its turn."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "process_flow",
+        "nodes": [
+          {
+            "text": "Device waits for a quiet channel"
+          },
+          {
+            "text": "Device sends data"
+          },
+          {
+            "text": "Next device waits its turn"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Shared airwaves",
+        "kind": "cause",
+        "start": 0.3182,
+        "end": 0.6364
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_003",
+      "visual_type": "process_flow",
+      "visual_instructions": "Process Flow (flow layout): Device waits for a quiet channel -> Device sends data -> Next device waits its turn",
+      "estimated_seconds": 9.4
+    },
+    {
+      "narration": "In this example home, 3 devices are active in the morning and 9 devices are active in the evening. More devices means more waiting.",
+      "claim_ids": [
+        "C7",
+        "C8"
+      ],
+      "sentences": [
+        {
+          "text": "In this example home, 3 devices are active in the morning and 9 devices are active in the evening.",
+          "type": "technical",
+          "claim_ids": [
+            "C7"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "More devices means more waiting.",
+          "type": "technical",
+          "claim_ids": [
+            "C8"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "More Devices After Dinner",
+      "subhead": "Why it happens",
+      "captions": [
+        "In this example home, 3 devices are active in the morning and 9 devices are active in the evening.",
+        "More devices means more waiting."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "simple_chart",
+        "caption": "Active devices in this example home",
+        "unit": "devices",
+        "bars": [
+          {
+            "label": "Morning",
+            "value": 3
+          },
+          {
+            "label": "Evening",
+            "value": 9
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Shared airwaves",
+        "kind": "cause",
+        "start": 0.6364,
+        "end": 1.0
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_004",
+      "visual_type": "simple_chart",
+      "visual_instructions": "Bar chart: Morning=3, Evening=9",
+      "estimated_seconds": 10.7
+    },
+    {
+      "narration": "Many people assume the provider is slow. Often, the channel inside the home is simply crowded.",
+      "claim_ids": [
+        "C10",
+        "C9"
+      ],
+      "sentences": [
+        {
+          "text": "Many people assume the provider is slow.",
+          "type": "technical",
+          "claim_ids": [
+            "C9"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Often, the channel inside the home is simply crowded.",
+          "type": "technical",
+          "claim_ids": [
+            "C10"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Not Always the Provider",
+      "subhead": "Common mistakes",
+      "captions": [
+        "Many people assume the provider is slow.",
+        "Often, the channel inside the home is simply crowded."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "before_after",
+        "left": {
+          "title": "Assumed",
+          "items": [
+            "The provider is slow"
+          ]
+        },
+        "right": {
+          "title": "Often",
+          "items": [
+            "The channel is crowded"
+          ]
+        }
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "What people get wrong",
+        "kind": "mistakes",
+        "start": 0.0,
+        "end": 0.5517
+      },
+      "kicker": "AVOID THIS · 3/4",
+      "id": "scene_005",
+      "visual_type": "before_after",
+      "visual_instructions": "Before/after (comparison layout): Assumed | Often",
+      "estimated_seconds": 7.2
+    },
+    {
+      "narration": "Neighbor routers, video streams, backups and smart devices all add to the crowding.",
+      "claim_ids": [
+        "C11"
+      ],
+      "sentences": [
+        {
+          "text": "Neighbor routers, video streams, backups and smart devices all add to the crowding.",
+          "type": "technical",
+          "claim_ids": [
+            "C11"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Common Crowding Sources",
+      "subhead": "Common mistakes",
+      "captions": [
+        "Neighbor routers, video streams, backups and smart devices all add to the crowding."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "icon_grid",
+        "items": [
+          {
+            "icon": "chip",
+            "text": "Neighbor routers"
+          },
+          {
+            "icon": "gauge",
+            "text": "Video streams"
+          },
+          {
+            "icon": "clock",
+            "text": "Backups"
+          },
+          {
+            "icon": "bulb",
+            "text": "Smart devices"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "What people get wrong",
+        "kind": "mistakes",
+        "start": 0.5517,
+        "end": 1.0
+      },
+      "kicker": "AVOID THIS · 3/4",
+      "id": "scene_006",
+      "visual_type": "icon_grid",
+      "visual_instructions": "Icon Grid: {\"items\": [{\"icon\": \"chip\", \"text\": \"Neighbor routers\"}, {\"icon\": \"gauge\", \"text\": \"Video streams\"}, {\"icon\": \"clock\", \"text\": \"Backups\"}, {\"icon\": \"bulb\", \"text\": \"Smart devices\"}]}",
+      "estimated_seconds": 5.8
+    },
+    {
+      "narration": "Move the router to an open spot, try a less crowded channel, and pause big backups at night.",
+      "claim_ids": [
+        "C12"
+      ],
+      "sentences": [
+        {
+          "text": "Move the router to an open spot, try a less crowded channel, and pause big backups at night.",
+          "type": "technical",
+          "claim_ids": [
+            "C12"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Simple Things to Check",
+      "subhead": "The answer",
+      "captions": [
+        "Move the router to an open spot, try a less crowded channel, and pause big backups at night."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "checklist",
+        "steps": [
+          {
+            "title": "Move the router to an open spot"
+          },
+          {
+            "title": "Try a less crowded channel"
+          },
+          {
+            "title": "Pause big backups at night"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "What to try",
+        "kind": "ending",
+        "start": 0.0,
+        "end": 0.6667
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_007",
+      "visual_type": "checklist",
+      "visual_instructions": "Numbered test sequence that checks off as narrated: Move the router to an open spot -> Try a less crowded channel -> Pause big backups at night",
+      "estimated_seconds": 8.1
+    },
+    {
+      "narration": "Night slowdowns are usually crowding, not a broken router.",
+      "claim_ids": [
+        "C13"
+      ],
+      "sentences": [
+        {
+          "text": "Night slowdowns are usually crowding, not a broken router.",
+          "type": "technical",
+          "claim_ids": [
+            "C13"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "The Bottom Line",
+      "subhead": "The answer",
+      "captions": [
+        "Night slowdowns are usually crowding, not a broken router."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "callout",
+        "statement": "Night slowdowns are usually crowding, not a broken router.",
+        "icon": "bulb",
+        "tone": "info"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "What to try",
+        "kind": "ending",
+        "start": 0.6667,
+        "end": 1.0
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_008",
+      "visual_type": "callout",
+      "visual_instructions": "Large callout: \"Night slowdowns are usually crowding, not a broken router.\" with icon bulb.",
+      "estimated_seconds": 4.0
+    }
+  ]
+}

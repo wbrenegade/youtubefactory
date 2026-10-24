@@ -1,0 +1,381 @@
+{
+  "id": "history",
+  "label": "History",
+  "description": "Events, people, places, inventions and how things came to be.",
+  "channel": "",
+  "default_theme": "clean_documentary",
+  "classifier": {
+    "keywords": {
+      "history": 4,
+      "historical": 4,
+      "war": 3,
+      "wars": 3,
+      "empire": 4,
+      "ancient": 4,
+      "medieval": 4,
+      "century": 3,
+      "centuries": 3,
+      "king": 3,
+      "queen": 3,
+      "emperor": 4,
+      "pharaoh": 4,
+      "revolution": 3,
+      "battle": 3,
+      "dynasty": 4,
+      "civilization": 4,
+      "invented": 2,
+      "invention": 2,
+      "origin": 2,
+      "origins": 2,
+      "founded": 2,
+      "colonial": 4,
+      "world war": 5,
+      "roman": 4,
+      "rome": 3,
+      "greek": 3,
+      "egypt": 3,
+      "viking": 4,
+      "castle": 3,
+      "titanic": 4,
+      "pyramids": 4
+    },
+    "patterns": [
+      "\\b(1[0-9]{3}|20[0-2][0-9])s?\\b",
+      "\\b\\d{1,2}(st|nd|rd|th) century\\b"
+    ]
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "primary documents, archives, museums, academic publications",
+        "domain_suffixes": [
+          ".gov",
+          ".edu",
+          ".ac.uk"
+        ],
+        "domains": [
+          "archives.gov",
+          "loc.gov",
+          "nationalarchives.gov.uk",
+          "bl.uk",
+          "si.edu",
+          "britishmuseum.org",
+          "metmuseum.org",
+          "jstor.org",
+          "history.state.gov",
+          "avalon.law.yale.edu",
+          "europeana.eu",
+          "gallica.bnf.fr",
+          "oxfordreference.com",
+          "cambridge.org",
+          "oup.com"
+        ]
+      },
+      "B": {
+        "description": "established reference works and national institutions",
+        "domains": [
+          "britannica.com",
+          "nationalgeographic.com",
+          "iwm.org.uk",
+          "nps.gov",
+          "worldhistory.org"
+        ]
+      },
+      "C": {
+        "description": "quality popular history",
+        "domains": [
+          "history.com",
+          "smithsonianmag.com",
+          "historyextra.com",
+          "historytoday.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "archives.gov",
+      "loc.gov",
+      "nationalarchives.gov.uk",
+      "bl.uk",
+      "si.edu",
+      "britishmuseum.org",
+      "metmuseum.org",
+      "history.state.gov",
+      "britannica.com",
+      "nps.gov",
+      "iwm.org.uk",
+      "jstor.org"
+    ]
+  },
+  "preferred_source_types": [
+    "primary documents",
+    "archives",
+    "museums",
+    "academic publications"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "myth/legend sites",
+    "social posts"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "",
+    "consequence_terms": {}
+  },
+  "specific_context": {
+    "label": "interpretation-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": false,
+    "claim_patterns": [
+      "\\b(according to|some historians|historians (disagree|debate)|traditionally|legend (says|has it)|is said to|reportedly)\\b"
+    ],
+    "source_hosts": [],
+    "generic_scope_off": [
+      "year-specific",
+      "country-specific"
+    ],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and history editor for a YouTube channel that tells the true story behind historical questions",
+    "reviewer": "skeptical senior historian",
+    "tone": "narrative, grounded, careful with myths",
+    "writer_rules": "Keep chronology accurate. Attribute interpretations to who holds them. Distinguish documented fact from legend or later tradition.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": [
+      "legend presented as documented fact",
+      "disputed interpretation presented as settled",
+      "chronology error"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "timeline",
+      "map_callout",
+      "quote_card",
+      "sequence",
+      "comparison",
+      "fullscreen_headline"
+    ],
+    "avoid_types": [
+      "safety_warning",
+      "checklist"
+    ]
+  },
+  "prohibited_generalizations": [
+    "one historian's interpretation presented as consensus",
+    "legend presented as documented fact",
+    "modern values or borders projected onto the past without saying so"
+  ],
+  "questions": [
+    {
+      "id": "primary_sources",
+      "importance": "important",
+      "section": "evidence",
+      "intent": "Which primary sources document {topic}?"
+    },
+    {
+      "id": "disputed_interpretations",
+      "importance": "important",
+      "section": "debates",
+      "intent": "Which interpretations of {topic} are disputed, and by whom?"
+    },
+    {
+      "id": "chronology",
+      "importance": "critical",
+      "section": "what_happened",
+      "intent": "What is the documented chronology of events relevant to {topic}?"
+    }
+  ],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "HISTORY EXPLAINED (test branding)",
+    "brand_label": "HISTORY EXPLAINED",
+    "visual_theme": "clean_documentary",
+    "thumbnail_style": "timeline_focal",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "27",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "27",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "empire",
+      "dynasty",
+      "emperor",
+      "king",
+      "queen",
+      "treaty",
+      "battle",
+      "war",
+      "republic",
+      "revolution",
+      "invasion",
+      "century",
+      "census",
+      "senate",
+      "province",
+      "provinces",
+      "army",
+      "armies",
+      "rebellion"
+    ],
+    "patterns": [
+      "\\b(?:\\d{1,4}\\s?(?:bc|bce|ad|ce))\\b",
+      "\\b\\d{1,2}(?:st|nd|rd|th) century\\b",
+      "\\b1\\d{3}\\b|\\b20\\d{2}\\b"
+    ]
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Phase 8.2 domain vocabulary for source relevance. Idea terms activate the groups that contain them; the rest is domain context. Not specific to any single project.",
+    "concept_groups": [
+      [
+        "rome",
+        "roman",
+        "empire",
+        "imperial"
+      ],
+      [
+        "fall",
+        "fell",
+        "collapse",
+        "decline",
+        "end"
+      ],
+      [
+        "war",
+        "battle",
+        "invasion",
+        "army",
+        "armies",
+        "military"
+      ],
+      [
+        "economy",
+        "economic",
+        "tax",
+        "taxes",
+        "inflation",
+        "trade"
+      ],
+      [
+        "emperor",
+        "king",
+        "ruler",
+        "dynasty",
+        "senate",
+        "government"
+      ],
+      [
+        "border",
+        "frontier",
+        "province",
+        "provinces",
+        "territory"
+      ],
+      [
+        "century",
+        "centuries",
+        "chronology",
+        "timeline",
+        "era"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  }
+}

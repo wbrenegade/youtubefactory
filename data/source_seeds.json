@@ -1,0 +1,16 @@
+{
+  "note": "Candidate URLs found by manual web search on 2026-10-04. They are NOT trusted until the research step fetches them successfully and quotes are verified against the fetched text.",
+  "topics": {
+    "battery drain": [
+      "https://www.fluke.com/en-us/learn/blog/digital-multimeters/how-to-find-parasitic-battery-drain-with-a-multimeter",
+      "https://www.varta-automotive.com/en/knowledge/articles/article-details/testing-the-battery---step-by-step",
+      "https://www.optimabatteries.com/experience/blog/how-do-you-know-if-your-car-battery-is-bad",
+      "https://www.optimabatteries.com/experience/blog/cold-cranking-amps",
+      "https://www.optimabatteries.com/experience/blog/time-to-check-your-battery-voltage!",
+      "https://knowhow.napaonline.com/spot-car-battery-issues-cold-weather-freeze/",
+      "https://www.delcoremy.com/the-latest/2013/june/tech-tip-checking-voltage-drops",
+      "https://www.underhoodservice.com/avoid-alternator-returns/",
+      "https://ratwell.com/technical/ChargingSystem.html"
+    ]
+  }
+}

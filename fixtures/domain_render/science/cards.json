@@ -1,0 +1,85 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "headlines": {
+    "hook/scene1": "Look Up on a Clear Day",
+    "explain/scene1": "White Light Is a Mix",
+    "explain/scene2": "Air Scatters Blue More",
+    "explain/scene3": "Shorter Waves Scatter More",
+    "mistakes/scene1": "Not a Reflection",
+    "mistakes/scene2": "Why Sunsets Look Red",
+    "ending/scene1": "One Way to Say It"
+  },
+  "cards": {
+    "hook/scene1": {
+      "type": "concept_illustration",
+      "statement": "Sunlight looks white, yet the sky looks blue.",
+      "icons": [
+        "bulb",
+        "gauge"
+      ]
+    },
+    "explain/scene1": {
+      "type": "hierarchy",
+      "root": "White sunlight",
+      "children": [
+        "Red light",
+        "Green light",
+        "Blue light"
+      ]
+    },
+    "explain/scene2": {
+      "type": "cause_effect",
+      "nodes": [
+        {
+          "text": "Sunlight hits tiny air molecules"
+        },
+        {
+          "text": "Blue light scatters more"
+        },
+        {
+          "text": "Scattered blue reaches your eyes"
+        }
+      ]
+    },
+    "explain/scene3": {
+      "type": "statistic_card",
+      "value": "Blue",
+      "label": "Shorter waves scatter more",
+      "detail": "Red light has longer waves"
+    },
+    "mistakes/scene1": {
+      "type": "comparison",
+      "left": {
+        "title": "Myth",
+        "items": [
+          "The sky reflects the ocean"
+        ]
+      },
+      "right": {
+        "title": "Better idea",
+        "items": [
+          "Air scatters sunlight"
+        ]
+      }
+    },
+    "mistakes/scene2": {
+      "type": "sequence",
+      "nodes": [
+        {
+          "text": "Sun sits low"
+        },
+        {
+          "text": "Light crosses more air"
+        },
+        {
+          "text": "Blue scatters away, red remains"
+        }
+      ]
+    },
+    "ending/scene1": {
+      "type": "quote_card",
+      "quote": "The sky is sunlight, scattered by air.",
+      "attribution": "A simple way to remember it"
+    }
+  }
+}

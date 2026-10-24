@@ -1,0 +1,8 @@
+# Phase 16 SaaS layer (in addition to requirements.txt and ui/backend/requirements.txt). LOCAL desktop mode does not need these.
+SQLAlchemy>=2.0,<2.1
+alembic>=1.13,<2
+psycopg[binary]>=3.2,<4
+cryptography>=42
+httpx>=0.27,<1.0
+# Only for STORAGE_BACKEND=s3 (AWS S3 / Cloudflare R2 / Backblaze B2 / MinIO). Not installed in the dev .venv yet.
+boto3>=1.34,<2

@@ -1,0 +1,28 @@
+{
+  "note": "Search seeds only. These decide what is searched on YouTube; topics come from the clusters found in the results, not from this list. Each query costs 100 quota units when not cached.",
+  "max_results_per_search": 50,
+  "seeds": [
+    {"area": "battery problems", "query": "car battery problems"},
+    {"area": "car won't start", "query": "car won't start"},
+    {"area": "cranks but won't start", "query": "car cranks but won't start"},
+    {"area": "cranks but won't start", "query": "engine turns over but won't start"},
+    {"area": "check engine codes", "query": "check engine light codes"},
+    {"area": "rough idle", "query": "rough idle causes"},
+    {"area": "engine misfire", "query": "engine misfire diagnosis"},
+    {"area": "overheating", "query": "car overheating causes"},
+    {"area": "transmission symptoms", "query": "transmission problems symptoms"},
+    {"area": "hard shifting", "query": "transmission shifting hard"},
+    {"area": "charging-system problems", "query": "battery not charging while driving"},
+    {"area": "alternator problems", "query": "bad alternator symptoms"},
+    {"area": "brake symptoms", "query": "brake problems symptoms"},
+    {"area": "electrical problems", "query": "car electrical problems diagnosis"},
+    {"area": "fuel problems", "query": "fuel delivery problems car"},
+    {"area": "strange noises", "query": "car making strange noise"},
+    {"area": "vibration", "query": "car shaking while driving"},
+    {"area": "poor acceleration", "query": "car losing power when accelerating"},
+    {"area": "bad fuel economy", "query": "bad gas mileage causes"},
+    {"area": "common OBD2 trouble codes", "query": "common obd2 codes explained"},
+    {"area": "common OBD2 trouble codes", "query": "p0300 random misfire"},
+    {"area": "common OBD2 trouble codes", "query": "p0420 code"}
+  ]
+}

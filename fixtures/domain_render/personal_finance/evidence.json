@@ -1,0 +1,189 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://example.invalid/test-only",
+      "domain": "example.invalid",
+      "tier": 1,
+      "status": "ok",
+      "title": "TEST ONLY FIXTURE SOURCE (not a real source)",
+      "fetched_at": "",
+      "sha256": "",
+      "chars": 0,
+      "snapshot": "",
+      "error": ""
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "text": "Credit utilization is a simple ratio.",
+      "source_id": "S1",
+      "quote": "Credit utilization is a simple ratio.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "It is your balance divided by your limit.",
+      "source_id": "S1",
+      "quote": "It is your balance divided by your limit.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C3",
+      "text": "Say your balance is 300 dollars and your limit is 1,000 dollars.",
+      "source_id": "S1",
+      "quote": "Say your balance is 300 dollars and your limit is 1,000 dollars.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C4",
+      "text": "Your utilization is 30 percent.",
+      "source_id": "S1",
+      "quote": "Your utilization is 30 percent.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C5",
+      "text": "In this example, utilization is 30 percent with a balance of 300, and 10 percent with a balance of 100.",
+      "source_id": "S1",
+      "quote": "In this example, utilization is 30 percent with a balance of 300, and 10 percent with a balance of 100.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C6",
+      "text": "Utilization uses your card balances and your credit limits.",
+      "source_id": "S1",
+      "quote": "Utilization uses your card balances and your credit limits.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C7",
+      "text": "It can be looked at for each card and for all cards together.",
+      "source_id": "S1",
+      "quote": "It can be looked at for each card and for all cards together.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C8",
+      "text": "Closing a card can backfire.",
+      "source_id": "S1",
+      "quote": "Closing a card can backfire.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C9",
+      "text": "With two cards open you have a larger total limit.",
+      "source_id": "S1",
+      "quote": "With two cards open you have a larger total limit.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C10",
+      "text": "After closing one, the smaller total limit can raise your ratio.",
+      "source_id": "S1",
+      "quote": "After closing one, the smaller total limit can raise your ratio.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C11",
+      "text": "Habits that help: pay before the statement, track balances, and watch the ratio.",
+      "source_id": "S1",
+      "quote": "Habits that help: pay before the statement, track balances, and watch the ratio.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C12",
+      "text": "Know each limit, keep balances low, and check the ratio monthly.",
+      "source_id": "S1",
+      "quote": "Know each limit, keep balances low, and check the ratio monthly.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C13",
+      "text": "This is general education, not advice for your situation.",
+      "source_id": "S1",
+      "quote": "This is general education, not advice for your situation.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "How credit utilization works",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "titles": [
+    "[TEST FIXTURE] Why Wi-Fi slows down at night",
+    "[TEST FIXTURE] Why Wi-Fi slows down at night: Explained",
+    "[TEST FIXTURE] Why Wi-Fi slows down at night? Here's What's Actually Going On"
+  ],
+  "selected": {
+    "title": 0,
+    "thumbnail": 0
+  },
+  "description": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence. Not for upload.\n\nYour Wi-Fi feels fast in the morning and slow at night. The router is the same, so what changed in the evening?\n\nChapters:\n0:00 The evening slowdown\n0:10 Shared airwaves\n0:39 What people get wrong\n0:52 What to try\n\nSources:\n- TEST ONLY FIXTURE SOURCE: https://example.invalid/test-only\n\nNarrated with a synthetic (text-to-speech) voice.",
+  "chapters": [
+    {
+      "start_seconds": 0,
+      "title": "The evening slowdown"
+    },
+    {
+      "start_seconds": 10,
+      "title": "Shared airwaves"
+    },
+    {
+      "start_seconds": 39,
+      "title": "What people get wrong"
+    },
+    {
+      "start_seconds": 52,
+      "title": "What to try"
+    }
+  ],
+  "tags": [
+    "why wi-fi slows down at night",
+    "night",
+    "wi-fi",
+    "down",
+    "slows",
+    "devices",
+    "router",
+    "channel",
+    "evening",
+    "active",
+    "backups",
+    "crowded"
+  ],
+  "sources": [
+    {
+      "title": "TEST ONLY FIXTURE SOURCE",
+      "url": "https://example.invalid/test-only"
+    }
+  ],
+  "category_id": "28",
+  "disclosures": {
+    "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+    "contains_synthetic_media": false
+  },
+  "contains_synthetic_media": false,
+  "channel_name": "TECH EXPLAINED (test branding)",
+  "brand_label": "TECH EXPLAINED",
+  "metadata_style": "generic_educational",
+  "generated_by": "deterministic generic metadata (no model)",
+  "fixture": true,
+  "publish": {
+    "privacy": "private"
+  },
+  "thumbnail": {
+    "engine": "generic",
+    "style": "concept_diagram",
+    "headline": "Wi-Fi Slow at Night?",
+    "subtext": "Crowded channels",
+    "icon": "chip"
+  }
+}

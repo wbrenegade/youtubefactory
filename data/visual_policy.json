@@ -1,0 +1,544 @@
+{
+  "note": "Phase 10 visual-media policy. Rights rules are conservative: unknown or contradictory rights are never used automatically. Coverage thresholds are review WARNINGS until several real productions validate them.",
+  "rights": {
+    "attribution_supported": true,
+    "share_alike_allowed": false,
+    "approved_license_patterns": [
+      "^cc0",
+      "^cc[- ]?zero",
+      "^public domain",
+      "^pd(-|$)",
+      "^no restrictions"
+    ],
+    "attribution_license_patterns": [
+      "^cc[- ]by(?![- ]?(nc|nd|sa))",
+      "^attribution(?! ?-? ?(noncommercial|noderivs|sharealike))"
+    ],
+    "share_alike_patterns": [
+      "\\bsa\\b",
+      "sharealike",
+      "share alike",
+      "gfdl",
+      "gnu free documentation"
+    ],
+    "rejected_license_patterns": [
+      "\\bnc\\b",
+      "noncommercial",
+      "non-commercial",
+      "\\bnd\\b",
+      "noderiv",
+      "no derivatives",
+      "all rights reserved",
+      "fair use",
+      "non-free"
+    ],
+    "restriction_flags_need_review": [
+      "trademarked",
+      "personality",
+      "insignia",
+      "costumed",
+      "ngo",
+      "coat_of_arms"
+    ]
+  },
+  "quality": {
+    "min_image_width": 1280,
+    "min_image_height": 720,
+    "reject_image_width_below": 640,
+    "min_video_height": 720,
+    "max_download_mb": 60,
+    "max_portrait_ratio_for_cover": 1.3,
+    "phash_duplicate_distance": 6,
+    "max_reuse_per_asset": 1
+  },
+  "coverage": {
+    "target_nontext_share": 0.65,
+    "max_text_share": 0.35,
+    "max_consecutive_text": 2,
+    "text_first_purposes": [
+      "summary",
+      "transition"
+    ],
+    "warnings_only": true
+  },
+  "providers": {
+    "local": {
+      "enabled": true,
+      "trust": 1.0
+    },
+    "wikimedia": {
+      "enabled": true,
+      "trust": 0.8,
+      "api": "https://commons.wikimedia.org/w/api.php",
+      "results_per_query": 12,
+      "thumb_width": 1920,
+      "min_interval_seconds": 1.0,
+      "max_api_calls_per_run": 150,
+      "download_interval_seconds": 2.0
+    },
+    "stock": {
+      "enabled": false,
+      "trust": 0.85,
+      "adapter": "pexels",
+      "api_key_env": "PEXELS_API_KEY",
+      "license_declaration": null,
+      "license_declaration_note": "The project owner must fill this with the provider's terms (license_name, license_url, commercial_use_status, modification_status, attribution_required) after reading them. Until then stock results are human_review and never auto-selected.",
+      "status_note": "Pexels has paused new API keys (2026-10). Optional adapter kept; unavailable is not an error."
+    },
+    "ai_image": {
+      "enabled": true,
+      "provider": "openai",
+      "model": "gpt-image-2.5-flare",
+      "api_key_env": "OPENAI_API_KEY",
+      "max_images_per_project": 13,
+      "max_cost_per_project": 0.75,
+      "estimated_cost_per_image": 0.105,
+      "size": "1536x1024",
+      "trust": 0.6,
+      "license_declaration": {
+        "license_name": "OpenAI API generated output",
+        "license_url": "https://openai.com/policies/services-agreement/",
+        "commercial_use_status": "allowed",
+        "modification_status": "allowed",
+        "attribution_required": false,
+        "declared_by": "Tyler",
+        "declared_at": "2026-10-17",
+        "declaration_text": "OpenAI API generated output. As between the customer and OpenAI, and to the extent permitted by applicable law, the customer owns the output. Generated media remains subject to human review for accuracy, suitability, third-party rights, trademarks, logos, and other applicable rights. OpenAI output ownership does not guarantee that an output is free of third-party rights."
+      },
+      "license_declaration_note": "The owner records the image provider's output terms (license_name, license_url, commercial_use_status, modification_status, attribution_required) after reading them; generation is refused until then.",
+      "quality": "medium",
+      "estimated_cost_note": "BUDGET RESERVATION checked before every request, not a fixed provider price. Actual cost is calculated from the API usage block with pricing_per_million_tokens and reconciled after every request.",
+      "pricing_per_million_tokens": {
+        "text_input": 5.0,
+        "cached_text_input": 1.25,
+        "image_input": 8.0,
+        "cached_image_input": 2.0,
+        "image_output": 30.0,
+        "source": "https://developers.openai.com/api/docs/models/gpt-image-2.5-flare",
+        "checked": "2026-10-17",
+        "tier": "standard",
+        "note": "Cached-input discounts are ignored when reconciling (conservative)."
+      }
+    },
+    "pixabay": {
+      "enabled": true,
+      "trust": 0.9,
+      "api_key_env": "PIXABAY_API_KEY",
+      "image_api": "https://pixabay.com/api/",
+      "video_api": "https://pixabay.com/api/videos/",
+      "per_page": 20,
+      "pages_per_query": 1,
+      "safesearch": true,
+      "lang": "en",
+      "image_params": {
+        "image_type": "photo",
+        "orientation": "horizontal",
+        "min_width": 1280
+      },
+      "video_params": {
+        "video_type": "film",
+        "min_width": 1280
+      },
+      "rate_limit": {
+        "requests": 100,
+        "window_seconds": 60,
+        "reserve": 5,
+        "cooldown_seconds_on_429": 120
+      },
+      "cache_max_age_hours": 24,
+      "cache_note": "Pixabay asks API clients to cache requests for 24 hours; identical searches within that time are served from cache. Result download URLs are short-lived, so entries are refreshed after 24 hours.",
+      "image_preferred_min_width": 1600,
+      "video": {
+        "target_height": 1080,
+        "max_height": 1080,
+        "max_mb": 60,
+        "min_duration_seconds": 4
+      },
+      "download_interval_seconds": 1.0,
+      "policy_snapshot_id": "pixabay-content-license-2026-10-17"
+    }
+  },
+  "content_filter": {
+    "note": "Never auto-select media whose title/description/categories contain these (violence, crime, injury, disaster, explicit or news-incident material).",
+    "blocked_terms": [
+      "police",
+      "bodycam",
+      "body cam",
+      "body-worn",
+      "shooting",
+      "shot dead",
+      "gun",
+      "firearm",
+      "weapon",
+      "murder",
+      "killed",
+      "killing",
+      "death",
+      "dead body",
+      "corpse",
+      "fatal",
+      "injury",
+      "injured",
+      "wounded",
+      "blood",
+      "crash",
+      "collision",
+      "wreck",
+      "accident",
+      "explosion",
+      "fire",
+      "burning",
+      "disaster",
+      "war",
+      "military",
+      "soldier",
+      "protest",
+      "riot",
+      "arrest",
+      "crime",
+      "victim",
+      "funeral",
+      "nude",
+      "nudity",
+      "explicit",
+      "terror",
+      "attack",
+      "hostage",
+      "suicide",
+      "drug",
+      "airbag",
+      "air bag",
+      "deployed",
+      "wrecked",
+      "salvage",
+      "scrapyard",
+      "junkyard",
+      "totaled",
+      "totalled",
+      "write-off",
+      "burnt-out"
+    ],
+    "damage_terms": [
+      "rust",
+      "rusty",
+      "rusted",
+      "corroded",
+      "corrosion",
+      "damaged",
+      "damage",
+      "worn",
+      "wear",
+      "cracked",
+      "crack",
+      "broken",
+      "warped",
+      "warping",
+      "failed",
+      "failure",
+      "burnt",
+      "burned",
+      "scored",
+      "glazed",
+      "seized",
+      "leak",
+      "leaking"
+    ]
+  },
+  "search": {
+    "queries_per_scene": 2,
+    "note": "politeness: few queries per scene, cached per query, paced; a provider that rate-limits (HTTP 429) is skipped for the rest of the run"
+  },
+  "review": {
+    "require_human_visual_review": true,
+    "note": "Metadata cannot prove what an image shows. Web and AI assets are attached to a render only after a human approved that exact file (factory.py visual-review). Local-library assets (owner-supplied with sidecars) need no review.",
+    "require_package_approval": true,
+    "package_note": "Media attaches to a render only after factory.py approve-visuals recorded the final visual package (all decisions made, hashes unchanged)."
+  },
+  "provider_policies": {
+    "pixabay-content-license-2026-10-17": {
+      "provider": "pixabay",
+      "recorded_at": "2026-10-17",
+      "license_name": "Pixabay Content License",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "commercial_use_status": "allowed",
+      "modification_status": "allowed",
+      "attribution_required": false,
+      "summary": "As recorded by the project owner (Phase 10.2): the Pixabay Content License generally permits free use, commercial use and modification, subject to its prohibited uses and third-party rights.",
+      "not_covered": [
+        "trademarks",
+        "logos",
+        "recognizable people",
+        "buildings/property",
+        "artwork",
+        "branded products",
+        "other third-party IP, privacy or property rights"
+      ],
+      "consequence": "License status may be 'approved', but every Pixabay asset still starts as pending human visual review before production use; attribution is preserved anyway."
+    }
+  },
+  "provider_priority": {
+    "order": [
+      "local",
+      "pixabay:video",
+      "pixabay:image",
+      "wikimedia",
+      "existing_diagram",
+      "ai_image",
+      "existing_motion_graphic",
+      "text_fallback"
+    ],
+    "score_bonus": {
+      "local": 0.1,
+      "pixabay:video": 0.06,
+      "pixabay:image": 0.05,
+      "wikimedia": 0.0,
+      "stock": 0.03,
+      "ai_image": -0.05
+    },
+    "wikimedia_purposes": [
+      "mechanical_explanation",
+      "scientific_concept",
+      "historical_context",
+      "data/statistic",
+      "technology_concept"
+    ],
+    "wikimedia_note": "Wikimedia is secondary: searched for a scene only when higher-priority providers found nothing usable, or for diagram-friendly purposes."
+  },
+  "brand_filter": {
+    "note": "Flags for human review (not automatic rejection); neutral imagery ranks above branded material.",
+    "logo_terms": [
+      "logo",
+      "logos",
+      "emblem",
+      "badge",
+      "trademark",
+      "branding",
+      "brand"
+    ],
+    "endorsement_terms": [
+      "advertisement",
+      "advert",
+      "advertising",
+      "sponsored",
+      "promotion",
+      "promotional",
+      "commercial",
+      "showroom",
+      "dealership"
+    ],
+    "brands": [
+      "audi",
+      "bmw",
+      "mercedes",
+      "mercedes-benz",
+      "porsche",
+      "ford",
+      "toyota",
+      "honda",
+      "nissan",
+      "chevrolet",
+      "chevy",
+      "jaguar",
+      "volkswagen",
+      "vw",
+      "tesla",
+      "ferrari",
+      "lamborghini",
+      "hyundai",
+      "kia",
+      "subaru",
+      "mazda",
+      "volvo",
+      "lexus",
+      "jeep",
+      "dodge",
+      "ram",
+      "gmc",
+      "mini",
+      "bosch",
+      "brembo",
+      "michelin",
+      "pirelli",
+      "goodyear",
+      "bridgestone",
+      "shell",
+      "castrol",
+      "apple",
+      "samsung",
+      "google",
+      "microsoft"
+    ],
+    "penalty": 0.15
+  },
+  "curation": {
+    "note": "Phase 10.3: graded penalties (rank down, flag for review). Hard rejections stay in content_filter (violence, unsupported damage).",
+    "penalties": {
+      "PROMINENT_LOGO": 0.35,
+      "VISIBLE_MAKE_MODEL": 0.2,
+      "ENDORSEMENT_RISK": 0.15,
+      "PRODUCT_SHOWCAR": 0.25,
+      "ERA_MISMATCH": 0.25,
+      "MODIFIED_RACING_PART": 0.25,
+      "VISIBLE_RUST": 0.25,
+      "VISIBLE_CORROSION": 0.25,
+      "VISIBLE_DAMAGE": 0.25,
+      "VISIBLE_EXTREME_WEAR": 0.25,
+      "POSSIBLE_RUST_COLOR": 0.15
+    },
+    "showcar_terms": [
+      "sports car",
+      "supercar",
+      "super car",
+      "hypercar",
+      "show car",
+      "car show",
+      "motor show",
+      "auto show",
+      "exhibition",
+      "concept car",
+      "exotic",
+      "luxury car",
+      "car wallpaper",
+      "car wallpapers",
+      "wallpaper",
+      "showroom",
+      "luxury"
+    ],
+    "era_terms": [
+      "vintage",
+      "classic",
+      "antique",
+      "historic",
+      "historical",
+      "oldtimer",
+      "old-timer",
+      "retro",
+      "veteran car",
+      "old car",
+      "old"
+    ],
+    "modified_terms": [
+      "racing",
+      "race car",
+      "racecar",
+      "motorsport",
+      "rally",
+      "aftermarket",
+      "performance",
+      "custom",
+      "tuning",
+      "tuned",
+      "kit",
+      "accessory",
+      "accessories",
+      "drift",
+      "track day",
+      "sport pedals",
+      "pedal pads",
+      "carbon fiber",
+      "carbon fibre"
+    ],
+    "condition_warn_terms": {
+      "VISIBLE_CORROSION": [
+        "oxidized",
+        "oxidised",
+        "oxidation",
+        "patina",
+        "corrosion",
+        "corroded"
+      ],
+      "VISIBLE_EXTREME_WEAR": [
+        "used",
+        "dirty",
+        "grime",
+        "grimy",
+        "weathered",
+        "worn",
+        "old brake",
+        "scrap"
+      ],
+      "VISIBLE_DAMAGE": [
+        "damage",
+        "damaged",
+        "broken",
+        "cracked",
+        "dented"
+      ],
+      "VISIBLE_RUST": [
+        "rust",
+        "rusty",
+        "rusted"
+      ]
+    },
+    "rust_color": {
+      "enabled": true,
+      "threshold": 0.12,
+      "note": "crude colour heuristic on the image centre; a review hint, not computer vision"
+    },
+    "repetition": {
+      "window": 3,
+      "composition_phash_distance": 12,
+      "composition_penalty": 0.15,
+      "same_family_jaccard": 0.6,
+      "same_family_penalty": 0.1,
+      "same_creator_penalty": 0.05,
+      "warn_consecutive_same_subject": 3,
+      "family_video_max": 2,
+      "family_overuse_penalty": 0.25
+    },
+    "action": {
+      "weight": 0.2,
+      "miss_penalty": 0.1
+    },
+    "refined_search": true,
+    "high_quality_score": 0.7,
+    "min_select_score": 0.6,
+    "top_tags_for_relevance": 4,
+    "top_tags_note": "Pixabay orders tags by relevance; subjects and topic context must appear in the title or the first tags (a city panorama tagged '..., ferris wheel, ..., cars' is not a brake image).",
+    "flagged_min_score": 0.75,
+    "flagged_min_score_flags": [
+      "PROMINENT_LOGO",
+      "PROMINENT_BRAND",
+      "ENDORSEMENT_RISK",
+      "PRODUCT_SHOWCAR",
+      "ERA_MISMATCH",
+      "MODIFIED_RACING_PART",
+      "VISIBLE_RUST",
+      "VISIBLE_CORROSION",
+      "VISIBLE_DAMAGE",
+      "VISIBLE_EXTREME_WEAR"
+    ],
+    "flagged_min_score_note": "A flagged asset is selected only when it is otherwise excellent (an incidental badge on a great image may pass; a weak branded/show-car/racing/vintage image does not)."
+  },
+  "ai_visual_plan": {
+    "target_nontext_share": 0.7,
+    "project_hard_budget": 0.75,
+    "min_scene_seconds": 5.0,
+    "max_images": 13,
+    "physical_cues": [
+      "runout_measure",
+      "thickness",
+      "hub",
+      "caliper_pad",
+      "abs_sensor",
+      "drum",
+      "lug_torque"
+    ],
+    "note": "Phase 10.4: AI stills only for high-value gaps; one batch; never regenerated automatically; every image pending human review.",
+    "target_production_share": 0.65,
+    "max_ai_after_human_rejection": 1,
+    "target_note": "Planner stops on PROJECTED PRODUCTION coverage (approved + pending replacements + planned AI) >= target_production_share; 65-70% good coverage, 70% is not chased. Rejected selections count for nothing.",
+    "replacement_review_checks": [
+      "impossible brake geometry",
+      "distorted rotor or caliper",
+      "fake or floating tools",
+      "incorrect dial-indicator placement",
+      "nonsensical pedal geometry",
+      "fake text",
+      "fake logos",
+      "unsupported rust or damage",
+      "visually implied diagnosis not stated by the narration",
+      "duplicated composition from nearby scenes"
+    ]
+  }
+}

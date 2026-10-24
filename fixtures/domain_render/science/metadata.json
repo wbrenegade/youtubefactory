@@ -1,0 +1,71 @@
+{
+  "titles": [
+    "[TEST FIXTURE] Why the sky is blue",
+    "[TEST FIXTURE] Why the sky is blue: Explained",
+    "[TEST FIXTURE] Why the sky is blue? Here's What's Actually Going On"
+  ],
+  "selected": {
+    "title": 0,
+    "thumbnail": 0
+  },
+  "description": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence. Not for upload.\n\nSunlight looks white, yet the sky looks blue. Where does the blue come from?\n\nChapters:\n0:00 A simple question\n0:06 Light meets air\n0:31 A common myth\n0:46 The takeaway\n\nSources:\n- TEST ONLY FIXTURE SOURCE: https://example.invalid/test-only\n\nNarrated with a synthetic (text-to-speech) voice.",
+  "chapters": [
+    {
+      "start_seconds": 0,
+      "title": "A simple question"
+    },
+    {
+      "start_seconds": 6,
+      "title": "Light meets air"
+    },
+    {
+      "start_seconds": 31,
+      "title": "A common myth"
+    },
+    {
+      "start_seconds": 46,
+      "title": "The takeaway"
+    }
+  ],
+  "tags": [
+    "why the sky is blue",
+    "blue",
+    "sky",
+    "light",
+    "sunlight",
+    "air",
+    "red",
+    "scatters",
+    "waves",
+    "looks",
+    "scattered",
+    "shorter"
+  ],
+  "sources": [
+    {
+      "title": "TEST ONLY FIXTURE SOURCE",
+      "url": "https://example.invalid/test-only"
+    }
+  ],
+  "category_id": "28",
+  "disclosures": {
+    "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+    "contains_synthetic_media": false
+  },
+  "contains_synthetic_media": false,
+  "channel_name": "SCIENCE EXPLAINED (test branding)",
+  "brand_label": "SCIENCE EXPLAINED",
+  "metadata_style": "generic_educational",
+  "generated_by": "deterministic generic metadata (no model)",
+  "fixture": true,
+  "publish": {
+    "privacy": "private"
+  },
+  "thumbnail": {
+    "engine": "generic",
+    "style": "question_answer",
+    "headline": "Why Is the Sky Blue?",
+    "subtext": "Scattered sunlight",
+    "icon": "bulb"
+  }
+}

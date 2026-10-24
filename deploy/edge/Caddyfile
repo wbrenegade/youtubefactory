@@ -1,0 +1,28 @@
+# Local staging edge (Phase 18): terminates TLS and forwards to the app over the internal network.
+# X-Forwarded-For is OVERWRITTEN with the real peer address (a client-supplied header is never passed on). The app trusts this
+# header only from this container's fixed address (TRUSTED_PROXY_CIDRS=172.30.0.10/32).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:18443 {
+	tls /certs/cert.pem /certs/key.pem
+	request_body {
+		max_size 26MB
+	}
+	reverse_proxy web:8080 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}
+
+# Mailpit UI (sandbox mail) and the S3 endpoint used by presigned URLs. Host is passed through unchanged (S3 signatures include it).
+http://:18025 {
+	reverse_proxy mailpit:8025
+}
+
+http://:18333 {
+	reverse_proxy s3:8333
+}

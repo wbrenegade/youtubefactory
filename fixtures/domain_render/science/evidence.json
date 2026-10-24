@@ -1,0 +1,176 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://example.invalid/test-only",
+      "domain": "example.invalid",
+      "tier": 1,
+      "status": "ok",
+      "title": "TEST ONLY FIXTURE SOURCE (not a real source)",
+      "fetched_at": "",
+      "sha256": "",
+      "chars": 0,
+      "snapshot": "",
+      "error": ""
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "text": "Sunlight looks white, yet the sky looks blue.",
+      "source_id": "S1",
+      "quote": "Sunlight looks white, yet the sky looks blue.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "Where does the blue come from?",
+      "source_id": "S1",
+      "quote": "Where does the blue come from?",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C3",
+      "text": "White sunlight is a mix of colors, including red light, green light and blue light.",
+      "source_id": "S1",
+      "quote": "White sunlight is a mix of colors, including red light, green light and blue light.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C4",
+      "text": "When sunlight hits tiny air molecules, blue light scatters more than red light.",
+      "source_id": "S1",
+      "quote": "When sunlight hits tiny air molecules, blue light scatters more than red light.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C5",
+      "text": "That scattered blue reaches your eyes from every part of the sky.",
+      "source_id": "S1",
+      "quote": "That scattered blue reaches your eyes from every part of the sky.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C6",
+      "text": "Blue light has shorter waves.",
+      "source_id": "S1",
+      "quote": "Blue light has shorter waves.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C7",
+      "text": "Shorter waves scatter more, and red light has longer waves.",
+      "source_id": "S1",
+      "quote": "Shorter waves scatter more, and red light has longer waves.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C8",
+      "text": "A common myth says the sky reflects the ocean.",
+      "source_id": "S1",
+      "quote": "A common myth says the sky reflects the ocean.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C9",
+      "text": "A better idea is that air scatters sunlight.",
+      "source_id": "S1",
+      "quote": "A better idea is that air scatters sunlight.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C10",
+      "text": "At sunset the sun sits low, so light crosses more air.",
+      "source_id": "S1",
+      "quote": "At sunset the sun sits low, so light crosses more air.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C11",
+      "text": "Blue scatters away and red remains.",
+      "source_id": "S1",
+      "quote": "Blue scatters away and red remains.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C12",
+      "text": "A simple way to remember it: the sky is sunlight, scattered by air.",
+      "source_id": "S1",
+      "quote": "A simple way to remember it: the sky is sunlight, scattered by air.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the sky is blue",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    }
+  ]
+}

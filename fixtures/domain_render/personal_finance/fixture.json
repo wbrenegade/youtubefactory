@@ -1,0 +1,210 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE. Synthetic narration written for layout/render validation only. Evidence is TEST ONLY (not researched, not fact-checked). Never publish.",
+  "fixture": true,
+  "publishable": false,
+  "domain": "personal_finance",
+  "idea": "How credit utilization works",
+  "profile": "personal_finance",
+  "thumbnail": {
+    "style": "statistic_focal",
+    "headline": "Credit Utilization",
+    "value": "30%"
+  },
+  "sections": [
+    {
+      "id": "hook",
+      "kind": "hook",
+      "title": "A simple ratio",
+      "scenes": [
+        {
+          "headline": "One Ratio Matters",
+          "visual": {
+            "type": "statistic_card",
+            "value": "Balance / Limit",
+            "label": "Credit utilization",
+            "detail": "A simple ratio"
+          },
+          "sentences": [
+            {
+              "text": "Credit utilization is a simple ratio."
+            },
+            {
+              "text": "It is your balance divided by your limit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "explain",
+      "kind": "cause",
+      "title": "How it is calculated",
+      "scenes": [
+        {
+          "headline": "Working an Example",
+          "visual": {
+            "type": "process_flow",
+            "nodes": [
+              {
+                "text": "Balance: 300 dollars"
+              },
+              {
+                "text": "Limit: 1,000 dollars"
+              },
+              {
+                "text": "Utilization: 30 percent"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Say your balance is 300 dollars and your limit is 1,000 dollars."
+            },
+            {
+              "text": "Your utilization is 30 percent."
+            }
+          ]
+        },
+        {
+          "headline": "Lower Balance, Lower Ratio",
+          "visual": {
+            "type": "simple_chart",
+            "caption": "Utilization in this example",
+            "unit": "%",
+            "bars": [
+              {
+                "label": "Balance 300",
+                "value": 30
+              },
+              {
+                "label": "Balance 100",
+                "value": 10
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "In this example, utilization is 30 percent with a balance of 300, and 10 percent with a balance of 100."
+            }
+          ]
+        },
+        {
+          "headline": "What Goes Into It",
+          "visual": {
+            "type": "labeled_diagram",
+            "center": "Utilization",
+            "labels": [
+              "Card balances",
+              "Credit limits",
+              "Each card",
+              "All cards"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Utilization uses your card balances and your credit limits."
+            },
+            {
+              "text": "It can be looked at for each card and for all cards together."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mistakes",
+      "kind": "mistakes",
+      "title": "Common mistakes",
+      "scenes": [
+        {
+          "headline": "Closing Cards Can Backfire",
+          "visual": {
+            "type": "before_after",
+            "left": {
+              "title": "Before",
+              "items": [
+                "Two cards open",
+                "Larger total limit"
+              ]
+            },
+            "right": {
+              "title": "After closing one",
+              "items": [
+                "One card open",
+                "Smaller total limit"
+              ]
+            }
+          },
+          "sentences": [
+            {
+              "text": "Closing a card can backfire."
+            },
+            {
+              "text": "With two cards open you have a larger total limit."
+            },
+            {
+              "text": "After closing one, the smaller total limit can raise your ratio."
+            }
+          ]
+        },
+        {
+          "headline": "Habits That Help",
+          "visual": {
+            "type": "icon_grid",
+            "items": [
+              {
+                "icon": "check",
+                "text": "Pay before the statement"
+              },
+              {
+                "icon": "clock",
+                "text": "Track balances"
+              },
+              {
+                "icon": "gauge",
+                "text": "Watch the ratio"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Habits that help: pay before the statement, track balances, and watch the ratio."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "kind": "ending",
+      "title": "The takeaway",
+      "scenes": [
+        {
+          "headline": "Quick Check",
+          "visual": {
+            "type": "checklist",
+            "steps": [
+              {
+                "title": "Know each limit"
+              },
+              {
+                "title": "Keep balances low"
+              },
+              {
+                "title": "Check the ratio monthly"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Know each limit, keep balances low, and check the ratio monthly."
+            },
+            {
+              "text": "This is general education, not advice for your situation."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

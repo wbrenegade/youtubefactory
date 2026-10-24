@@ -1,0 +1,73 @@
+"""Operator CLI for a deployed SaaS environment (run inside the web or worker container).
+
+    python -m saas.tools.admin create-invite --note "first admin"     # prints the code ONCE (only its hash is stored)
+    python -m saas.tools.admin list-invites
+    python -m saas.tools.admin revoke-invite <invite-id>
+    python -m saas.tools.admin pause-scheduler | resume-scheduler
+
+No invite is ever created automatically by deployment; an operator runs create-invite deliberately.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from sqlalchemy import select
+
+from saas.auth import create_invite, revoke_invite
+from saas.bootstrap import build_platform
+from saas.models import Invite
+from saas.platform import audit
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="saas.tools.admin")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    c = sp.add_parser("create-invite")
+    c.add_argument("--note", default="")
+    c.add_argument("--max-uses", type=int, default=1)
+    c.add_argument("--days", type=int, default=7)
+    sp.add_parser("list-invites")
+    r = sp.add_parser("revoke-invite")
+    r.add_argument("invite_id")
+    sp.add_parser("pause-scheduler")
+    sp.add_parser("resume-scheduler")
+    d = sp.add_parser("delete-account", help="operator removal of a beta/test account: its workspace is purged NOW (staging only)")
+    d.add_argument("--email", required=True)
+    d.add_argument("--confirm", action="store_true")
+    a = ap.parse_args(argv)
+    import os
+
+    os.environ.setdefault("STORAGE_PRIVACY_CHECK", "0")   # an operator command does not need to re-probe the bucket
+    platform = build_platform()
+    with platform.db.session() as s:
+        if a.cmd == "create-invite":
+            code = create_invite(s, platform, created_by=None, note=a.note, max_uses=max(1, min(a.max_uses, 100)), days=max(1, min(a.days, 30)))
+            audit(s, "admin.invite_created", details={"note": a.note, "max_uses": a.max_uses, "via": "cli"})
+            print(json.dumps({"code": code, "note": "Shown once. Only its hash is stored."}))
+        elif a.cmd == "list-invites":
+            print(json.dumps([{"id": i.id, "note": i.note, "uses": i.uses, "maxUses": i.max_uses, "expiresAt": str(i.expires_at), "revoked": i.revoked_at is not None}
+                              for i in s.scalars(select(Invite).order_by(Invite.created_at.desc()))], indent=1))
+        elif a.cmd == "delete-account":
+            from saas.account import operator_delete_account
+
+            try:
+                out = operator_delete_account(s, platform, a.email, confirm=a.confirm)
+            except PermissionError as exc:
+                print(f"Refusing: {exc}", file=sys.stderr)
+                return 2
+            print(json.dumps(out))
+        elif a.cmd == "revoke-invite":
+            inv = revoke_invite(s, platform, a.invite_id, None)
+            print(json.dumps({"id": inv.id, "revokedAt": str(inv.revoked_at)}))
+        else:
+            platform.set_setting(s, "scheduler_paused", a.cmd == "pause-scheduler", None)
+            audit(s, f"admin.{a.cmd.replace('-', '_')}", details={"via": "cli"})
+            print(json.dumps({"schedulerPaused": a.cmd == "pause-scheduler"}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

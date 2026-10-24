@@ -1,0 +1,71 @@
+{
+  "titles": [
+    "[TEST FIXTURE] Why cats purr",
+    "[TEST FIXTURE] Why cats purr: Explained",
+    "[TEST FIXTURE] Why cats purr? Here's What's Actually Going On"
+  ],
+  "selected": {
+    "title": 0,
+    "thumbnail": 0
+  },
+  "description": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence. Not for upload.\n\nMost people think a purring cat is a happy cat. But purring is not only a happy sound.\n\nChapters:\n0:00 A familiar sound\n0:08 How purring works\n0:21 Why cats purr\n0:47 The takeaway\n\nSources:\n- TEST ONLY FIXTURE SOURCE: https://example.invalid/test-only\n\nNarrated with a synthetic (text-to-speech) voice.",
+  "chapters": [
+    {
+      "start_seconds": 0,
+      "title": "A familiar sound"
+    },
+    {
+      "start_seconds": 8,
+      "title": "How purring works"
+    },
+    {
+      "start_seconds": 21,
+      "title": "Why cats purr"
+    },
+    {
+      "start_seconds": 47,
+      "title": "The takeaway"
+    }
+  ],
+  "tags": [
+    "why cats purr",
+    "purr",
+    "cats",
+    "cat",
+    "purring",
+    "breathes",
+    "body",
+    "calm",
+    "eyes",
+    "feeling",
+    "happy",
+    "kittens"
+  ],
+  "sources": [
+    {
+      "title": "TEST ONLY FIXTURE SOURCE",
+      "url": "https://example.invalid/test-only"
+    }
+  ],
+  "category_id": "27",
+  "disclosures": {
+    "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+    "contains_synthetic_media": false
+  },
+  "contains_synthetic_media": false,
+  "channel_name": "EXPLAINED (test branding)",
+  "brand_label": "EXPLAINED",
+  "metadata_style": "generic_educational",
+  "generated_by": "deterministic generic metadata (no model)",
+  "fixture": true,
+  "publish": {
+    "privacy": "private"
+  },
+  "thumbnail": {
+    "engine": "generic",
+    "style": "subject_headline",
+    "headline": "Why Cats Purr",
+    "subtext": "Not only happy",
+    "icon": "bulb"
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://example.invalid/test-only",
+      "domain": "example.invalid",
+      "tier": 1,
+      "status": "ok",
+      "title": "TEST ONLY FIXTURE SOURCE (not a real source)",
+      "fetched_at": "",
+      "sha256": "",
+      "chars": 0,
+      "snapshot": "",
+      "error": ""
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "text": "Rome did not fall in a single day.",
+      "source_id": "S1",
+      "quote": "Rome did not fall in a single day.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "Historians describe many pressures that built up over a long time, and they still debate which mattered most.",
+      "source_id": "S1",
+      "quote": "Historians describe many pressures that built up over a long time, and they still debate which mattered most.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C3",
+      "text": "First comes expansion, and the borders grow very long.",
+      "source_id": "S1",
+      "quote": "First comes expansion, and the borders grow very long.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C4",
+      "text": "Then comes strain, as costs and conflicts rise.",
+      "source_id": "S1",
+      "quote": "Then comes strain, as costs and conflicts rise.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C5",
+      "text": "Next comes the split, as east and west divide.",
+      "source_id": "S1",
+      "quote": "Next comes the split, as east and west divide.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C6",
+      "text": "At the end, western rule ends.",
+      "source_id": "S1",
+      "quote": "At the end, western rule ends.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C7",
+      "text": "The frontier provinces had long borders that were hard to defend.",
+      "source_id": "S1",
+      "quote": "The frontier provinces had long borders that were hard to defend.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C8",
+      "text": "Inside the empire there was internal strain as well: rising costs, unstable leadership and divided rule.",
+      "source_id": "S1",
+      "quote": "Inside the empire there was internal strain as well: rising costs, unstable leadership and divided rule.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C9",
+      "text": "Long borders need armies, armies raise costs, and costs weaken the state.",
+      "source_id": "S1",
+      "quote": "Long borders need armies, armies raise costs, and costs weaken the state.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C10",
+      "text": "Ruins of a frontier fort help tell the story.",
+      "source_id": "S1",
+      "quote": "Ruins of a frontier fort help tell the story.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C11",
+      "text": "Walls, coins and records show how life changed near the border.",
+      "source_id": "S1",
+      "quote": "Walls, coins and records show how life changed near the border.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C12",
+      "text": "So remember: many causes, not one.",
+      "source_id": "S1",
+      "quote": "So remember: many causes, not one.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C13",
+      "text": "Pressures built over time, and the west ended first.",
+      "source_id": "S1",
+      "quote": "Pressures built over time, and the west ended first.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why the Roman Empire fell",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    }
+  ]
+}

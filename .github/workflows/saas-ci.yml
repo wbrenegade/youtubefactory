@@ -1,0 +1,98 @@
+# YouTubeFactory SaaS CI. Untrusted code (forks / pull requests) only ever runs tests: it gets NO secrets and can NEVER deploy.
+# Deployment is a separate, manually approved workflow bound to the protected "staging"/"production" environments (not in this file).
+name: saas-ci
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read            # least privilege: no write tokens, no id-token, no deployments
+
+concurrency:
+  group: saas-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Install (locked constraints)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          pip install -c deploy/requirements-saas.lock.txt -r requirements.txt -r requirements-saas.txt -r ui/backend/requirements.txt
+      - name: Full Python suite (SQLite, fakes only; no network, no paid calls)
+        env: { YTF_SCRYPT_LOG_N: "10" }
+        run: python -m unittest discover -s tests -v
+
+  postgres-and-migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: ytf, POSTGRES_PASSWORD: ci_only_not_secret, POSTGRES_DB: ytf_test }
+        ports: [ "5432:5432" ]
+        options: --health-cmd "pg_isready -U ytf" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -c deploy/requirements-saas.lock.txt -r requirements.txt -r requirements-saas.txt -r ui/backend/requirements.txt
+      - name: Tenant isolation, security, migrations (fresh, previous -> latest, schema == models) on PostgreSQL 16
+        env: { YTF_TEST_POSTGRES_URL: "postgresql://ytf:ci_only_not_secret@127.0.0.1:5432/ytf_test", YTF_SCRYPT_LOG_N: "10" }
+        run: python -m unittest tests.test_phase16_migrations tests.test_phase16_tenancy tests.test_phase16_auth_security tests.test_phase16_jobs tests.test_phase16_billing tests.test_phase16_oauth_storage tests.test_phase17_publishing tests.test_phase17_security tests.test_phase17_platform tests.test_phase17_email -v
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: ui/frontend } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: npm, cache-dependency-path: ui/frontend/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck + build (local + SaaS entries)
+        run: npm run build
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=high
+
+  security-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Secret scan (tracked files; findings are masked)
+        run: python deploy/ci/secret_scan.py
+      - name: Python dependency audit
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements-saas.txt -r ui/backend/requirements.txt --progress-spinner off
+      - name: Compose files validate (placeholders only)
+        run: |
+          cp deploy/staging/.env.staging.example deploy/staging/.env.staging
+          docker compose -f deploy/staging/docker-compose.staging.yml --env-file deploy/staging/.env.staging config --quiet
+      - name: Release gates (informational on CI; production deploy requires all gates)
+        run: python deploy/ci/release_gates.py --target staging
+
+  image:
+    runs-on: ubuntu-24.04
+    needs: [ python-tests, frontend, security-checks ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == github.actor   # never for forks / PRs
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Build the SaaS image (no push; deploy happens in the protected deploy workflow after manual approval)
+        run: docker build -f deploy/Dockerfile.saas -t youtubefactory-saas:ci .

@@ -1,0 +1,69 @@
+{
+  "note": "Patterns are matched case-insensitively against narration and on-screen text. 'block' rules stop approval until the script is edited. 'require' rules add a review flag when a trigger appears without any matching caution anywhere in the script.",
+  "block": [
+    {
+      "pattern": "bypass(ing)? (the |a )?fuse",
+      "reason": "Bypassing fuses removes circuit protection (fire risk)."
+    },
+    {
+      "pattern": "(jump|jumper|bridge) (the |a )?fuse",
+      "reason": "Jumping a fuse removes circuit protection (fire risk)."
+    },
+    {
+      "pattern": "(higher|bigger|larger)[- ]amp(erage)? fuse",
+      "reason": "Oversized fuses can let wiring overheat."
+    },
+    {
+      "pattern": "(touch|short|connect) both (battery )?terminals",
+      "reason": "Shorting battery terminals can cause burns, sparks or explosion."
+    },
+    {
+      "pattern": "disconnect(ing)? (the )?airbag",
+      "reason": "Airbag/SRS work requires manufacturer procedures."
+    },
+    {
+      "pattern": "under (the|a) (car|vehicle)[^.]{0,40}(only|just) (a|the) jack",
+      "reason": "Never work under a vehicle supported only by a jack."
+    },
+    {
+      "pattern": "(open|remove)[^.]{0,30}radiator cap[^.]{0,30}(hot|running)",
+      "reason": "Hot cooling systems are pressurized (scald risk)."
+    },
+    {
+      "pattern": "(orange|high[- ]voltage) (cable|wire|battery)[^.]{0,60}(disconnect|cut|unplug|test|probe)",
+      "reason": "Hybrid/EV high-voltage systems require trained technicians."
+    },
+    {
+      "pattern": "start(ing)? (the )?(engine|car|vehicle)[^.]{0,60}(ammeter|multimeter|meter) (still )?(connected|in series)",
+      "reason": "Cranking with a meter in series can destroy the meter and cause burns."
+    },
+    {
+      "pattern": "smok(e|ing)[^.]{0,40}(near|around) (the )?battery",
+      "reason": "Batteries can vent explosive hydrogen gas."
+    }
+  ],
+  "require": [
+    {
+      "trigger": "(disconnect|remove)[^.]{0,30}(battery )?(cable|terminal)",
+      "caution": "(eye protection|safety glasses|gloves|negative (cable|terminal) first|spark|eyewear|protective clothing)",
+      "message": "Script describes disconnecting a battery cable but gives no safety caution (eye protection / negative first / sparks)."
+    },
+    {
+      "trigger": "(ammeter|amp meter|multimeter)[^.]{0,40}(series)",
+      "caution": "(do not|don't|never) (start|crank)",
+      "message": "Script describes an ammeter in series but never warns not to start or crank the engine with it connected."
+    },
+    {
+      "trigger": "(jump[- ]start|jumper cables)",
+      "caution": "(owner'?s manual|correct order|polarity|safety glasses|eye protection)",
+      "message": "Jump-starting is mentioned without a reference to the correct procedure or eye protection."
+    },
+    {
+      "trigger": "(battery acid|electrolyte|corrosion)",
+      "caution": "(gloves|eye protection|safety glasses|eyewear|protective clothing)",
+      "message": "Battery acid or corrosion is mentioned without gloves/eye protection caution.",
+      "trigger_scoped": "battery acid|electrolyte|\\bbatter(?:y|ies)\\b[^.;]{0,60}\\bcorros\\w*|\\bcorros\\w*[^.;]{0,60}\\bbatter(?:y|ies)\\b",
+      "trigger_scoped_note": "Phase 9.1.5: scripts from the Phase 9.1.4 writer modes use this battery-scoped trigger (hub, rotor, brake or sensor corrosion is not battery acid). Legacy scripts keep 'trigger' exactly."
+    }
+  ]
+}

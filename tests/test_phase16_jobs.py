@@ -1,0 +1,264 @@
+"""Phase 16: job queue, worker, credits, retries, crashes, concurrency, cancellation, maintenance, platform caps, and the real
+factory adapter driven by a FAKE pipeline (no OpenAI, no FFmpeg, no network)."""
+
+from __future__ import annotations
+
+import json
+import unittest
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+from sqlalchemy import select
+
+from tests.saas_helpers import SaasEnv
+from saas import billing as BL
+from saas.jobs import FactoryPipelineEngine, FakeEngine, InfrastructureError, NeedsAttention, Worker
+from saas.models import GenerationJob, UsageLedger, Video, Workspace
+
+
+def ledger_events(env: SaasEnv, job_id: str) -> list[str]:
+    with env.platform.db.session() as s:
+        return [r.event_type for r in s.scalars(select(UsageLedger).where(UsageLedger.job_id == job_id).order_by(UsageLedger.id))]
+
+
+def job_row(env: SaasEnv, job_id: str) -> GenerationJob:
+    with env.platform.db.session() as s:
+        return s.get(GenerationJob, job_id)
+
+
+class JobBase(unittest.TestCase):
+    engine = None
+
+    def setUp(self) -> None:
+        self.env = SaasEnv(engine=self.engine)
+        self.c = self.env.signup("owner@example.com", workspace="W")
+        self.ws = self.env.workspace_id(self.c)
+        self.env.set_plan(self.ws, "creator")
+        self.n = 0
+
+    def tearDown(self) -> None:
+        self.env.close()
+
+    def enqueue(self, title: str = "Why do onions make people cry?", client=None) -> dict:
+        self.n += 1
+        c = client or self.c
+        t = c.post("/api/topics", json={"title": f"{title} #{self.n}"}).json()["id"]
+        r = c.post("/api/generate", json={"topicId": t, "requestId": f"req-{self.n:08d}"})
+        self.assertEqual(r.status_code, 202, r.text)
+        return r.json()
+
+
+class QueueTests(JobBase):
+    def test_enqueue_claim_progress_complete(self) -> None:
+        stages = []
+        self.env.engine.on_stage = stages.append
+        job = self.enqueue()
+        self.assertEqual(job["state"], "QUEUED")
+        self.assertEqual(ledger_events(self.env, job["id"]), [])   # no credit for queueing
+        Worker(self.env.platform, "w1").run_once()
+        done = self.c.get(f"/api/jobs/{job['id']}").json()
+        self.assertEqual(done["state"], "READY")
+        self.assertEqual(stages, ["RESEARCHING", "SCRIPTING", "NARRATION", "VISUALS", "RENDERING", "QC"])
+        self.assertTrue(all(st["state"] == "done" for st in done["steps"]))
+        self.assertEqual(ledger_events(self.env, job["id"]), ["VIDEO_GENERATION_RESERVED", "PLATFORM_COST", "VIDEO_GENERATION_COMMITTED"])
+        v = self.c.get(f"/api/videos/{job['videoId']}").json()
+        self.assertEqual(v["status"], "ready")
+        self.assertTrue(v["videoUrl"] and v["thumbnailUrl"])
+        self.assertEqual(self.c.get(v["videoUrl"]).status_code, 200)
+        self.assertNotIn("Traceback", json.dumps(done))
+
+    def test_idempotent_request_never_creates_two_jobs(self) -> None:
+        t = self.c.post("/api/topics", json={"title": "Why do cats purr when happy?"}).json()["id"]
+        r1 = self.c.post("/api/generate", json={"topicId": t, "requestId": "same-request-1"}).json()
+        r2 = self.c.post("/api/generate", json={"topicId": t, "requestId": "same-request-1"}).json()
+        self.assertEqual(r1["id"], r2["id"])
+        self.assertEqual(len(self.c.get("/api/jobs").json()), 1)
+
+    def test_two_workers_never_claim_the_same_job(self) -> None:
+        job = self.enqueue()
+        q1, q2 = Worker(self.env.platform, "w1").queue, Worker(self.env.platform, "w2").queue
+        self.assertIsNotNone(q1.claim("w1"))
+        self.assertIsNone(q2.claim("w2"))
+        self.assertEqual(job_row(self.env, job["id"]).lease_owner, "w1")
+
+    def test_per_plan_concurrency_limit_is_enforced_by_the_backend(self) -> None:
+        self.env.set_plan(self.ws, "starter")
+        j1, j2 = self.enqueue(), self.enqueue()
+        w = Worker(self.env.platform, "w1")
+        self.assertIsNotNone(w.queue.claim("w1"))      # starter: 1 active
+        self.assertIsNone(w.queue.claim("w2"))         # second waits even with a free worker
+        self.assertEqual(sorted(job_row(self.env, j["id"]).state for j in (j1, j2)), ["QUEUED", "STARTING"])
+
+    def test_queue_and_credit_limits(self) -> None:
+        self.env.set_plan(self.ws, "starter")   # 4 videos / month, 1 concurrent, queue limit 3
+        for _ in range(3):
+            self.enqueue()
+        t = self.c.post("/api/topics", json={"title": "Why is ice slippery underfoot?"}).json()["id"]
+        r = self.c.post("/api/generate", json={"topicId": t, "requestId": "req-over-queue"})
+        self.assertEqual(r.status_code, 429)
+
+
+class FailureTests(JobBase):
+    def test_infrastructure_failure_retries_then_releases_credit(self) -> None:
+        self.env.engine.fail_at, self.env.engine.error = "RENDERING", InfrastructureError("disk full")
+        job = self.enqueue()
+        w = Worker(self.env.platform, "w1")
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "QUEUED")   # retried automatically
+        for _ in range(3):
+            self.env.clock.advance(minutes=5)
+            w.run_once()
+        row = job_row(self.env, job["id"])
+        self.assertEqual(row.state, "FAILED")
+        self.assertEqual(row.credit_state, "released")
+        self.assertIn("credit was returned", row.public_message)
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
+        self.assertNotIn("disk full", self.c.get(f"/api/jobs/{job['id']}").text)   # internal detail never in the customer API
+
+    def test_paid_stages_are_not_repeated_on_retry(self) -> None:
+        calls = []
+        self.env.engine.on_stage = calls.append
+        self.env.engine.fail_at, self.env.engine.error = "RENDERING", InfrastructureError("worker disk hiccup")
+        job = self.enqueue()
+        w = Worker(self.env.platform, "w1")
+        w.run_once()
+        self.env.engine.fail_at = None
+        self.env.clock.advance(minutes=5)
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "READY")
+        self.assertEqual(calls.count("RESEARCHING"), 1)
+        self.assertEqual(calls.count("SCRIPTING"), 1)
+        self.assertEqual(sum(1 for c in self.env.engine.paid_calls if c.startswith(job["id"])), 3)
+
+    def test_worker_crash_during_paid_stage_is_never_auto_retried(self) -> None:
+        self.env.engine.crash_in_paid = "SCRIPTING"
+        job = self.enqueue()
+        with self.assertRaises(SystemExit):
+            Worker(self.env.platform, "w1").run_once()   # the worker process "dies" mid paid call
+        self.env.clock.advance(minutes=10)               # lease expires
+        self.env.engine.crash_in_paid = None
+        Worker(self.env.platform, "w2").run_once()
+        row = job_row(self.env, job["id"])
+        self.assertEqual(row.state, "NEEDS_ATTENTION")
+        self.assertIn("not restarted automatically", row.public_message)
+        self.assertEqual(row.credit_state, "committed")
+        self.assertNotIn(f"{job['id']}:SCRIPTING", self.env.engine.paid_calls)   # the crashed paid call was never re-issued
+
+    def test_stale_job_outside_paid_stage_is_recovered(self) -> None:
+        job = self.enqueue()
+        Worker(self.env.platform, "w1").queue.claim("w1")   # claimed, then the worker vanishes before any stage
+        self.env.clock.advance(minutes=10)
+        Worker(self.env.platform, "w2").run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "READY")
+
+    def test_needs_attention_commits_credit_and_retry_reuses_it(self) -> None:
+        self.env.engine.fail_at, self.env.engine.error = "VISUALS", NeedsAttention("Visual asset requires technical review", "Check scene 3.")
+        job = self.enqueue()
+        w = Worker(self.env.platform, "w1")
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "NEEDS_ATTENTION")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
+        self.env.engine.fail_at = None
+        self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/retry").status_code, 200)
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "READY")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)   # same job: no second credit
+
+
+class StateChangeTests(JobBase):
+    def test_subscription_expired_while_queued(self) -> None:
+        job = self.enqueue()
+        self.env.set_plan(self.ws, "creator", status="unpaid")
+        Worker(self.env.platform, "w1").run_once()
+        row = job_row(self.env, job["id"])
+        self.assertEqual(row.state, "CANCELED")
+        self.assertEqual(ledger_events(self.env, job["id"]), [])   # never charged
+
+    def test_workspace_deletion_while_queued(self) -> None:
+        job = self.enqueue()
+        with self.env.platform.db.session() as s:
+            s.get(Workspace, self.ws).status = "deletion_pending"
+        Worker(self.env.platform, "w1").run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "CANCELED")
+        self.assertEqual(self.env.engine.paid_calls, [])
+
+    def test_cancel_queued_and_active(self) -> None:
+        j1 = self.enqueue()
+        self.assertEqual(self.c.post(f"/api/jobs/{j1['id']}/cancel").json()["state"], "CANCELED")
+        self.assertEqual(ledger_events(self.env, j1["id"]), [])
+        j2 = self.enqueue()
+        self.env.engine.on_stage = lambda name: name == "SCRIPTING" and self.c.post(f"/api/jobs/{j2['id']}/cancel")
+        Worker(self.env.platform, "w1").run_once()
+        row = job_row(self.env, j2["id"])
+        self.assertEqual(row.state, "CANCELED")            # honored at the next stage boundary
+        self.assertEqual(row.credit_state, "committed")    # paid research + script had run
+        self.assertEqual(self.c.post(f"/api/jobs/{j2['id']}/cancel").status_code, 409)
+
+    def test_maintenance_blocks_new_generation_but_not_reads(self) -> None:
+        job = self.enqueue()
+        with self.env.platform.db.session() as s:
+            self.env.platform.set_setting(s, "maintenance", {"enabled": True, "message": "Back soon."}, None)
+        t = self.c.post("/api/topics", json={"title": "Why do bridges have expansion joints?"}).json()["id"]
+        r = self.c.post("/api/generate", json={"topicId": t, "requestId": "req-maint-01"})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()["detail"]["code"], "MAINTENANCE")
+        self.assertIsNone(Worker(self.env.platform, "w1").run_once())   # queued jobs wait during maintenance
+        self.assertEqual(job_row(self.env, job["id"]).state, "QUEUED")
+        self.assertEqual(self.c.get("/api/videos").status_code, 200)
+
+    def test_platform_cost_cap_defers_without_touching_credits(self) -> None:
+        self.env.settings.platform_max_daily_spend_usd = 0.0
+        job = self.enqueue()
+        Worker(self.env.platform, "w1").run_once()
+        row = job_row(self.env, job["id"])
+        self.assertEqual(row.state, "QUEUED")
+        self.assertIsNotNone(row.not_before)
+        self.assertEqual(ledger_events(self.env, job["id"]), [])
+        self.assertIn("shortly", self.c.get(f"/api/jobs/{job['id']}").json()["message"])
+
+
+class FactoryEngineTests(unittest.TestCase):
+    """The real adapter around the existing pipeline, with run_pipeline replaced by a fake (no paid calls)."""
+
+    def test_factory_engine_runs_in_tenant_root_and_produces_video(self) -> None:
+        env = SaasEnv()
+        try:
+            env.platform.engine_factory = lambda: FactoryPipelineEngine(env.platform)
+            c = env.signup("f@example.com", workspace="F")
+            ws = env.workspace_id(c)
+            env.set_plan(ws, "creator")
+            from scripts.youtube_factory.core.pipeline import RunResult
+            from tests.test_phase13_automation import _create_ready_project, _mark_rendered
+
+            seen_roots = []
+
+            def fake_run(settings, project, *, allow_paid, progress=print, stages=None, max_steps=20):
+                seen_roots.append(Path(settings.root))
+                topic = project.read("topic.json")
+                if not project.path("approval.json").exists():
+                    _create_ready_project(settings.root, project.slug, state="review")
+                    project.write("topic.json", {**topic, "domain": "automotive"} if False else topic)
+                    return RunResult(project.slug, "review", "HUMAN GATE", ["script"])
+                _mark_rendered(project)
+                return RunResult(project.slug, "ready_to_upload", "HUMAN GATE: accept", ["render"])
+
+            t = c.post("/api/topics", json={"title": "Why does my car shake when braking hard?", "domain": "automotive"}).json()["id"]
+            job = c.post("/api/generate", json={"topicId": t, "requestId": "factory-req-1"}).json()
+            with patch("scripts.youtube_factory.core.pipeline.run_pipeline", fake_run):
+                Worker(env.platform, "w").run_once()
+            row = job_row(env, job["id"])
+            self.assertEqual(row.state, "READY", row.internal_error)
+            expected_root = (Path(env.settings.work_root) / "tenants" / ws / "factory").resolve()
+            self.assertTrue(all(r.resolve() == expected_root for r in seen_roots))
+            self.assertFalse((expected_root / "secrets").exists())               # no credentials copied into the tenant root
+            self.assertEqual(list((expected_root / "projects").iterdir())[0].name, row.cost_estimate["meta"]["project"])
+            approval = json.loads(next((expected_root / "projects").glob("*/approval.json")).read_text(encoding="utf-8"))
+            self.assertEqual(approval["reviewer"], "YouTubeFactory Standard Generation")
+            self.assertEqual(c.get(f"/api/videos/{job['videoId']}").json()["status"], "ready")
+        finally:
+            env.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

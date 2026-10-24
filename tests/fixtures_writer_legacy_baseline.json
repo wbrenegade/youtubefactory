@@ -1,0 +1,41 @@
+{
+ "battery_keeps_dying_longform": {
+  "question": "Why does my car battery keep dying?",
+  "ctx_sha": "5181ffbba8964b9b2cd521a09e04c3046d388d0378e20ad907fe585cf14c7508",
+  "plan_system_sha": "852fd8e7a695d1d88108165f7240f5cb749c680987ef4e4e0a1f5628829520ea",
+  "plan_prompt_sha": "d82ee086de55480199df216c788638ef4973de2cc86aae35f79ea805af9cb067"
+ },
+ "code_p0420": {
+  "question": "What does OBD2 code P0420 (Catalyst System Efficiency Below Threshold (Bank 1)) mean, and what should be checked before replacing parts?",
+  "ctx_sha": "5181ffbba8964b9b2cd521a09e04c3046d388d0378e20ad907fe585cf14c7508",
+  "plan_system_sha": "852fd8e7a695d1d88108165f7240f5cb749c680987ef4e4e0a1f5628829520ea",
+  "plan_prompt_sha": "037a1a92bad8b8067d1ae48cfcfd310c800e897cbaa425ef07c542ed68294d90"
+ },
+ "_ctx_fields": [
+  "domain",
+  "system",
+  "review_system",
+  "kinds",
+  "procedures",
+  "review_categories",
+  "required_kinds",
+  "cause_kinds",
+  "min_cause",
+  "cause_message",
+  "technical_kinds",
+  "plan_rules",
+  "write_procedure_rule",
+  "excluded_example",
+  "numbers_example"
+ ],
+ "_targets": {
+  "wpm": 127.8,
+  "min": 894,
+  "max": 1150,
+  "minutes": [
+   7.0,
+   9.0
+  ],
+  "note": "targets at baseline time; word_targets() follows the latest render's measured speed, so the test freezes them"
+ }
+}

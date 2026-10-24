@@ -1,0 +1,283 @@
+{
+ "name": "e2e_mock_journey",
+ "at": "2026-10-23T05:49:52Z",
+ "passed": 46,
+ "failed": 0,
+ "steps": [
+  {
+   "step": "public health is minimal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "banner says STAGING / MOCK YOUTUBE / SANDBOX email",
+   "ok": true,
+   "detail": {
+    "environment": "STAGING",
+    "mode": "SAAS",
+    "stripe": "NOT CONFIGURED",
+    "youtube": "MOCK YOUTUBE",
+    "email": "SANDBOX",
+    "signup": "INVITE ONLY",
+    "isProduction": false
+   }
+  },
+  {
+   "step": "HSTS + CSP headers",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "signup is invite-only",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "admin via operator invite + verified email",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "admin health: migration current, storage ok, email sandbox, mock youtube, https redirect",
+   "ok": true,
+   "detail": {
+    "database": {
+     "ok": true,
+     "migration": "0003_publishing_email_quota",
+     "head": "0003_publishing_email_quota",
+     "current": true
+    },
+    "storage": {
+     "ok": true,
+     "backend": "s3"
+    },
+    "worker": {
+     "ok": true
+    },
+    "scheduler": {
+     "ok": true
+    }
+   }
+  },
+  {
+   "step": "private beta caps active (max 5 users, invite-only)",
+   "ok": true,
+   "detail": {
+    "maxUsers": 5,
+    "maxTotalChannels": 5,
+    "maxConcurrentJobs": 2,
+    "maxDailyGenerations": 40
+   }
+  },
+  {
+   "step": "invite -> signup -> verified via Mailpit",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "used invite cannot be reused",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "checkout session created (fake Stripe, TEST)",
+   "ok": true,
+   "detail": "NOT CONFIGURED"
+  },
+  {
+   "step": "webhook activates plan + credits",
+   "ok": true,
+   "detail": {
+    "plan": "creator",
+    "credits": 12
+   }
+  },
+  {
+   "step": "duplicate webhook is ignored",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "second subscription routed to Manage billing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "billing portal (fake TEST portal)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "upgrade (portal -> webhook)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "downgrade (portal -> webhook)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "failed payment -> past_due (grace) + email",
+   "ok": true,
+   "detail": "Payment problem: limited grace until 2026-10-26."
+  },
+  {
+   "step": "payment recovered -> active",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "stale (out-of-order) event ignored",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "mock consent page (clearly labelled MOCK)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "mock channel connected",
+   "ok": true,
+   "detail": "UCmockd6e1acc744e0634abc"
+  },
+  {
+   "step": "generation READY (worker process, fake engine, $0 provider cost)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "video-ready email delivered to sandbox",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "signed S3 link (presigned via SeaweedFS) serves the private file",
+   "ok": true,
+   "detail": "a3e04c1e-be31-45a3-af88-43baf3a50ba2.mp4"
+  },
+  {
+   "step": "same object without signature is refused (private bucket)",
+   "ok": true,
+   "detail": 403
+  },
+  {
+   "step": "publishing requires approval first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "pre-upload checklist passes",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "step": "publish now -> PUBLISHED (mock)",
+   "ok": true,
+   "detail": "mockd1e190a"
+  },
+  {
+   "step": "duplicate publish blocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "same request id returns the same job",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "schedule in the past is refused",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "scheduled upload -> SCHEDULED, private until publishAt",
+   "ok": true,
+   "detail": "2026-10-25T05:49:00Z"
+  },
+  {
+   "step": "lost confirmation -> AMBIGUOUS, not retried",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "needs-attention email delivered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "RECONCILE UPLOAD finds and links the video",
+   "ok": true,
+   "detail": "mock0c6778b"
+  },
+  {
+   "step": "analytics sync + report (views, watch time, avg duration, avg %, subscribers, trends, per video)",
+   "ok": true,
+   "detail": {
+    "views": 3262,
+    "subscriberChange": 41
+   }
+  },
+  {
+   "step": "derived insights stay behind the flag",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "ready buffer > 0 needs an explicit acknowledgement",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "enable with acknowledgement",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "scheduler process created automation job(s) from discovered topics",
+   "ok": true,
+   "detail": 2
+  },
+  {
+   "step": "export my data (no secrets)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "support ticket created (safe ids only)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "observability: workers + scheduler healthy, quota estimate, emails sent",
+   "ok": true,
+   "detail": {
+    "quota": 14783,
+    "emails": {
+     "sent": 14
+    },
+    "uploads": {
+     "PUBLISHED": 2,
+     "SCHEDULED": 1
+    }
+   }
+  },
+  {
+   "step": "cancellation -> read-only, data kept",
+   "ok": true,
+   "detail": "Your subscription has ended. Your videos stay available to view and export."
+  },
+  {
+   "step": "deletion requested",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "workspace purged by the scheduler; account removed",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

@@ -1,0 +1,183 @@
+{
+ "_doc": "Machine-readable release gates. status: PASS | NOT READY | REQUIRES DEPLOYMENT | REQUIRES LEGAL REVIEW | REQUIRES GOOGLE VERIFICATION. Evidence paths are relative to the repo root. Evaluate with: python deploy/ci/release_gates.py --target staging|production",
+ "updated": "2026-10-23",
+ "gates": [
+  {
+   "id": "tests",
+   "title": "Full Python suite, PostgreSQL suite, frontend typecheck/build green",
+   "requiredFor": [
+    "staging",
+    "production"
+   ],
+   "status": "PASS",
+   "evidence": "docs/saas/PHASE17_REPORT.md"
+  },
+  {
+   "id": "migrations",
+   "title": "Migrations: fresh + previous->latest + schema==models on PostgreSQL 16",
+   "requiredFor": [
+    "staging",
+    "production"
+   ],
+   "status": "PASS",
+   "evidence": "tests/test_phase16_migrations.py"
+  },
+  {
+   "id": "secret_scan",
+   "title": "Secret scan clean",
+   "requiredFor": [
+    "staging",
+    "production"
+   ],
+   "status": "PASS",
+   "evidence": "deploy/ci/secret_scan.py"
+  },
+  {
+   "id": "local_staging",
+   "title": "Local production-like staging stack up; MOCK journey + security probe pass",
+   "requiredFor": [
+    "staging"
+   ],
+   "status": "PASS",
+   "evidence": "deploy/staging/results/"
+  },
+  {
+   "id": "backup_restore",
+   "title": "Backup restore proven into a temporary database",
+   "requiredFor": [
+    "staging",
+    "production"
+   ],
+   "status": "PASS (local staging drill)",
+   "evidence": "deploy/staging/results/backup_restore_drill.json",
+   "productionStatus": "REQUIRES DEPLOYMENT (managed PITR restore drill on the cloud database)"
+  },
+  {
+   "id": "cloud_staging",
+   "title": "Cloud staging deployed (DNS, TLS, managed Postgres, private bucket, egress policy)",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "REQUIRES DEPLOYMENT",
+   "evidence": "docs/saas/DEPLOY_STAGING.md"
+  },
+  {
+   "id": "google_verification",
+   "title": "Google OAuth app verification for YouTube scopes",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "REQUIRES GOOGLE VERIFICATION",
+   "evidence": "docs/saas/GOOGLE_VERIFICATION_PACKAGE.md"
+  },
+  {
+   "id": "youtube_quota",
+   "title": "YouTube Data API quota extension granted",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/YOUTUBE_QUOTA_REQUEST.md"
+  },
+  {
+   "id": "youtube_compliance",
+   "title": "YouTube API Services policy review (analytics storage, derived data, deletion)",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/YOUTUBE_COMPLIANCE_REVIEW.md"
+  },
+  {
+   "id": "real_upload",
+   "title": "One REAL TEST YOUTUBE upload to an allow-listed test channel (explicit approval)",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/YOUTUBE_COMPLIANCE_REVIEW.md"
+  },
+  {
+   "id": "stripe_test_flow",
+   "title": "Stripe TEST-mode flow against real Stripe test API (products, portal, webhooks)",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "deploy/stripe/setup_test_mode.py (not run by request)"
+  },
+  {
+   "id": "stripe_live",
+   "title": "Stripe live mode configured and approved",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/LAUNCH_CHECKLIST.md"
+  },
+  {
+   "id": "legal",
+   "title": "Privacy, Terms, Data deletion, AUP, AI disclosure reviewed by counsel",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "REQUIRES LEGAL REVIEW",
+   "evidence": "docs/saas/legal/"
+  },
+  {
+   "id": "email_provider",
+   "title": "Live email provider: domain verified (SPF/DKIM/DMARC), bounce handling",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/DEPLOY_STAGING.md"
+  },
+  {
+   "id": "pen_test",
+   "title": "Independent penetration test",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/PEN_TEST_CHECKLIST.md"
+  },
+  {
+   "id": "monitoring",
+   "title": "Monitoring + alerting wired to on-call (errors, queue, workers, quota, spend)",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "saas/observability.py"
+  },
+  {
+   "id": "paid_generation",
+   "title": "One controlled paid generation measured (explicit approval)",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "NOT READY",
+   "evidence": "docs/saas/COSTS.md"
+  },
+  {
+   "id": "pillow_upgrade",
+   "title": "Pillow >= 13 (35 advisories in 12.3.0) \u2014 upgraded to 13.0.0, golden images verified",
+   "requiredFor": [
+    "production"
+   ],
+   "status": "PASS",
+   "evidence": "docs/saas/DEPENDENCIES.md"
+  },
+  {
+   "id": "live_automation_incident",
+   "title": "Live automation stuck-slot root cause fixed with regression tests",
+   "requiredFor": [
+    "staging",
+    "production"
+   ],
+   "status": "PASS",
+   "evidence": "docs/AUTOMATION_INCIDENT_2026-10-22.md"
+  }
+ ]
+}

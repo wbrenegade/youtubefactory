@@ -1,0 +1,91 @@
+{
+  "note": "Generic Phase 5 research policy. Topic layers (data/research_policies/<discovery_topic_id>.json) and an optional projects/<slug>/research_policy.json are merged on top. Tier lists decide source quality; the existing quote verifier (phase3/evidence.py) stays authoritative.",
+  "tiers": {
+    "A": {
+      "description": "manufacturer service information, government/regulatory, official standards, OEM TSBs, manufacturer technical training",
+      "domain_suffixes": [".gov", ".mil", ".gov.uk", ".gc.ca", ".gov.au", "europa.eu"],
+      "domains": [
+        "sae.org", "iso.org", "unece.org", "ecfr.gov", "federalregister.gov",
+        "ford.com", "fordservicecontent.com", "motorcraftservice.com", "gm.com", "gmupfitter.com", "acdelcotds.com", "gmtechinfo.com",
+        "toyota.com", "techinfo.toyota.com", "lexus.com", "honda.com", "techinfo.honda.com", "acura.com", "nissanusa.com", "nissan-techinfo.com",
+        "stellantis.com", "mopar.com", "techauthority.com", "hyundai.com", "hyundaitechinfo.com", "kia.com", "kiatechinfo.com", "subaru.com", "techinfo.subaru.com",
+        "vw.com", "erwin.vw.com", "bmw.com", "mercedes-benz.com", "mazdausa.com", "mazdaserviceinfo.com", "mitsubishicars.com", "volvocars.com"
+      ]
+    },
+    "B": {
+      "description": "major component manufacturers with technical documentation, professional diagnostic/tool makers, repair-information providers, technical educational institutions",
+      "domain_suffixes": [".edu"],
+      "domains": [
+        "bosch.com", "boschautoparts.com", "bosch-mobility.com", "denso.com", "densoautoparts.com", "ngk.com", "ngksparkplugs.com", "ngkntk.com", "ntk.com",
+        "walkerexhaust.com", "tenneco.com", "drivparts.com", "delphiautoparts.com", "delphi.com", "aptiv.com", "continental.com", "continental-automotive.com",
+        "standardbrand.com", "smpcorp.com", "acdelco.com", "motorcraft.com", "magnetimarelli.com", "marelli.com", "mahle.com", "aftermarket.mahle.com",
+        "snapon.com", "fluke.com", "picoauto.com", "picotech.com", "alldata.com", "mitchell1.com", "identifix.com", "motor.com",
+        "ase.com", "aseeducation.org", "ctc.edu", "clarios.com", "delcoremy.com"
+      ]
+    },
+    "C": {
+      "description": "high-quality professional automotive publications or repair resources",
+      "domains": [
+        "underhoodservice.com", "searchautoparts.com", "brakeandfrontend.com", "aa1car.com", "ratchetandwrenchmagazine.com", "vehicleservicepros.com",
+        "autoserviceprofessional.com", "autoserviceworld.com", "motorage.com", "ratwell.com", "aera.org", "importcar.com", "babcox.com", "counterman.com"
+      ]
+    },
+    "D": {
+      "description": "discovery only: forums, Reddit, generic blogs, SEO sites, dealer marketing, retailers, unsourced articles, videos",
+      "domains": [
+        "reddit.com", "quora.com", "youtube.com", "youtu.be", "facebook.com", "tiktok.com", "instagram.com", "pinterest.com", "x.com", "twitter.com",
+        "medium.com", "blogspot.com", "wordpress.com", "wikipedia.org", "wikihow.com", "stackexchange.com", "jdpower.com", "kbb.com", "edmunds.com",
+        "autozone.com", "oreillyauto.com", "advanceautoparts.com", "carparts.com", "1aauto.com", "rockauto.com", "partsgeek.com", "carid.com", "amazon.com", "ebay.com",
+        "walmart.com", "yourmechanic.com", "repairpal.com", "fixdapp.com", "obd-codes.com", "engine-codes.com", "carcarekiosk.com", "mechanicbase.com", "cartreatments.com",
+        "autotrainingcentre.com", "carbuzz.com", "motortrend.com", "caranddriver.com", "hotcars.com", "thedrive.com"
+      ],
+      "url_patterns": ["/forums?/", "/threads?/", "/community/", "/discussion", "/t/[^/]+/\\d+", "//forums?\\.", "//community\\."],
+      "unlisted_url_patterns": ["/blog/", "/answers/", "/questions?/", "[?&]p=\\d+$", "blog\\."]
+    }
+  },
+  "manufacturer_document_hosts": ["static.nhtsa.gov"],
+  "reject_url_patterns": [
+    "/products?/", "/shop/", "/cart", "/checkout", "/p/\\d", "/dp/", "/item/", "/store/", "/search\\?", "/login", "/signin", "\\.(jpg|png|gif|mp4|zip)$"
+  ],
+  "model_publisher_type_to_tier": {
+    "oem": "C", "government": "C", "standards": "C", "component_manufacturer": "C", "tool_manufacturer": "C", "repair_info": "C", "education": "C",
+    "publication": "C", "retailer": "D", "forum": "D", "blog": "D", "video": "D", "marketing": "D", "other": "D"
+  },
+  "trusted_search_domains": [
+    "epa.gov", "arb.ca.gov", "ecfr.gov", "nhtsa.gov", "sae.org", "boschautoparts.com", "denso.com", "densoautoparts.com", "ngksparkplugs.com",
+    "walkerexhaust.com", "drivparts.com", "standardbrand.com", "acdelco.com", "motorcraftservice.com", "underhoodservice.com", "searchautoparts.com",
+    "picoauto.com", "snapon.com", "aa1car.com", "vehicleservicepros.com", "ase.com"
+  ],
+  "selection": {"min_sources": 8, "max_sources": 15, "max_per_domain": 3},
+  "search": {"tasks": 8, "trusted_tasks": 5, "max_tool_calls_per_task": 2, "search_context_size": "low", "max_output_tokens": 3000, "search_tokens_allowance_per_call": 15000},
+  "extraction": {"chunks_per_source": 3, "chunk_chars": 4500, "max_claims_per_chunk": 6, "min_keyword_hits": 3},
+  "sufficiency": {"min_verified_claims": 15, "min_verified_sources": 4},
+  "question_templates": {
+    "code": [
+      {"id": "definition", "section": "what_it_means", "required": true, "intent": "official definition of {code} and what the computer is reporting"},
+      {"id": "not_proof", "section": "what_it_does_not_prove", "required": true, "intent": "whether {code} by itself proves a specific part has failed"},
+      {"id": "monitor", "section": "how_the_system_decides", "required": true, "intent": "how the onboard monitor that sets {code} works"},
+      {"id": "causes", "section": "possible_causes", "required": true, "intent": "known causes and diagnostic confounders for {code}"},
+      {"id": "checks", "section": "checks_before_replacing", "required": true, "intent": "checks to perform before replacing parts for {code}"},
+      {"id": "vehicle_specific", "section": "vehicle_specific_limits", "required": false, "intent": "which {code} procedures and specifications are vehicle-specific"},
+      {"id": "pro_help", "section": "when_to_get_help", "required": false, "intent": "when professional diagnosis or manufacturer service information is needed for {code}"}
+    ],
+    "symptom": [
+      {"id": "definition", "section": "what_it_means", "required": true, "intent": "what the symptom '{label}' indicates and how it differs from similar symptoms"},
+      {"id": "causes", "section": "possible_causes", "required": true, "intent": "common causes of '{label}' and how they are told apart"},
+      {"id": "checks", "section": "checks_before_replacing", "required": true, "intent": "diagnostic checks for '{label}' before replacing parts"},
+      {"id": "misdiagnosis", "section": "what_it_does_not_prove", "required": true, "intent": "parts commonly replaced unnecessarily for '{label}'"},
+      {"id": "safety", "section": "safety", "required": false, "intent": "safety precautions when diagnosing '{label}'"},
+      {"id": "vehicle_specific", "section": "vehicle_specific_limits", "required": false, "intent": "which '{label}' tests and specifications are vehicle-specific"},
+      {"id": "pro_help", "section": "when_to_get_help", "required": false, "intent": "when '{label}' needs professional diagnosis or service information"}
+    ],
+    "component": [
+      {"id": "function", "section": "what_it_means", "required": true, "intent": "what the part behind '{label}' does and how it fails"},
+      {"id": "symptoms", "section": "possible_causes", "required": true, "intent": "symptoms of '{label}' and other faults that mimic it"},
+      {"id": "tests", "section": "checks_before_replacing", "required": true, "intent": "how to test for '{label}' before replacing the part"},
+      {"id": "misdiagnosis", "section": "what_it_does_not_prove", "required": true, "intent": "why the part is often replaced unnecessarily ('{label}')"},
+      {"id": "vehicle_specific", "section": "vehicle_specific_limits", "required": false, "intent": "which '{label}' test values are vehicle-specific"},
+      {"id": "pro_help", "section": "when_to_get_help", "required": false, "intent": "when '{label}' needs professional diagnosis"}
+    ]
+  }
+}

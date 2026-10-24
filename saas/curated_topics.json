@@ -1,0 +1,51 @@
+{
+  "_note": "Curated starter questions per topic profile, used by SaaS AUTO_DISCOVERY / MIXED automation (no network, no cost). Automotive uses data/curated_topics.json.",
+  "general_education": [
+    "Why do we have leap years?",
+    "How do noise-cancelling headphones actually work?",
+    "Why does ice float on water?",
+    "How does a refrigerator move heat out of the box?",
+    "Why do onions make you cry?",
+    "How do touchscreens know where you touched?"
+  ],
+  "science": [
+    "Why is the sky blue but sunsets are red?",
+    "How do vaccines train the immune system?",
+    "What actually happens inside a black hole's event horizon?",
+    "Why do some metals rust and others do not?",
+    "How do bees see colors humans cannot?",
+    "Why does the Moon always show us the same face?"
+  ],
+  "history": [
+    "Why did the Library of Alexandria decline?",
+    "How did sailors navigate before GPS?",
+    "Why was the Panama Canal so hard to build?",
+    "How did the printing press change Europe?",
+    "Why did the Bronze Age collapse?",
+    "How were the pyramids of Giza aligned so precisely?"
+  ],
+  "home_repair": [
+    "Why does my toilet keep running after flushing?",
+    "How do I find a stud behind drywall?",
+    "Why does my circuit breaker keep tripping?",
+    "How do I stop a dripping faucet?",
+    "Why are there cracks above my doors?",
+    "How do I fix a door that will not latch?"
+  ],
+  "personal_finance": [
+    "How does compound interest actually grow money?",
+    "What is the difference between a Roth and a traditional IRA?",
+    "How do credit scores get calculated?",
+    "Why do index funds have low fees?",
+    "How does an emergency fund protect you?",
+    "What does an APR really cost on a credit card?"
+  ],
+  "technology": [
+    "How does Wi-Fi send data through the air?",
+    "Why do phone batteries wear out over time?",
+    "How does end-to-end encryption keep messages private?",
+    "What makes an SSD faster than a hard drive?",
+    "How do QR codes store information?",
+    "Why does my computer slow down over time?"
+  ]
+}

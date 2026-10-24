@@ -1,0 +1,101 @@
+{
+  "id": "video_001",
+  "title": "Why Your Car Battery Keeps Dying Overnight",
+  "description": "Initial technical test for an automated faceless automotive education video.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "style": {
+    "name": "polished modern automotive educational",
+    "background": "dark charcoal",
+    "accent": "electric blue",
+    "typography": "bold readable",
+    "motion": "smooth current flow, pulsing diagnostic highlights, scene fades"
+  },
+  "tts": {
+    "engine": "sapi_powershell",
+    "voice": "",
+    "rate": 0,
+    "volume": 100
+  },
+  "scenes": [
+    {
+      "id": "scene_001",
+      "target_duration_seconds": 9,
+      "headline": "Battery Dead Overnight?",
+      "subhead": "Same symptom. Different root causes.",
+      "visual_type": "overnight_failure",
+      "visual_instructions": "Show a parked car at night, a low battery gauge, and an electric-blue diagnostic path. Use a dark charcoal background and clear title typography.",
+      "narration": "If your car battery is dead after sitting overnight, do not assume the battery is the only suspect. Three systems can cause the same symptom, and each needs a different test.",
+      "captions": [
+        "Dead overnight does not always mean bad battery.",
+        "Weak battery, parasitic draw, and charging faults can look alike."
+      ]
+    },
+    {
+      "id": "scene_002",
+      "target_duration_seconds": 10,
+      "headline": "1. Weak Battery",
+      "subhead": "Voltage can look fine until the load arrives.",
+      "visual_type": "weak_battery",
+      "visual_instructions": "Show battery cells, a voltmeter, and a starter load arrow that makes the voltage sag. Emphasize test under load, not guessing.",
+      "narration": "First, the battery itself may be weak. A worn battery can show voltage with no load, then collapse when the starter asks for current. Age, sulfation, and cold weather all make this worse.",
+      "captions": [
+        "A weak battery may read okay with no load.",
+        "The real question is how it behaves under starter load."
+      ]
+    },
+    {
+      "id": "scene_003",
+      "target_duration_seconds": 10,
+      "headline": "2. Parasitic Draw",
+      "subhead": "Current flowing while the car is off.",
+      "visual_type": "parasitic_draw",
+      "visual_instructions": "Show key-off current leaving the battery toward a small module or hidden light. Include an ammeter concept and sleeping module indicator.",
+      "narration": "Second, the car may have a parasitic draw. That means current is flowing while the key is off, like a glove box light, a stuck relay, or a module that never goes to sleep.",
+      "captions": [
+        "Parasitic draw is key-off current.",
+        "A light, relay, or awake module can drain the battery."
+      ]
+    },
+    {
+      "id": "scene_004",
+      "target_duration_seconds": 10,
+      "headline": "3. Charging System",
+      "subhead": "A good battery still needs to be restored.",
+      "visual_type": "charging_system",
+      "visual_instructions": "Show alternator, belt, cable path, battery, and a regulated charge arrow. Highlight belt, connections, alternator, and regulation.",
+      "narration": "Third, the charging system may not be restoring the battery. A slipping belt, poor cable connection, failing alternator, or bad voltage regulation can leave a good battery undercharged after every drive.",
+      "captions": [
+        "A good battery can still end the drive undercharged.",
+        "Check belt, cables, alternator output, and regulation."
+      ]
+    },
+    {
+      "id": "scene_005",
+      "target_duration_seconds": 11,
+      "headline": "Do Not Guess",
+      "subhead": "The symptom overlaps. The tests separate it.",
+      "visual_type": "diagnostic_path",
+      "visual_instructions": "Show a clean diagnostic checklist: state of charge, battery load test, key-off draw, charging voltage and connections. Avoid claiming exact specs.",
+      "narration": "Blindly replacing parts gets expensive because the symptoms overlap. The safer path is simple: test battery state of charge, load test the battery, measure key off draw, then verify charging voltage and connections.",
+      "captions": [
+        "Replacing parts blindly can miss the real fault.",
+        "Test charge state, load, key-off draw, and charging output."
+      ]
+    },
+    {
+      "id": "scene_006",
+      "target_duration_seconds": 8,
+      "headline": "Clue, Not Diagnosis",
+      "subhead": "Find the failed system, then fix that system.",
+      "visual_type": "summary_flow",
+      "visual_instructions": "Show a three-branch flow from dead overnight to weak battery, parasitic draw, or charging fault, then converge on verified repair.",
+      "narration": "A dead battery overnight is a clue, not a diagnosis. Follow the tests, fix the system that fails, and the car should start reliably again.",
+      "captions": [
+        "Dead overnight is a clue, not a diagnosis.",
+        "Test first. Replace only what fails."
+      ]
+    }
+  ]
+}

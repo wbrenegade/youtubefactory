@@ -1,0 +1,1018 @@
+"""SaaS web API (youtube-factory-web). Never runs the generation pipeline inline: it validates, enqueues and returns a job id.
+
+Security defaults: request ids, structured logs without secrets, secure headers, CORS limited to configured origins, request size
+limits, cookie sessions + CSRF on every mutation, DB-backed rate limits, tenant scoping via saas/tenancy.py, admin namespace guarded
+by platform-admin + CSRF and fully audited.
+"""
+
+import json  # no `from __future__ import annotations`: FastAPI must resolve the request models defined inside create_app
+import logging
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import account as AC
+from . import analytics_service as AS
+from . import auth as AU
+from . import billing as BL
+from . import email as EM
+from . import jobs as JB
+from . import observability as OB
+from . import publishing as PB
+from . import quota as Q
+from . import youtube as YT
+from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, Channel, GenerationJob, Invite, JobEvent, Notification, PublishAttempt, Subscription,
+                     SupportRequest, Topic, UsageLedger, User, Video, WorkerHeartbeat, Workspace, WorkspaceMembership, AnalyticsDaily, AnalyticsConnection,
+                     EmailOutbox)
+from .platform import Platform, audit
+from .security import redact, safe_display_name, sniff_upload, verify_url_params
+from .storage import signed_url, storage_bytes_for, store_bytes
+from .tenancy import TenantContext, get_owned, list_owned
+
+log = logging.getLogger("ytf.saas.web")
+SESSION_COOKIE, CSRF_COOKIE = "ytf_session", "ytf_csrf"
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+FRONTEND_DIST = Path(__file__).resolve().parents[1] / "ui" / "frontend" / "dist"
+
+
+def create_app(platform: Platform) -> FastAPI:
+    problems = platform.settings.validate()
+    if problems and platform.settings.mode == "saas":
+        raise RuntimeError("Refusing to start: " + "; ".join(problems))
+    app = FastAPI(title="YouTubeFactory SaaS", docs_url=None if platform.settings.is_production else "/api/docs", redoc_url=None, openapi_url=None if platform.settings.is_production else "/api/openapi.json")
+    app.state.platform = platform
+
+    # ---- middleware
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+        rid = "".join(ch for ch in rid if ch.isalnum() or ch in "-_")[:40] or uuid.uuid4().hex[:16]
+        request.state.request_id = rid
+        limit = platform.settings.max_upload_bytes if request.url.path.startswith("/api/uploads") else platform.settings.max_request_bytes
+        cl = request.headers.get("content-length")
+        if cl and cl.isdigit() and int(cl) > limit:
+            return JSONResponse(status_code=413, content={"detail": "Request too large."}, headers={"x-request-id": rid})
+        origin = request.headers.get("origin")
+        if request.method not in SAFE_METHODS and origin and origin not in platform.settings.cors_origins:
+            # cross-site form posts / login CSRF: browsers always send Origin on cross-origin mutations
+            return JSONResponse(status_code=403, content={"detail": "Cross-origin request refused."}, headers={"x-request-id": rid})
+        started = time.monotonic()
+        response = await call_next(request)
+        response.headers["x-request-id"] = rid
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com; media-src 'self' blob: https:; "
+                                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; "
+                                    "base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://accounts.google.com")
+        if platform.settings.public_base_url.startswith("https://"):
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method, "path": request.url.path, "status": response.status_code,
+                             "duration_ms": round((time.monotonic() - started) * 1000)}))
+        return response
+
+    if platform.settings.cors_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=platform.settings.cors_origins, allow_credentials=True,
+                           allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-Id"])
+
+    def _db():
+        # Committed BEFORE the response is sent (scope="function" below): a failing commit (constraint violation, lost
+        # connection) becomes an error response instead of a "success" for data that was rolled back (Phase 17 fix).
+        with platform.db.session() as s:
+            yield s
+
+    def after_response():
+        yield
+        try:   # after the response: record Google quota usage, deliver email queued by this request
+            Q.flush(platform)
+            EM.dispatch_pending(platform, only_if_queued_here=True)
+        except Exception as exc:  # noqa: BLE001 - never fail a finished request over bookkeeping
+            OB.capture_exception(exc, where="post-request")
+
+    app.router.dependencies.append(Depends(after_response))
+    db = _db
+
+    def rate(bucket: str, subject: str) -> None:
+        with platform.db.session() as rs:   # committed on its own: failed requests still count
+            AC.check_rate(rs, platform, bucket, subject)
+
+    from .security import client_ip, parse_trusted_proxies
+
+    trusted_proxies = parse_trusted_proxies(platform.settings.trusted_proxy_cidrs)
+
+    def ip(request: Request) -> str:
+        # forwarded headers count only when the direct peer is an explicitly trusted proxy (TRUSTED_PROXY_CIDRS)
+        return client_ip(request.client.host if request.client else None, request.headers.get("x-forwarded-for"), trusted_proxies)
+
+    def ctx_dep(request: Request, s: Session = Depends(db, scope="function")) -> TenantContext:
+        resolved = AU.resolve_session(s, platform, request.cookies.get(SESSION_COOKIE))
+        if resolved is None:
+            raise HTTPException(status_code=401, detail="Please log in.")
+        sess, user, member = resolved
+        if request.method not in SAFE_METHODS:
+            AU.check_csrf(sess, request.headers.get("x-csrf-token"))
+        request.state.session = sess
+        request.state.user = user
+        return AU.context_for(sess, user, member)
+
+    def admin_dep(ctx: TenantContext = Depends(ctx_dep)) -> TenantContext:
+        if not ctx.is_platform_admin:
+            raise HTTPException(status_code=404, detail="Not found.")
+        return ctx
+
+    def set_session_cookies(resp: Response, new: AU.NewSession) -> None:
+        max_age = platform.settings.session_ttl_hours * 3600
+        resp.set_cookie(SESSION_COOKIE, new.token, max_age=max_age, httponly=True, secure=platform.settings.secure_cookies, samesite="lax", path="/")
+        resp.set_cookie(CSRF_COOKIE, new.csrf, max_age=max_age, httponly=False, secure=platform.settings.secure_cookies, samesite="lax", path="/")
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception) -> JSONResponse:
+        rid = getattr(request.state, "request_id", "")
+        OB.capture_exception(exc, request_id=rid, path=request.url.path)
+        return JSONResponse(status_code=500, content={"detail": "Something went wrong on our side.", "requestId": rid}, headers={"x-request-id": rid})
+
+    r = APIRouter(prefix="/api")
+
+    # ---------------------------------------------------------------- health
+    @app.get("/health")
+    def health() -> dict[str, Any]:
+        return {"ok": True}
+
+    @app.get("/ready")
+    def ready() -> JSONResponse:
+        checks: dict[str, Any] = {}
+        try:
+            with platform.db.session() as s:
+                s.execute(select(1))
+                checks["database"] = True
+                now = platform.now()
+                beats = s.scalars(select(WorkerHeartbeat)).all()
+                def fresh(kind: str) -> bool:
+                    from datetime import timezone as tz
+                    return any(b.kind == kind and ((b.last_seen if b.last_seen.tzinfo else b.last_seen.replace(tzinfo=tz.utc)) > now - __import__("datetime").timedelta(minutes=2)) for b in beats)
+                checks["worker"] = fresh("worker")
+                checks["scheduler"] = fresh("scheduler")
+                checks["queue"] = True   # the queue is the database
+        except Exception:  # noqa: BLE001
+            checks["database"] = False
+        try:
+            checks["storage"] = platform.storage.exists("ws/00000000-0000-0000-0000-000000000000/working/00000000-0000-0000-0000-000000000000.json") in (True, False)
+        except Exception:  # noqa: BLE001
+            checks["storage"] = False
+        ok = bool(checks.get("database") and checks.get("storage"))
+        return JSONResponse(status_code=200 if ok else 503, content={"ready": ok, "checks": checks})
+
+    # ---------------------------------------------------------------- public config
+    @r.get("/public/config")
+    def public_config(s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        plans = [{"key": p["key"], "name": p["name"], "tagline": p["tagline"], "purchasable": p["purchasable"], "displayPrice": p.get("display_price"),
+                  "limits": p["limits"], "features": p["features"], "checkoutAvailable": bool(platform.settings.stripe_prices.get(p["key"]))}
+                 for p in platform.plans.values()]
+        m = platform.maintenance(s)
+        return {"banner": platform.settings.banner(), "plans": plans, "signupMode": platform.signup_mode(s), "flags": platform.flags(s),
+                "maintenance": {"enabled": bool(m.get("enabled")), "message": m.get("message") or ""}}
+
+    # ---------------------------------------------------------------- auth
+    class SignupIn(BaseModel):
+        email: str = Field(max_length=320)
+        password: str = Field(max_length=256)
+        workspaceName: str = Field(default="", max_length=120)
+        inviteCode: str = Field(default="", max_length=100)
+
+    @r.post("/auth/signup", status_code=201)
+    def signup_route(body: SignupIn, request: Request, response: Response, s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("signup", ip(request))
+        res = AU.signup(s, platform, email=body.email, password=body.password, workspace_name=body.workspaceName, invite_code=body.inviteCode)
+        if res.status == "active":
+            new = AU.create_session(s, platform, res.user, res.workspace.id, ip=ip(request), user_agent=request.headers.get("user-agent", ""))
+            set_session_cookies(response, new)
+        return {"status": res.status, "message": "Account created. Check your email to verify it." if res.status == "active" else "Thanks! Your account is waiting for approval."}
+
+    class LoginIn(BaseModel):
+        email: str = Field(max_length=320)
+        password: str = Field(max_length=256)
+
+    @r.post("/auth/login")
+    def login_route(body: LoginIn, request: Request, response: Response, s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("login", ip(request))
+        rate("login", "email:" + body.email.strip().lower()[:200])
+        new = AU.login(s, platform, email=body.email, password=body.password, ip=ip(request), user_agent=request.headers.get("user-agent", ""))
+        set_session_cookies(response, new)
+        return {"ok": True}
+
+    @r.post("/auth/logout")
+    def logout_route(request: Request, response: Response, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        sess = s.get(AuthSession, ctx.session_id)
+        AU.logout(s, platform, sess)
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        response.delete_cookie(CSRF_COOKIE, path="/")
+        return {"ok": True}
+
+    @r.get("/auth/me")
+    def me(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        user, ws = s.get(User, ctx.user_id), s.get(Workspace, ctx.workspace_id)
+        return {"email": user.email, "emailVerified": user.email_verified_at is not None, "role": ctx.role, "isAdmin": ctx.is_platform_admin,
+                "workspace": {"id": ws.id, "name": ws.name, "status": ws.status, "deletionScheduledFor": ws.deletion_scheduled_for,
+                              "generationDisabled": ws.generation_disabled, "publishingDisabled": ws.publishing_disabled},
+                "onboarded": bool(platform.setting(s, f"onboarded:{ws.id}", False))}
+
+    class TokenIn(BaseModel):
+        token: str = Field(max_length=200)
+
+    @r.post("/auth/verify-email")
+    def verify_route(body: TokenIn, s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        AU.verify_email(s, platform, body.token)
+        return {"ok": True}
+
+    @r.post("/auth/verify-email/resend")
+    def verify_resend(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("verify_resend", ctx.user_id)
+        AU.resend_verification(s, platform, s.get(User, ctx.user_id))
+        return {"ok": True}
+
+    @r.get("/account/notifications")
+    def get_prefs(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return {"email": EM.preferences(s.get(User, ctx.user_id)), "alwaysSent": ["verify_email", "reset_password"]}
+
+    class PrefsIn(BaseModel):
+        email: dict[str, bool]
+
+    @r.patch("/account/notifications")
+    def set_prefs(body: PrefsIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        u = s.get(User, ctx.user_id)
+        u.notification_prefs = {**EM.preferences(u), **{k: bool(v) for k, v in body.email.items() if k in EM.DEFAULT_PREFS}}
+        audit(s, "account.notification_prefs", actor=ctx.user_id, workspace_id=ctx.workspace_id, details=u.notification_prefs)
+        return {"email": EM.preferences(u)}
+
+    @r.post("/account/export")
+    def export(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> JSONResponse:
+        rate("export", ctx.user_id)
+        AU.require_recent_auth(platform, s.get(AuthSession, ctx.session_id))
+        data = AC.export_workspace(s, platform, ctx)
+        return JSONResponse(content=json.loads(json.dumps(data, default=str)),
+                            headers={"Content-Disposition": 'attachment; filename="youtubefactory-export.json"', "Cache-Control": "no-store"})
+
+    class SupportIn(BaseModel):
+        subject: str = Field(min_length=3, max_length=200)
+        message: str = Field(min_length=5, max_length=5000)
+        relatedRequestId: str = Field(default="", max_length=40)
+
+    @r.post("/support", status_code=201)
+    def support(body: SupportIn, request: Request, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("support", ctx.user_id)
+        rid = "".join(ch for ch in (body.relatedRequestId or request.state.request_id) if ch.isalnum() or ch in "-_")[:40]
+        tr = AC.create_support_request(s, platform, ctx, subject=body.subject, message=body.message, request_id=rid)
+        return {"id": tr.id, "workspaceId": ctx.workspace_id, "requestId": rid, "message": "Thanks. Our team will reply by email."}
+
+    class EmailIn(BaseModel):
+        email: str = Field(max_length=320)
+
+    @r.post("/auth/password-reset/request")
+    def reset_request(body: EmailIn, request: Request, s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("password_reset", ip(request))
+        return AU.request_password_reset(s, platform, body.email)
+
+    class ResetIn(BaseModel):
+        token: str = Field(max_length=200)
+        password: str = Field(max_length=256)
+
+    @r.post("/auth/password-reset/confirm")
+    def reset_confirm(body: ResetIn, request: Request, s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("password_reset", ip(request))
+        AU.reset_password(s, platform, body.token, body.password)
+        return {"ok": True}
+
+    class PasswordIn(BaseModel):
+        password: str = Field(max_length=256)
+
+    @r.post("/auth/reauth")
+    def reauth(body: PasswordIn, request: Request, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("login", "reauth:" + ctx.user_id)
+        AU.reauthenticate(s, platform, s.get(AuthSession, ctx.session_id), s.get(User, ctx.user_id), body.password)
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- workspace / onboarding / deletion
+    @r.get("/workspace")
+    def workspace(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        usage = BL.usage_summary(s, platform, ctx.workspace_id)
+        return {"usage": usage, "storageBytes": storage_bytes_for(s, ctx.workspace_id), "flags": platform.flags(s), "banner": platform.settings.banner(),
+                "maintenance": platform.maintenance(s)}
+
+    @r.post("/onboarding/complete")
+    def onboarding_complete(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        platform.set_setting(s, f"onboarded:{ctx.workspace_id}", True, ctx.user_id)
+        return {"ok": True}
+
+    @r.post("/workspace/delete")
+    def delete_ws(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        AU.require_recent_auth(platform, s.get(AuthSession, ctx.session_id))
+        ws = AC.request_deletion(s, platform, ctx)
+        return {"status": ws.status, "scheduledFor": ws.deletion_scheduled_for,
+                "message": "Deletion is scheduled. You can cancel until then. YouTube channels and videos on YouTube are not deleted."}
+
+    @r.post("/workspace/delete/cancel")
+    def cancel_delete(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ws = AC.cancel_deletion(s, platform, ctx)
+        return {"status": ws.status}
+
+    # ---------------------------------------------------------------- topics
+    class TopicIn(BaseModel):
+        title: str = Field(min_length=8, max_length=240)
+        domain: str = Field(default="general_education", max_length=40)
+        notes: str = Field(default="", max_length=2000)
+
+    def topic_json(t: Topic) -> dict[str, Any]:
+        return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at}
+
+    @r.get("/topics")
+    def topics(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        return [topic_json(t) for t in list_owned(s, Topic, ctx, order_by=Topic.created_at.desc())]
+
+    @r.post("/topics", status_code=201)
+    def create_topic(body: TopicIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        domains = {p.stem for p in (Path(__file__).resolve().parents[1] / "profiles").glob("*.json")}
+        if body.domain not in domains:
+            raise HTTPException(status_code=422, detail="Choose a supported topic profile.")
+        t = Topic(workspace_id=ctx.workspace_id, title=" ".join(body.title.split()), domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id)
+        s.add(t)
+        s.flush()
+        return topic_json(t)
+
+    @r.delete("/topics/{topic_id}")
+    def delete_topic(topic_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is in use.")
+        s.delete(t)
+        return {"deleted": True}
+
+    # ---------------------------------------------------------------- generation jobs
+    class GenerateIn(BaseModel):
+        topicId: str = Field(max_length=40)
+        channelId: str | None = Field(default=None, max_length=40)
+        requestId: str = Field(min_length=8, max_length=80)
+
+    @r.post("/generate", status_code=202)
+    def generate(body: GenerateIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("generate", ctx.workspace_id)
+        job = JB.enqueue_generation(s, platform, ctx, topic_id=body.topicId, channel_id=body.channelId, idempotency_key=body.requestId)
+        return JB.public_job(job)
+
+    @r.get("/jobs")
+    def jobs(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        return [JB.public_job(j) for j in list_owned(s, GenerationJob, ctx, order_by=GenerationJob.queued_at.desc(), limit=100)]
+
+    @r.get("/jobs/{job_id}")
+    def job(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        j = get_owned(s, GenerationJob, job_id, ctx)
+        ev = s.scalars(select(JobEvent).where(JobEvent.job_id == j.id, JobEvent.workspace_id == ctx.workspace_id).order_by(JobEvent.id)).all()
+        return {**JB.public_job(j), "events": [{"at": e.at, "state": e.state, "message": e.message} for e in ev]}
+
+    @r.post("/jobs/{job_id}/cancel")
+    def cancel(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return JB.public_job(JB.cancel_job(s, platform, ctx, job_id))
+
+    @r.post("/jobs/{job_id}/retry")
+    def retry(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return JB.public_job(JB.retry_job(s, platform, ctx, job_id))
+
+    # ---------------------------------------------------------------- videos + files
+    def video_json(s: Session, v: Video) -> dict[str, Any]:
+        def url(asset_id: str | None) -> str | None:
+            a = s.get(Asset, asset_id) if asset_id else None
+            return signed_url(platform.settings, platform.storage, a, now=platform.now().timestamp()) if a is not None and a.workspace_id == v.workspace_id and a.deleted_at is None else None
+        return {"id": v.id, "title": v.title, "status": v.status, "topicId": v.topic_id, "channelId": v.channel_id, "durationSeconds": v.duration_seconds,
+                "videoUrl": url(v.video_asset_id), "thumbnailUrl": url(v.thumbnail_asset_id), "accepted": v.accepted_at is not None,
+                "youtubeVideoId": v.youtube_video_id, "publishedAt": v.published_at, "createdAt": v.created_at}
+
+    @r.get("/videos")
+    def videos(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        return [video_json(s, v) for v in list_owned(s, Video, ctx, order_by=Video.created_at.desc())]
+
+    @r.get("/videos/{video_id}")
+    def video(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return video_json(s, get_owned(s, Video, video_id, ctx))
+
+    @r.post("/videos/{video_id}/approve")
+    def approve(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        v = get_owned(s, Video, video_id, ctx)
+        if v.status != "ready":
+            raise HTTPException(status_code=409, detail="Only a finished video can be approved.")
+        v.accepted_by, v.accepted_at = ctx.user_id, platform.now()
+        audit(s, "video.accepted", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="video", target_id=v.id)
+        return video_json(s, v)
+
+    class PublishIn(BaseModel):
+        visibility: str = Field(default="private", max_length=10)
+        title: str = Field(min_length=1, max_length=100)
+        description: str = Field(default="", max_length=5000)
+        tags: list[str] = Field(default_factory=list, max_length=60)
+        categoryId: str | None = Field(default=None, max_length=4)
+        publishAt: str | None = Field(default=None, max_length=40)      # local date-time ("2026-11-03T09:00") or ISO with offset
+        timezone: str | None = Field(default=None, max_length=60)
+        containsSyntheticMedia: bool = True
+        notifySubscribers: bool = True
+        requestId: str = Field(min_length=8, max_length=80)
+
+    def _publish_kwargs(body: PublishIn) -> dict[str, Any]:
+        return {"visibility": body.visibility, "title": body.title, "description": body.description, "tags": body.tags, "category_id": body.categoryId,
+                "publish_at": PB.parse_schedule(body.publishAt, body.timezone), "timezone_name": body.timezone,
+                "contains_synthetic_media": body.containsSyntheticMedia, "notify_subscribers": body.notifySubscribers}
+
+    @r.post("/videos/{video_id}/publish", status_code=202)
+    def publish(video_id: str, body: PublishIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("publish", ctx.workspace_id)
+        job = PB.enqueue_publish(s, platform, ctx, video_id, idempotency_key=body.requestId, **_publish_kwargs(body))
+        att = PB.attempt_for_job(s, job)
+        return {**JB.public_job(job), "publishAttempt": PB.attempt_json(att) if att else None}
+
+    @r.post("/videos/{video_id}/publish/check")
+    def publish_check(video_id: str, body: PublishIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        v = get_owned(s, Video, video_id, ctx)
+        ch = get_owned(s, Channel, v.channel_id, ctx) if v.channel_id else None
+        k = _publish_kwargs(body)
+        req = PB.PublishRequest(visibility=k["visibility"], title=k["title"], description=k["description"], tags=k["tags"], category_id=k["category_id"],
+                                publish_at=k["publish_at"], timezone=k["timezone_name"], contains_synthetic_media=k["contains_synthetic_media"])
+        items = PB.checklist(s, platform, s.get(Workspace, ctx.workspace_id), v, ch, req)
+        return {"ready": all(i["ok"] for i in items), "items": items, "youtube": platform.settings.youtube_label,
+                "scheduledVisibilityNote": "Scheduled videos are uploaded as Private and go live at the scheduled time."}
+
+    @r.get("/videos/{video_id}/publish-attempts")
+    def publish_attempts(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        v = get_owned(s, Video, video_id, ctx)
+        rows = s.scalars(select(PublishAttempt).where(PublishAttempt.workspace_id == ctx.workspace_id, PublishAttempt.video_id == v.id)
+                         .order_by(PublishAttempt.created_at.desc())).all()
+        return [PB.attempt_json(a) for a in rows]
+
+    class ReconcileIn(BaseModel):
+        action: str = Field(max_length=20)                  # check | link | not_uploaded | refresh
+        youtubeVideoId: str | None = Field(default=None, max_length=32)
+
+    @r.post("/publish-attempts/{attempt_id}/reconcile")
+    def reconcile(attempt_id: str, body: ReconcileIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("reconcile", ctx.workspace_id)
+        return PB.reconcile(s, platform, ctx, attempt_id, action=body.action, youtube_video_id=body.youtubeVideoId)
+
+    @r.post("/publish-attempts/{attempt_id}/cancel")
+    def cancel_publish(attempt_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return PB.attempt_json(PB.cancel_attempt(s, platform, ctx, attempt_id))
+
+    @r.get("/files/{asset_id}")
+    def file(asset_id: str, ws: str = Query(max_length=40), exp: int = Query(), sig: str = Query(max_length=128), s: Session = Depends(db, scope="function")):
+        if not verify_url_params(platform.settings.signing_secret, asset_id=asset_id, workspace_id=ws, expires=exp, sig=sig, now=platform.now().timestamp()):
+            raise HTTPException(status_code=403, detail="This link expired.")
+        a = s.get(Asset, asset_id)
+        if a is None or a.workspace_id != ws or a.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Not found.")
+        fh = platform.storage.open(a.storage_key)
+
+        def chunks():
+            try:
+                yield from iter(lambda: fh.read(1 << 16), b"")
+            finally:
+                fh.close()
+
+        return StreamingResponse(chunks(), media_type=a.content_type,
+                                 headers={"Cache-Control": "private, max-age=60", "Content-Disposition": "inline"})
+
+    @r.post("/uploads", status_code=201)
+    async def upload(request: Request, kind: str = Query(default="image", max_length=16), ctx: TenantContext = Depends(ctx_dep)) -> dict[str, Any]:
+        with platform.db.session() as rs:
+            AC.check_rate(rs, platform, "upload", ctx.workspace_id)
+        if kind != "image":
+            raise HTTPException(status_code=422, detail="Only images can be uploaded.")
+        chunks, total = [], 0
+        async for chunk in request.stream():   # hard cap even without a Content-Length header (chunked uploads)
+            total += len(chunk)
+            if total > platform.settings.max_upload_bytes:
+                raise HTTPException(status_code=413, detail="Upload too large.")
+            chunks.append(chunk)
+        data = b"".join(chunks)
+        try:
+            chk = sniff_upload(data, allowed=("image/png", "image/jpeg", "image/webp"), max_bytes=platform.settings.max_upload_bytes)
+        except ValueError as exc:
+            raise HTTPException(status_code=415, detail=str(exc)) from exc
+        with platform.db.session() as s:
+            a = store_bytes(s, platform.storage, workspace_id=ctx.workspace_id, kind="upload", data=data, content_type=chk.content_type, ext=chk.extension,
+                            original_name=safe_display_name(request.headers.get("x-file-name", "")))
+            return {"id": a.id, "contentType": a.content_type, "size": a.size_bytes}
+
+    # ---------------------------------------------------------------- channels + OAuth
+    def channel_json(c: Channel) -> dict[str, Any]:
+        return {"id": c.id, "youtubeChannelId": c.youtube_channel_id, "title": c.title, "handle": c.handle, "thumbnail": c.thumbnail_url,
+                "domainProfile": c.domain_profile, "status": c.status, "defaultVisibility": c.default_visibility, "madeForKids": c.made_for_kids}
+
+    @r.get("/channels")
+    def channels(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        return [channel_json(c) for c in list_owned(s, Channel, ctx, order_by=Channel.created_at)]
+
+    @r.post("/channels/connect")
+    def connect(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("oauth_start", ctx.user_id)
+        return {"authUrl": YT.start_connect(s, platform, ctx)}
+
+    @r.post("/channels/{channel_id}/reconnect")
+    def reconnect(channel_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("oauth_start", ctx.user_id)
+        return {"authUrl": YT.start_connect(s, platform, ctx, reconnect_channel_id=channel_id)}
+
+    @r.get("/oauth/youtube/callback")
+    def oauth_callback(request: Request, state: str = Query(default="", max_length=200), code: str = Query(default="", max_length=2000),
+                       error: str = Query(default="", max_length=100), s: Session = Depends(db, scope="function")):
+        resolved = AU.resolve_session(s, platform, request.cookies.get(SESSION_COOKIE))
+        if resolved is None:
+            return RedirectResponse("/login?next=/app/channels", status_code=303)
+        if error:
+            return RedirectResponse("/app/channels?connect=denied", status_code=303)
+        ctx = AU.context_for(*resolved)
+        try:
+            res = YT.handle_callback(s, platform, ctx, state=state, code=code)
+        except HTTPException as exc:
+            s.commit()  # keep the state marked used / audit
+            return RedirectResponse(f"/app/channels?connect=error&reason={exc.status_code}", status_code=303)
+        return RedirectResponse(f"/app/channels?connect=ok&added={len(res.channels)}&skipped={len(res.skipped)}", status_code=303)
+
+    @r.get("/oauth/youtube/mock-consent", response_class=HTMLResponse)
+    def mock_consent(request: Request, state: str = Query(default="", max_length=200), s: Session = Depends(db, scope="function")):
+        if not YT.is_mock(platform) or platform.settings.is_production:
+            raise HTTPException(status_code=404, detail="Not found.")
+        if AU.resolve_session(s, platform, request.cookies.get(SESSION_COOKIE)) is None:
+            return RedirectResponse("/login?next=/app/channels", status_code=303)
+        import html as _html
+
+        st = _html.escape(state, quote=True)
+        return HTMLResponse(
+            "<!doctype html><meta charset=utf-8><title>MOCK YouTube consent</title><body style='font-family:sans-serif;max-width:520px;margin:40px auto'>"
+            "<h1>MOCK YOUTUBE (staging)</h1><p>This is <b>not</b> Google. It connects a pretend channel so the product can be tested without "
+            "touching YouTube. Nothing is uploaded anywhere.</p><form method=get action='/api/oauth/youtube/mock-approve'>"
+            f"<input type=hidden name=state value='{st}'><label>Mock channel name <input name=title value='Mock Channel' maxlength=60></label> "
+            "<button type=submit>Allow (mock)</button></form><p><a href='/api/oauth/youtube/callback?error=access_denied'>Cancel</a></p></body>")
+
+    @r.get("/oauth/youtube/mock-approve")
+    def mock_approve(request: Request, state: str = Query(default="", max_length=200), title: str = Query(default="Mock Channel", max_length=60),
+                     s: Session = Depends(db, scope="function")):
+        if not YT.is_mock(platform) or platform.settings.is_production:
+            raise HTTPException(status_code=404, detail="Not found.")
+        resolved = AU.resolve_session(s, platform, request.cookies.get(SESSION_COOKIE))
+        if resolved is None:
+            return RedirectResponse("/login?next=/app/channels", status_code=303)
+        import hashlib
+        import urllib.parse as _up
+
+        from .fakes import MockYouTube
+
+        name = " ".join(title.split())[:60] or "Mock Channel"
+        channel_id = "UCmock" + hashlib.sha256(f"{resolved[0].workspace_id}:{name}".encode()).hexdigest()[:18]
+        code = MockYouTube.make_code(channel_id, name)
+        return RedirectResponse("/api/oauth/youtube/callback?" + _up.urlencode({"state": state, "code": code}), status_code=303)
+
+    class ChannelPatch(BaseModel):
+        domainProfile: str | None = Field(default=None, max_length=40)
+        defaultVisibility: str | None = Field(default=None, max_length=10)
+        madeForKids: bool | None = None
+
+    @r.patch("/channels/{channel_id}")
+    def patch_channel(channel_id: str, body: ChannelPatch, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ctx.require_role("admin")
+        c = get_owned(s, Channel, channel_id, ctx)
+        if body.domainProfile is not None:
+            if body.domainProfile not in {p.stem for p in (Path(__file__).resolve().parents[1] / "profiles").glob("*.json")}:
+                raise HTTPException(status_code=422, detail="Unknown profile.")
+            c.domain_profile = body.domainProfile
+        if body.defaultVisibility is not None:
+            if body.defaultVisibility not in ("private", "unlisted", "public"):
+                raise HTTPException(status_code=422, detail="Choose Private, Unlisted or Public.")
+            c.default_visibility = body.defaultVisibility
+        if body.madeForKids is not None:
+            c.made_for_kids = body.madeForKids
+        return channel_json(c)
+
+    @r.post("/channels/{channel_id}/disconnect")
+    def disconnect(channel_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return channel_json(YT.disconnect(s, platform, ctx, channel_id))
+
+    # ---------------------------------------------------------------- automation
+    class AutomationIn(BaseModel):
+        channelId: str = Field(max_length=40)
+        name: str = Field(min_length=2, max_length=120)
+        weekdays: list[str] = Field(default_factory=lambda: ["MON", "WED", "FRI"])
+        publishTime: str = Field(default="09:00", max_length=5)
+        timezone: str = Field(default="UTC", max_length=60)
+        productionLeadHours: int = Field(default=24, ge=1, le=168)
+        topicStrategy: str = Field(default="MANUAL_QUEUE", max_length=20)
+        visibility: str = Field(default="private", max_length=10)
+        readyBuffer: int = Field(default=0, ge=0, le=3)
+
+    def automation_json(p: AutomationProfile) -> dict[str, Any]:
+        from .scheduler import buffer_warning
+
+        return {"id": p.id, "channelId": p.channel_id, "name": p.name, "enabled": p.enabled, "schedule": p.schedule, "topicStrategy": p.topic_strategy,
+                "readyBuffer": p.ready_buffer, "bufferWarning": buffer_warning(p.ready_buffer), "publishing": p.publishing, "statusReason": p.status_reason}
+
+    @r.get("/automation")
+    def automation(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return {"profiles": [automation_json(p) for p in list_owned(s, AutomationProfile, ctx)], "allowed": BL.can_create_automation(s, platform, ctx.workspace_id).__dict__}
+
+    @r.post("/automation", status_code=201)
+    def create_automation(body: AutomationIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from ui.backend.automation import validate_timezone
+
+        ctx.require_role("admin")
+        BL.can_create_automation(s, platform, ctx.workspace_id).raise_if_denied()
+        ch = get_owned(s, Channel, body.channelId, ctx)
+        try:
+            validate_timezone(body.timezone)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Unknown timezone.") from exc
+        days = [d for d in ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") if d in [x.upper()[:3] for x in body.weekdays]]
+        if not days or not __import__("re").fullmatch(r"([01]\d|2[0-3]):[0-5]\d", body.publishTime):
+            raise HTTPException(status_code=422, detail="Choose at least one day and a valid time.")
+        if body.topicStrategy not in ("MANUAL_QUEUE", "MIXED", "AUTO_DISCOVERY"):
+            raise HTTPException(status_code=422, detail="Choose Manual queue, Mixed or Auto discovery.")
+        p = AutomationProfile(workspace_id=ctx.workspace_id, channel_id=ch.id, name=body.name, enabled=False, ready_buffer=body.readyBuffer,
+                              schedule={"frequency_type": "weekdays", "weekdays": days, "publish_time": body.publishTime, "timezone": body.timezone,
+                                        "production_lead_hours": body.productionLeadHours},
+                              topic_strategy=body.topicStrategy, publishing={"visibility": body.visibility, "auto_publish": False})
+        s.add(p)
+        s.flush()
+        audit(s, "automation.created", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
+        return automation_json(p)
+
+    class AutomationPatch(BaseModel):
+        readyBuffer: int | None = Field(default=None, ge=0, le=3)
+        topicStrategy: str | None = Field(default=None, max_length=20)
+
+    @r.patch("/automation/{profile_id}")
+    def patch_automation(profile_id: str, body: AutomationPatch, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ctx.require_role("admin")
+        p = get_owned(s, AutomationProfile, profile_id, ctx)
+        if body.topicStrategy is not None:
+            if body.topicStrategy not in ("MANUAL_QUEUE", "MIXED", "AUTO_DISCOVERY"):
+                raise HTTPException(status_code=422, detail="Choose Manual queue, Mixed or Auto discovery.")
+            p.topic_strategy = body.topicStrategy
+        if body.readyBuffer is not None:
+            if p.enabled and body.readyBuffer > p.ready_buffer:
+                raise HTTPException(status_code=409, detail="Pause the automation before increasing its ready buffer.")
+            p.ready_buffer = body.readyBuffer
+        audit(s, "automation.updated", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id,
+              details={"ready_buffer": p.ready_buffer, "strategy": p.topic_strategy})
+        return automation_json(p)
+
+    class EnableIn(BaseModel):
+        enabled: bool
+        acknowledgeBufferWarning: bool = False
+
+    @r.post("/automation/{profile_id}/enabled")
+    def set_enabled(profile_id: str, body: EnableIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from .scheduler import buffer_warning
+
+        ctx.require_role("admin")
+        p = get_owned(s, AutomationProfile, profile_id, ctx)
+        if body.enabled:
+            BL.can_run_automation(s, platform, ctx.workspace_id).raise_if_denied()
+            ch = get_owned(s, Channel, p.channel_id, ctx)
+            if ch.status != "connected":
+                raise HTTPException(status_code=409, detail="Reconnect the channel before enabling automation.")
+            warning = buffer_warning(p.ready_buffer)
+            if warning and not body.acknowledgeBufferWarning:
+                raise HTTPException(status_code=409, detail={"code": "BUFFER_WARNING", "message": warning})
+        p.enabled = body.enabled
+        audit(s, "automation.enabled" if body.enabled else "automation.disabled", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
+        return automation_json(p)
+
+    # ---------------------------------------------------------------- analytics (workspace + channel scoped)
+    @r.get("/analytics")
+    def analytics(channelId: str = Query(max_length=40), ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        if not platform.flag(s, "analytics"):
+            raise HTTPException(status_code=503, detail="Analytics is temporarily unavailable.")
+        ch = get_owned(s, Channel, channelId, ctx)
+        rows = s.scalars(select(AnalyticsDaily).where(AnalyticsDaily.workspace_id == ctx.workspace_id, AnalyticsDaily.channel_id == ch.id,
+                                                      AnalyticsDaily.video_key == "").order_by(AnalyticsDaily.day)).all()
+        conn = s.scalar(select(AnalyticsConnection).where(AnalyticsConnection.channel_id == ch.id, AnalyticsConnection.workspace_id == ctx.workspace_id))
+        report = AS.channel_report(s, ctx.workspace_id, ch, today=platform.now().date())
+        return {"channelId": ch.id, **report, "connection": {"status": conn.status if conn else "not_connected", "lastSyncAt": conn.last_sync_at if conn else None},
+                "derivedInsightsAvailable": platform.settings.youtube_derived_analytics_enabled}
+
+    @r.get("/analytics/insights")
+    def analytics_insights(channelId: str = Query(max_length=40), ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        if not platform.settings.youtube_derived_analytics_enabled:
+            raise HTTPException(status_code=404, detail="Not available.")
+        ch = get_owned(s, Channel, channelId, ctx)
+        return AS.derived_insights(s, ctx.workspace_id, ch, AS.channel_report(s, ctx.workspace_id, ch, today=platform.now().date()))
+
+    @r.post("/analytics/{channel_id}/sync")
+    def analytics_sync(channel_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("analytics_sync", ctx.workspace_id)
+        ch = get_owned(s, Channel, channel_id, ctx)
+        end = (platform.now().date() - __import__("datetime").timedelta(days=1)).isoformat()
+        start = (platform.now().date() - __import__("datetime").timedelta(days=28)).isoformat()
+        return {"rows": YT.sync_channel_analytics(s, platform, ch, start=start, end=end), "videos": YT.sync_video_analytics(s, platform, ch, start=start, end=end)}
+
+    # ---------------------------------------------------------------- notifications
+    @r.get("/notifications")
+    def notifications(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        return [{"id": n.id, "kind": n.kind, "title": n.title, "body": n.body, "link": n.link, "createdAt": n.created_at, "read": n.read_at is not None}
+                for n in list_owned(s, Notification, ctx, order_by=Notification.created_at.desc(), limit=50)]
+
+    @r.post("/notifications/{nid}/read")
+    def notification_read(nid: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        n = get_owned(s, Notification, nid, ctx)
+        n.read_at = platform.now()
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- billing
+    @r.get("/billing")
+    def billing(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return BL.usage_summary(s, platform, ctx.workspace_id)
+
+    class CheckoutIn(BaseModel):
+        plan: str = Field(max_length=32)
+
+    @r.post("/billing/checkout")
+    def checkout(body: CheckoutIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ctx.require_role("owner")
+        return {"url": BL.start_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, plan_key=body.plan), "mode": platform.settings.stripe_mode}
+
+    @r.post("/billing/portal")
+    def portal(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ctx.require_role("owner")
+        return {"url": BL.portal_url(s, platform, ctx.workspace_id)}
+
+    @r.post("/stripe/webhook")
+    async def stripe_webhook(request: Request) -> dict[str, Any]:
+        with platform.db.session() as rs:
+            AC.check_rate(rs, platform, "webhook", ip(request))
+        payload = await request.body()
+        try:
+            status = BL.handle_webhook_request(platform, payload, request.headers.get("stripe-signature", ""))
+        except BL.WebhookSignatureError:
+            raise HTTPException(status_code=400, detail="invalid signature") from None
+        return {"received": True, "status": status}
+
+    # ---------------------------------------------------------------- admin (platform admins only; audited; secrets redacted)
+    a = APIRouter(prefix="/api/admin")
+
+    @a.get("/overview")
+    def admin_overview(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        audit(s, "admin.view_overview", actor=ctx.user_id)
+        count = lambda m, *w: s.scalar(select(func.count()).select_from(m).where(*w)) or 0  # noqa: E731
+        return {"users": count(User), "workspaces": count(Workspace), "activeSubscriptions": count(Subscription, Subscription.status.in_(("active", "trialing"))),
+                "jobs": {st: count(GenerationJob, GenerationJob.state == st) for st in ("QUEUED", "READY", "NEEDS_ATTENTION", "FAILED", "CANCELED")},
+                "connectedChannels": count(Channel, Channel.status == "connected"), "platformSpendTodayUsd": BL.platform_spend_today(s, platform),
+                "storageBytes": int(s.scalar(select(func.coalesce(func.sum(Asset.size_bytes), 0))) or 0),
+                "workers": [{"id": w.worker_id, "kind": w.kind, "lastSeen": w.last_seen, "job": w.current_job_id} for w in s.scalars(select(WorkerHeartbeat))],
+                "maintenance": platform.maintenance(s), "flags": platform.flags(s), "signupMode": platform.signup_mode(s), "banner": platform.settings.banner()}
+
+    @a.get("/users")
+    def admin_users(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        audit(s, "admin.view_users", actor=ctx.user_id)
+        return [{"id": u.id, "email": u.email, "status": u.status, "verified": u.email_verified_at is not None, "admin": u.is_platform_admin,
+                 "createdAt": u.created_at, "lastLoginAt": u.last_login_at} for u in s.scalars(select(User).order_by(User.created_at.desc()).limit(500))]
+
+    @a.get("/workspaces")
+    def admin_workspaces(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        audit(s, "admin.view_workspaces", actor=ctx.user_id)
+        out = []
+        for w in s.scalars(select(Workspace).order_by(Workspace.created_at.desc()).limit(500)):
+            sub = s.scalar(select(Subscription).where(Subscription.workspace_id == w.id))
+            out.append({"id": w.id, "name": w.name, "status": w.status, "plan": sub.plan_key if sub else None, "subscription": sub.status if sub else None,
+                        "channels": s.scalar(select(func.count()).select_from(Channel).where(Channel.workspace_id == w.id)) or 0,
+                        "storageBytes": storage_bytes_for(s, w.id)})
+        return out
+
+    @a.get("/jobs")
+    def admin_jobs(state: str | None = Query(default=None, max_length=20), ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        audit(s, "admin.view_jobs", actor=ctx.user_id, details={"state": state})
+        q = select(GenerationJob).order_by(GenerationJob.queued_at.desc()).limit(300)
+        if state:
+            q = q.where(GenerationJob.state == state)
+        return [{**JB.public_job(j), "workspaceId": j.workspace_id, "attempt": j.attempt, "creditState": j.credit_state,
+                 "costEstimate": (j.cost_estimate or {}).get("total_usd"), "paidStageInFlight": j.paid_stage_in_flight} for j in s.scalars(q)]
+
+    @a.get("/jobs/{job_id}")
+    def admin_job(job_id: str, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        j = s.get(GenerationJob, job_id)
+        if j is None:
+            raise HTTPException(status_code=404, detail="Not found.")
+        audit(s, "admin.view_job", actor=ctx.user_id, workspace_id=j.workspace_id, target_type="job", target_id=j.id)
+        ev = s.scalars(select(JobEvent).where(JobEvent.job_id == j.id).order_by(JobEvent.id)).all()
+        return {**JB.public_job(j), "workspaceId": j.workspace_id, "attempt": j.attempt, "creditState": j.credit_state,
+                "failure": redact(j.internal_error), "costEstimate": redact(j.cost_estimate), "events": [{"at": e.at, "state": e.state, "message": e.message, "worker": e.worker_id} for e in ev]}
+
+    @a.get("/reports")
+    def admin_reports(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        audit(s, "admin.view_reports", actor=ctx.user_id)
+        ready_jobs = s.scalars(select(GenerationJob).where(GenerationJob.state == "READY", GenerationJob.kind == "generate")).all()
+        known = [ (j.cost_estimate or {}).get("total_usd") for j in ready_jobs]
+        known_vals = [c for c in known if c is not None]
+        consumed = s.scalar(select(func.count()).select_from(UsageLedger).where(UsageLedger.event_type == "VIDEO_GENERATION_COMMITTED")) or 0
+        return {"subscriptionRevenue": "UNKNOWN (requires Stripe live data; not derived from TEST configuration)",
+                "videoCreditsConsumed": consumed,
+                "estimatedGenerationCostPerVideoUsd": round(sum(known_vals) / len(known_vals), 4) if known_vals else "UNKNOWN",
+                "videosWithUnknownCost": len(known) - len(known_vals),
+                "estimatedStorageCost": "UNKNOWN (provider pricing not configured)", "estimatedMargin": "UNKNOWN (needs revenue and complete cost data)"}
+
+    class MaintenanceIn(BaseModel):
+        enabled: bool
+        message: str = Field(default="", max_length=300)
+
+    @a.post("/maintenance")
+    def admin_maintenance(body: MaintenanceIn, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        platform.set_setting(s, "maintenance", {"enabled": body.enabled, "message": body.message}, ctx.user_id)
+        audit(s, "admin.maintenance", actor=ctx.user_id, details=body.model_dump())
+        return platform.maintenance(s)
+
+    class FlagsIn(BaseModel):
+        flags: dict[str, bool]
+
+    @a.post("/flags")
+    def admin_flags(body: FlagsIn, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        cur = dict(platform.setting(s, "flags", {}) or {})
+        cur.update({k: bool(v) for k, v in body.flags.items() if k in platform.flags(s)})
+        platform.set_setting(s, "flags", cur, ctx.user_id)
+        audit(s, "admin.flags", actor=ctx.user_id, details=cur)
+        return platform.flags(s)
+
+    @a.post("/users/{user_id}/approve")
+    def admin_approve(user_id: str, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        u = s.get(User, user_id)
+        if u is None or u.status != "pending_approval":
+            raise HTTPException(status_code=409, detail="This user is not waiting for approval.")
+        u.status = "active"
+        audit(s, "admin.user_approved", actor=ctx.user_id, target_type="user", target_id=u.id)
+        return {"id": u.id, "status": u.status}
+
+    class InviteIn(BaseModel):
+        note: str = Field(default="", max_length=200)
+        maxUses: int = Field(default=1, ge=1, le=100)
+
+    @a.post("/invites", status_code=201)
+    def admin_invite(body: InviteIn, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        code = AU.create_invite(s, platform, created_by=ctx.user_id, note=body.note, max_uses=body.maxUses)
+        audit(s, "admin.invite_created", actor=ctx.user_id, details={"note": body.note, "max_uses": body.maxUses})
+        return {"code": code, "note": "Shown once. Only its hash is stored."}
+
+    @a.get("/invites")
+    def admin_invites(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        audit(s, "admin.view_invites", actor=ctx.user_id)
+        return [{"id": i.id, "note": i.note, "uses": i.uses, "maxUses": i.max_uses, "expiresAt": i.expires_at, "revokedAt": i.revoked_at, "createdAt": i.created_at}
+                for i in s.scalars(select(Invite).order_by(Invite.created_at.desc()).limit(200))]
+
+    @a.post("/invites/{invite_id}/revoke")
+    def admin_invite_revoke(invite_id: str, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        inv = AU.revoke_invite(s, platform, invite_id, ctx.user_id)
+        return {"id": inv.id, "revokedAt": inv.revoked_at}
+
+    class EnforcementIn(BaseModel):
+        suspend: bool | None = None
+        generationDisabled: bool | None = None
+        publishingDisabled: bool | None = None
+        reason: str = Field(default="", max_length=300)
+
+    @a.post("/workspaces/{workspace_id}/enforcement")
+    def admin_enforcement(workspace_id: str, body: EnforcementIn, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ws = AC.set_enforcement(s, platform, actor=ctx.user_id, workspace_id=workspace_id, suspend=body.suspend, generation_disabled=body.generationDisabled,
+                                publishing_disabled=body.publishingDisabled, reason=body.reason)
+        return {"id": ws.id, "status": ws.status, "generationDisabled": ws.generation_disabled, "publishingDisabled": ws.publishing_disabled,
+                "reason": ws.enforcement_reason}
+
+    @a.get("/observability")
+    def admin_observability(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        audit(s, "admin.view_observability", actor=ctx.user_id)
+        return OB.metrics(s, platform)
+
+    @a.get("/costs")
+    def admin_costs(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        audit(s, "admin.view_costs", actor=ctx.user_id)
+        st = platform.settings
+        return {**OB.cost_report(s, platform), "guards": {"maxPaidGenerationsPerDay": st.platform_max_paid_generations_per_day,
+                                                          "maxAiImageSpendPerDayUsd": st.platform_max_ai_image_spend_per_day_usd,
+                                                          "maxCostPerVideoUsd": st.platform_max_cost_per_video_usd,
+                                                          "maxDailySpendUsd": st.platform_max_daily_spend_usd,
+                                                          "maxTotalSpendUsd": st.platform_max_total_spend_usd or None,
+                                                          "blockedReason": BL.paid_work_blocked(s, platform)}}
+
+    @a.get("/quota")
+    def admin_quota(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return Q.summary(s, platform)
+
+    @a.get("/health")
+    def admin_health(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Detailed readiness WITHOUT secrets: only whether each dependency is configured / reachable."""
+        from .config import valid_callback
+        from .db import current_revision
+
+        st = platform.settings
+        audit(s, "admin.view_health", actor=ctx.user_id)
+        try:
+            storage_ok = platform.storage.exists("ws/00000000-0000-0000-0000-000000000000/working/00000000-0000-0000-0000-000000000000.json") in (True, False)
+        except Exception:  # noqa: BLE001
+            storage_ok = False
+        try:
+            from alembic.script import ScriptDirectory
+            from .db import alembic_config
+
+            head = ScriptDirectory.from_config(alembic_config(st.database_url)).get_current_head()
+            rev = current_revision(st.database_url)
+        except Exception:  # noqa: BLE001
+            head = rev = None
+        beats = s.scalars(select(WorkerHeartbeat)).all()
+        now = platform.now()
+        fresh = lambda kind: any(b.kind == kind and OB._aware(b.last_seen) > now - __import__("datetime").timedelta(minutes=2) for b in beats)  # noqa: E731
+        return {"environment": st.environment, "banner": st.banner(),
+                "database": {"ok": True, "migration": rev, "head": head, "current": rev == head},
+                "storage": {"ok": storage_ok, "backend": getattr(platform.storage, "name", "?")},
+                "worker": {"ok": fresh("worker")}, "scheduler": {"ok": fresh("scheduler")},
+                "email": {"mode": st.email_mode.upper(), "provider": st.email_provider, "providerConfigured": bool(st.email_smtp_host or st.email_provider_key),
+                          "failures": int(s.scalar(select(func.count()).select_from(EmailOutbox).where(EmailOutbox.status == "failed")) or 0)},
+                "stripe": {"mode": st.stripe_mode, "webhookSecretConfigured": bool(st.stripe_webhook_secret), "pricesConfigured": sorted(st.stripe_prices)},
+                "google": {"youtubeMode": st.youtube_label, "clientConfigured": bool(st.google_client_id and st.google_client_secret),
+                           "redirectUri": YT.redirect_uri(platform), "redirectValid": valid_callback(YT.redirect_uri(platform), st.public_base_url),
+                           "redirectHttps": YT.redirect_uri(platform).startswith("https://"), "realTestChannelsAllowlisted": len(st.youtube_real_test_channel_ids)},
+                "quota": Q.summary(s, platform), "derivedAnalyticsEnabled": st.youtube_derived_analytics_enabled,
+                "betaCaps": {"maxUsers": st.beta_max_users, "maxTotalChannels": st.beta_max_total_channels, "maxConcurrentJobs": st.beta_max_concurrent_jobs,
+                             "maxDailyGenerations": st.beta_max_daily_generations},
+                "errorTracking": "sentry" if st.sentry_dsn else "local structured logging"}
+
+    class SchedulerIn(BaseModel):
+        paused: bool
+
+    @a.post("/scheduler")
+    def admin_scheduler(body: SchedulerIn, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        platform.set_setting(s, "scheduler_paused", body.paused, ctx.user_id)
+        audit(s, "admin.scheduler_paused" if body.paused else "admin.scheduler_resumed", actor=ctx.user_id)
+        return {"paused": body.paused}
+
+    @a.get("/support")
+    def admin_support(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        audit(s, "admin.view_support", actor=ctx.user_id)
+        return [{"id": x.id, "workspaceId": x.workspace_id, "subject": x.subject, "message": x.message, "requestId": x.request_id, "status": x.status,
+                 "createdAt": x.created_at} for x in s.scalars(select(SupportRequest).order_by(SupportRequest.created_at.desc()).limit(200))]
+
+    @a.get("/publish-attempts")
+    def admin_attempts(state: str | None = Query(default=None, max_length=16), ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        audit(s, "admin.view_publish_attempts", actor=ctx.user_id, details={"state": state})
+        q = select(PublishAttempt).order_by(PublishAttempt.created_at.desc()).limit(300)
+        if state:
+            q = q.where(PublishAttempt.state == state)
+        return [{**PB.attempt_json(x), "workspaceId": x.workspace_id} for x in s.scalars(q)]
+
+    @a.post("/publish-attempts/{attempt_id}/reconcile")
+    def admin_reconcile(attempt_id: str, body: ReconcileIn, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        x = s.get(PublishAttempt, attempt_id)
+        if x is None:
+            raise HTTPException(status_code=404, detail="Not found.")
+        owner_ctx = TenantContext(user_id=ctx.user_id, workspace_id=x.workspace_id, role="owner", session_id="admin", email=ctx.email)
+        out = PB.reconcile(s, platform, owner_ctx, attempt_id, action=body.action, youtube_video_id=body.youtubeVideoId)
+        audit(s, "admin.publish_reconcile", actor=ctx.user_id, workspace_id=x.workspace_id, target_type="publish_attempt", target_id=x.id,
+              details={"action": body.action})
+        return out
+
+    @a.post("/jobs/{job_id}/retry")
+    def admin_retry(job_id: str, ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        j = s.get(GenerationJob, job_id)
+        if j is None:
+            raise HTTPException(status_code=404, detail="Not found.")
+        if j.kind == "publish" or j.state not in ("FAILED", "NEEDS_ATTENTION"):
+            raise HTTPException(status_code=409, detail="Only stopped generation jobs can be retried; uploads with uncertain results never are.")
+        owner_ctx = TenantContext(user_id=ctx.user_id, workspace_id=j.workspace_id, role="owner", session_id="admin", email=ctx.email)
+        JB.retry_job(s, platform, owner_ctx, job_id)
+        audit(s, "admin.job_retry", actor=ctx.user_id, workspace_id=j.workspace_id, target_type="job", target_id=j.id)
+        return {"ok": True}
+
+    @a.get("/emails")
+    def admin_emails(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        """Development outbox viewer (no email is ever sent from development)."""
+        if platform.settings.is_production:
+            raise HTTPException(status_code=404, detail="Not found.")
+        return [{"to": e.to_address, "template": e.template, "subject": e.subject, "status": e.status, "provider": e.provider, "attempts": e.attempts,
+                 "error": e.error, "createdAt": e.created_at, "sentAt": e.sent_at} for e in s.scalars(select(EmailOutbox).order_by(EmailOutbox.id.desc()).limit(50))]
+
+    app.include_router(r)
+    app.include_router(a)
+
+    # ---------------------------------------------------------------- SPA (saas.html) for everything else
+    @app.get("/{full_path:path}", response_class=HTMLResponse)
+    def spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found.")
+        page = FRONTEND_DIST / "saas.html"
+        if not page.is_file():
+            return HTMLResponse("<h1>YouTubeFactory SaaS (development)</h1><p>Frontend not built.</p>")
+        return HTMLResponse(page.read_text(encoding="utf-8"))
+
+    if (FRONTEND_DIST / "assets").is_dir():
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+        app.router.routes.insert(0, app.router.routes.pop())   # assets before the SPA catch-all
+    return app

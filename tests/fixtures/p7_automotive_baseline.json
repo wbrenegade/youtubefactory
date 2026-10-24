@@ -1,0 +1,101 @@
+{
+ "multipass_prompts": [
+  {
+   "purpose": "p31:plan",
+   "system": "You are the lead writer and technical editor for 'Before You Replace It', a YouTube channel about automotive troubleshooting. Accuracy is the top priority. You may ONLY state technical facts, numbers, procedures, waiting times, safety reasons and diagnoses that are directly supported by the verified evidence claims provided (each has an exact source quote). If evidence is missing, say less, or report it as missing evidence. Never invent specifications, numbers, procedures, safety explanations or diagnoses. Keep key-off tests (parasitic draw: engine off, modules asleep, meter in series) strictly separate from engine-running tests (charging output, voltage drop with the engine running). A discharged battery is not the same as a failed battery. Output JSON only.",
+   "prompt": "Topic question: \"Why does my car battery keep dying?\"\nTarget: 7-9 minute video = 937-1205 narration words at the measured narration speed of 134.0 words per minute (pauses included).\n\nVERIFIED EVIDENCE (the only facts that may appear; each with source id, trust tier and exact quote):\nC1 [S1 example.org tier 1] Fact number 1 about the topic.\n    quote: \"exact quote number 1 about the topic here\"\nC2 [S1 example.org tier 1] Fact number 2 about the topic.\n    quote: \"exact quote number 2 about the topic here\"\nC3 [S1 example.org tier 1] Fact number 3 about the topic.\n    quote: \"exact quote number 3 about the topic here\"\nC4 [S1 example.org tier 1] Fact number 4 about the topic.\n    quote: \"exact quote number 4 about the topic here\"\nC5 [S1 example.org tier 1] Fact number 5 about the topic.\n    quote: \"exact quote number 5 about the topic here\"\nC6 [S1 example.org tier 1] Fact number 6 about the topic.\n    quote: \"exact quote number 6 about the topic here\"\n\nBuild an evidence plan. Return JSON:\n{\"sections\": [{\"id\": \"s1\", \"kind\": \"hook|symptoms|cause|diagnosis|safety|mistakes|ending\", \"title\": \"<= 40 chars\", \"purpose\": \"what this section must accomplish\",\n   \"procedure_context\": \"none|key_off|engine_running\", \"claim_ids\": [\"C1\"], \"target_words\": 120}],\n \"safety_warnings\": [{\"warning\": \"plain statement\", \"claim_ids\": [\"C..\"]}],\n \"uncertainties\": [{\"issue\": \"what the evidence does not settle (e.g. thresholds vary by source)\", \"claim_ids\": [\"C..\"]}],\n \"must_include\": [\"claim ids of important evidence that must not be omitted\"],\n \"excluded_claims\": [{\"claim_id\": \"C..\", \"reason\": \"e.g. promotional, vehicle-specific, off-topic\"}],\n \"missing_evidence\": [{\"needed_for\": \"section or step\", \"description\": \"what fact is needed but not in the evidence\"}]}\nRules: first section hook, last section ending. One 'cause' section for EACH major cause the evidence supports (battery condition / discharge, parasitic draw, charging system and connections).\nKeep key-off parasitic-draw testing and engine-running charging tests in DIFFERENT sections with the correct procedure_context.\nOrder tests correctly where the evidence states an order. Do not plan any fact that is not in the evidence. Sum of target_words must be 937-1205."
+  },
+  {
+   "purpose": "p31:write",
+   "system": "You are the lead writer and technical editor for 'Before You Replace It', a YouTube channel about automotive troubleshooting. Accuracy is the top priority. You may ONLY state technical facts, numbers, procedures, waiting times, safety reasons and diagnoses that are directly supported by the verified evidence claims provided (each has an exact source quote). If evidence is missing, say less, or report it as missing evidence. Never invent specifications, numbers, procedures, safety explanations or diagnoses. Keep key-off tests (parasitic draw: engine off, modules asleep, meter in series) strictly separate from engine-running tests (charging output, voltage drop with the engine running). A discharged battery is not the same as a failed battery. Output JSON only.",
+   "prompt": "Topic question: \"Why does my car battery keep dying?\"\nEVIDENCE PLAN:\n{\n \"sections\": [\n  {\n   \"id\": \"s1\",\n   \"kind\": \"hook\",\n   \"title\": \"Hook\",\n   \"claim_ids\": [\n    \"C1\"\n   ],\n   \"target_words\": 100\n  }\n ]\n}\n\nVERIFIED EVIDENCE:\nC1 [S1 example.org tier 1] Fact number 1 about the topic.\n    quote: \"exact quote number 1 about the topic here\"\nC2 [S1 example.org tier 1] Fact number 2 about the topic.\n    quote: \"exact quote number 2 about the topic here\"\nC3 [S1 example.org tier 1] Fact number 3 about the topic.\n    quote: \"exact quote number 3 about the topic here\"\nC4 [S1 example.org tier 1] Fact number 4 about the topic.\n    quote: \"exact quote number 4 about the topic here\"\nC5 [S1 example.org tier 1] Fact number 5 about the topic.\n    quote: \"exact quote number 5 about the topic here\"\nC6 [S1 example.org tier 1] Fact number 6 about the topic.\n    quote: \"exact quote number 6 about the topic here\"\n\nWrite the full narration (937-1205 words total, follow each section's target_words) for a calm, engaging American narrator.\nRequirements: a strong, specific opening hook that sets up the question; clear explanations; useful transitions; no filler; an ending that directly answers the question.\nEvery TECHNICAL sentence (any fact, cause, number, procedure, safety instruction or reason, diagnosis) must list the claim ids that directly support it.\nHooks, transitions and summaries that state no new fact are NONTECHNICAL with an empty claim_ids list.\nNever put claim ids, brackets or source names in the spoken text. Write numbers as digits with units (e.g. \"50 milliamps\", \"0.2 volts\").\nTag each sentence's procedure: \"key_off\" for engine-off / modules-asleep / meter-in-series steps, \"engine_running\" for charging-output and running voltage-drop checks, otherwise \"none\".\nReturn JSON: {\"sections\": [{\"id\": \"s1\", \"sentences\": [{\"text\": \"...\", \"type\": \"technical|nontechnical\", \"claim_ids\": [\"C..\"], \"procedure\": \"none|key_off|engine_running\"}]}]}\nUse exactly the plan's section ids in order."
+  },
+  {
+   "purpose": "p31:review",
+   "system": "You are a skeptical senior automotive technical editor (ASE master technician level). Your job is to find every technical error, unsupported statement and misleading implication in a script before it is published. Compare each sentence against the exact source quotes, not against general knowledge: a statement that is true in general but not supported by the supplied evidence is still a finding. Output JSON only.",
+   "prompt": "Topic: \"Why does my car battery keep dying?\"\n\nSCRIPT (each sentence shows its type, cited claims and procedure tag):\n## s1 (hook) Hook\n- A sentence.  <technical; claims=C1; procedure=none>\n\nEVIDENCE PLAN:\n{\n \"sections\": [\n  {\n   \"id\": \"s1\",\n   \"kind\": \"hook\",\n   \"title\": \"Hook\",\n   \"claim_ids\": [\n    \"C1\"\n   ],\n   \"target_words\": 100\n  }\n ]\n}\n\nVERIFIED EVIDENCE CITED BY THE SCRIPT:\nC1 [S1 example.org tier 1] Fact number 1 about the topic.\n    quote: \"exact quote number 1 about the topic here\"\n\nVERIFIED EVIDENCE NOT USED BY THE SCRIPT (check for omitted major causes or steps):\nC2 [S1 example.org tier 1] Fact number 2 about the topic.\n    quote: \"exact quote number 2 about the topic here\"\nC3 [S1 example.org tier 1] Fact number 3 about the topic.\n    quote: \"exact quote number 3 about the topic here\"\nC4 [S1 example.org tier 1] Fact number 4 about the topic.\n    quote: \"exact quote number 4 about the topic here\"\nC5 [S1 example.org tier 1] Fact number 5 about the topic.\n    quote: \"exact quote number 5 about the topic here\"\nC6 [S1 example.org tier 1] Fact number 6 about the topic.\n    quote: \"exact quote number 6 about the topic here\"\n\nInspect specifically for:\n1. discharged battery described as failed\n2. parasitic-draw testing confused with charging-system testing\n3. key-off procedure mixed with engine-running procedure\n4. wrong test sequencing\n5. unsupported safety reasoning\n6. missing major cause\n7. invented waiting time\n8. invented voltage/current value or specification\n9. overclaiming what a test proves\n10. correlation presented as diagnosis\n11. plausible claim not supported by supplied evidence\n12. contradiction between sections\nAlso check: every number, waiting time and threshold appears in a cited quote; each technical sentence is actually supported by the claims it cites; nontechnical sentences contain no facts.\nReturn JSON: {\"findings\": [{\"id\": \"R1\", \"severity\": \"blocking|major|minor\", \"category\": 1, \"sentence\": \"exact sentence copied from the script, or (omission)\",\n  \"explanation\": \"why it is wrong or unsupported\", \"claim_ids\": [\"supporting or contradicting ids\"], \"correction\": \"specific recommended correction, or 'remove' / 'missing evidence: ...'\"}],\n \"summary\": \"overall assessment\"}\nReport every real problem; do not report style preferences. If the script is correct, return an empty findings list."
+  },
+  {
+   "purpose": "p31:revise",
+   "system": "You are the lead writer and technical editor for 'Before You Replace It', a YouTube channel about automotive troubleshooting. Accuracy is the top priority. You may ONLY state technical facts, numbers, procedures, waiting times, safety reasons and diagnoses that are directly supported by the verified evidence claims provided (each has an exact source quote). If evidence is missing, say less, or report it as missing evidence. Never invent specifications, numbers, procedures, safety explanations or diagnoses. Keep key-off tests (parasitic draw: engine off, modules asleep, meter in series) strictly separate from engine-running tests (charging output, voltage drop with the engine running). A discharged battery is not the same as a failed battery. Output JSON only.",
+   "prompt": "Topic: \"Why does my car battery keep dying?\"\nCURRENT SCRIPT (JSON):\n{\n \"sections\": [\n  {\n   \"id\": \"s1\",\n   \"kind\": \"hook\",\n   \"title\": \"Hook\",\n   \"sentences\": [\n    {\n     \"text\": \"A sentence.\",\n     \"type\": \"technical\",\n     \"claim_ids\": [\n      \"C1\"\n     ],\n     \"procedure\": \"none\"\n    }\n   ]\n  }\n ]\n}\n\nTECHNICAL REVIEW FINDINGS (every one must be resolved):\n[\n {\n  \"id\": \"R1\",\n  \"severity\": \"major\",\n  \"category\": 9,\n  \"sentence\": \"A sentence.\",\n  \"explanation\": \"x\",\n  \"claim_ids\": [\n   \"C1\"\n  ],\n  \"correction\": \"y\"\n }\n]\n\nEVIDENCE PLAN:\n{\n \"sections\": [\n  {\n   \"id\": \"s1\",\n   \"kind\": \"hook\",\n   \"title\": \"Hook\",\n   \"claim_ids\": [\n    \"C1\"\n   ],\n   \"target_words\": 100\n  }\n ]\n}\n\nVERIFIED EVIDENCE:\nC1 [S1 example.org tier 1] Fact number 1 about the topic.\n    quote: \"exact quote number 1 about the topic here\"\nC2 [S1 example.org tier 1] Fact number 2 about the topic.\n    quote: \"exact quote number 2 about the topic here\"\nC3 [S1 example.org tier 1] Fact number 3 about the topic.\n    quote: \"exact quote number 3 about the topic here\"\nC4 [S1 example.org tier 1] Fact number 4 about the topic.\n    quote: \"exact quote number 4 about the topic here\"\nC5 [S1 example.org tier 1] Fact number 5 about the topic.\n    quote: \"exact quote number 5 about the topic here\"\nC6 [S1 example.org tier 1] Fact number 6 about the topic.\n    quote: \"exact quote number 6 about the topic here\"\n\nRewrite the script to resolve every finding. You may not ignore a finding.\n- If the evidence supports a correction, rewrite the sentence (action \"fixed\").\n- If the evidence is insufficient to state it safely, delete the statement (action \"removed\") or, if the content is needed, delete it and report it (action \"missing_evidence\").\n- A \"fixed\" or \"removed\" sentence must not remain verbatim.\nKeep everything else that is correct, keep the same section ids and sentence format, stay within 937-1205 words, keep claim ids out of the spoken text.\nReturn JSON: {\"sections\": [{\"id\": \"s1\", \"sentences\": [{\"text\": \"...\", \"type\": \"technical|nontechnical\", \"claim_ids\": [], \"procedure\": \"none|key_off|engine_running\"}]}],\n \"resolutions\": [{\"finding_id\": \"R1\", \"action\": \"fixed|removed|missing_evidence\", \"note\": \"what changed and which claims support it\"}]}"
+  }
+ ],
+ "p0420_policy_sha": "9129087775a9e21aa54ad41401b28135a21b1cff4d2d7926542318239fd7a93e",
+ "p0420_questions": [
+  "definition",
+  "not_proof",
+  "o2_monitor",
+  "exhaust_leaks",
+  "sensor_wiring",
+  "engine_problems",
+  "misdiagnosis",
+  "checks",
+  "vehicle_specific",
+  "pro_help"
+ ],
+ "checks": {
+  "battery_keeps_dying_longform": {
+   "flags": [
+    [
+     "review",
+     "missing_evidence",
+     "Battery-condition diagnosis",
+     "missing evidence reported by the writer: A verified complete procedure and pass/fail criteria for determining whether a discharged battery is still serviceable."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Engine-running charging diagnosis",
+     "missing evidence reported by the writer: Vehicle-appropriate normal charging-output voltage and current specifications."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Fuse-removal isolation",
+     "missing evidence reported by the writer: Vehicle-specific precautions for removing fuses without waking modules or changing the measured draw."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Key-off drain diagnosis",
+     "missing evidence reported by the writer: Guidance for interpreting draws between 50 and 100 mA and vehicle-specific sleep-current specifications."
+    ]
+   ]
+  },
+  "code_p0420": {
+   "flags": [
+    [
+     "review",
+     "missing_evidence",
+     "Bank 1 identification",
+     "missing evidence reported by the writer: The evidence names Bank 1 but does not define how to locate it on different engine configurations."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Physical safety instructions",
+     "missing evidence reported by the writer: Evidence is needed for precautions involving hot exhaust components, vehicle lifting, ventilation and running-engine testing."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Repair confirmation",
+     "missing evidence reported by the writer: The evidence does not specify a post-repair drive cycle, required monitor-completion procedure or number of successful trips."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Vehicle-specific diagnosis",
+     "missing evidence reported by the writer: Evidence is needed for manufacturer-specific test procedures, scan-data ranges, sensor waveforms and catalyst thresholds."
+    ],
+    [
+     "review",
+     "missing_evidence",
+     "Warranty eligibility",
+     "missing evidence reported by the writer: The evidence does not provide warranty time, mileage or component-coverage limits for any specific vehicle."
+    ]
+   ]
+  }
+ }
+}

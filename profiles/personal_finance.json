@@ -1,0 +1,385 @@
+{
+  "id": "personal_finance",
+  "label": "Personal finance",
+  "description": "Taxes, credit, loans, saving, investing basics, retirement accounts and consumer protection.",
+  "channel": "",
+  "default_theme": "clean_documentary",
+  "classifier": {
+    "keywords": {
+      "tax": 4,
+      "taxes": 4,
+      "irs": 5,
+      "refund": 2,
+      "401k": 5,
+      "401(k)": 5,
+      "ira": 4,
+      "roth": 5,
+      "credit score": 5,
+      "credit card": 4,
+      "credit report": 5,
+      "loan": 3,
+      "loans": 3,
+      "mortgage": 4,
+      "interest rate": 4,
+      "apr": 4,
+      "budget": 3,
+      "budgeting": 4,
+      "inflation": 3,
+      "stock": 2,
+      "stocks": 3,
+      "investing": 4,
+      "index fund": 5,
+      "retirement": 3,
+      "social security": 5,
+      "savings": 3,
+      "debt": 3,
+      "bankruptcy": 4,
+      "insurance": 3,
+      "bank account": 4,
+      "paycheck": 4,
+      "fico": 5,
+      "money": 2
+    },
+    "patterns": []
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "government regulators and agencies, official program documentation",
+        "domain_suffixes": [
+          ".gov"
+        ],
+        "domains": [
+          "irs.gov",
+          "consumerfinance.gov",
+          "sec.gov",
+          "investor.gov",
+          "finra.org",
+          "federalreserve.gov",
+          "ssa.gov",
+          "fdic.gov",
+          "ncua.gov",
+          "treasury.gov",
+          "bls.gov",
+          "ftc.gov",
+          "studentaid.gov",
+          "hud.gov",
+          "medicare.gov",
+          "healthcare.gov"
+        ]
+      },
+      "B": {
+        "description": "official financial institution and credit bureau documentation, academic finance research",
+        "domain_suffixes": [
+          ".edu"
+        ],
+        "domains": [
+          "myfico.com",
+          "fico.com",
+          "experian.com",
+          "equifax.com",
+          "transunion.com",
+          "vanguard.com",
+          "fidelity.com",
+          "schwab.com",
+          "nber.org",
+          "brookings.edu"
+        ]
+      },
+      "C": {
+        "description": "established financial journalism and references",
+        "domains": [
+          "investopedia.com",
+          "kiplinger.com",
+          "wsj.com",
+          "ft.com",
+          "morningstar.com",
+          "bankrate.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only: forums, social media, affiliate/SEO sites, influencers",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "nerdwallet.com",
+          "creditkarma.com",
+          "thepointsguy.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "irs.gov",
+      "consumerfinance.gov",
+      "sec.gov",
+      "investor.gov",
+      "finra.org",
+      "federalreserve.gov",
+      "ssa.gov",
+      "fdic.gov",
+      "ftc.gov",
+      "myfico.com",
+      "experian.com",
+      "vanguard.com"
+    ]
+  },
+  "preferred_source_types": [
+    "government regulators (IRS, CFPB, SEC, FINRA)",
+    "official program documentation",
+    "official financial institution documentation"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "affiliate review sites",
+    "influencer content",
+    "social posts"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "Scams and fraud warnings only when evidence-backed.",
+    "consequence_terms": {}
+  },
+  "specific_context": {
+    "label": "year/jurisdiction-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": true,
+    "claim_patterns": [
+      "\\b(19|20)\\d\\d\\b",
+      "\\b(tax year|this year|next year)\\b",
+      "\\bin (california|new york|texas|florida|canada|the uk|ontario)\\b",
+      "\\bstate (law|tax|rules?)\\b",
+      "\\bcontribution limits?\\b",
+      "\\bincome limits?\\b"
+    ],
+    "source_hosts": [],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and fact editor for a YouTube channel that explains personal finance plainly",
+    "reviewer": "skeptical certified financial planner and tax professional",
+    "tone": "plain-spoken, neutral, no hype, no product pushing",
+    "writer_rules": "This is general education, not personal advice. Limits, rates and rules that change by year or jurisdiction stay tied to their year and place. Never recommend specific products.",
+    "required_section_kinds": [
+      "hook",
+      "mistakes",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": [
+      "year- or jurisdiction-specific rule presented as permanent or universal",
+      "personal advice instead of general education",
+      "product recommendation"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "statistic_card",
+      "comparison",
+      "simple_chart",
+      "checklist",
+      "process_flow",
+      "icon_grid"
+    ],
+    "avoid_types": [
+      "safety_warning"
+    ]
+  },
+  "prohibited_generalizations": [
+    "one year's limits or rates presented as current",
+    "one jurisdiction's rules presented as universal",
+    "past returns presented as future returns"
+  ],
+  "questions": [
+    {
+      "id": "official_rules",
+      "importance": "critical",
+      "section": "the_rules",
+      "intent": "What do official government or regulator sources say about {topic}?"
+    },
+    {
+      "id": "year_jurisdiction",
+      "importance": "important",
+      "section": "it_depends",
+      "intent": "Which parts of the explanation of {topic} change by year, jurisdiction or account type?"
+    }
+  ],
+  "disclaimer": {
+    "needed": true,
+    "text": "General education, not financial, tax or legal advice. Rules and limits change; check official sources or a qualified professional."
+  },
+  "branding": {
+    "channel_name": "MONEY EXPLAINED (test branding)",
+    "brand_label": "MONEY EXPLAINED",
+    "visual_theme": "clean_documentary",
+    "thumbnail_style": "statistic_focal",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "27",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "27",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "apr",
+      "apy",
+      "interest",
+      "credit score",
+      "credit limit",
+      "credit utilization",
+      "utilization",
+      "balance",
+      "tax",
+      "taxes",
+      "deduction",
+      "fico",
+      "loan",
+      "mortgage",
+      "dividend",
+      "inflation",
+      "fee",
+      "fees",
+      "penalty"
+    ],
+    "patterns": [
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:%|percent)",
+      "\\$\\s?\\d",
+      "\\btax year\\b",
+      "\\b20\\d{2}\\b"
+    ]
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Phase 8.2 domain vocabulary for source relevance. Idea terms activate the groups that contain them; the rest is domain context. Not specific to any single project.",
+    "concept_groups": [
+      [
+        "credit",
+        "credit card",
+        "credit score",
+        "fico",
+        "credit report"
+      ],
+      [
+        "utilization",
+        "ratio",
+        "balance",
+        "balances",
+        "credit limit",
+        "limit"
+      ],
+      [
+        "interest",
+        "apr",
+        "apy",
+        "rate"
+      ],
+      [
+        "loan",
+        "mortgage",
+        "debt",
+        "borrow",
+        "lender"
+      ],
+      [
+        "tax",
+        "taxes",
+        "deduction",
+        "irs",
+        "return"
+      ],
+      [
+        "savings",
+        "retirement",
+        "401(k)",
+        "ira",
+        "invest",
+        "investment"
+      ],
+      [
+        "budget",
+        "spending",
+        "income",
+        "expenses"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  }
+}

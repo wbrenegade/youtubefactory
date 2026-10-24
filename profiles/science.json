@@ -1,0 +1,416 @@
+{
+  "id": "science",
+  "label": "Science explained",
+  "description": "Physics, chemistry, biology, Earth and space science, weather and natural phenomena.",
+  "channel": "",
+  "default_theme": "clean_documentary",
+  "classifier": {
+    "keywords": {
+      "physics": 4,
+      "chemistry": 4,
+      "biology": 4,
+      "atom": 3,
+      "atoms": 3,
+      "molecule": 3,
+      "gravity": 4,
+      "light": 1,
+      "planet": 4,
+      "planets": 4,
+      "star": 2,
+      "stars": 2,
+      "sun": 2,
+      "moon": 3,
+      "space": 2,
+      "universe": 4,
+      "galaxy": 4,
+      "black hole": 4,
+      "sky": 3,
+      "atmosphere": 4,
+      "cloud": 2,
+      "clouds": 3,
+      "contrail": 4,
+      "contrails": 4,
+      "white trails": 4,
+      "weather": 3,
+      "climate": 3,
+      "ocean": 2,
+      "volcano": 4,
+      "earthquake": 4,
+      "dna": 4,
+      "cell": 2,
+      "cells": 3,
+      "evolution": 4,
+      "species": 3,
+      "bacteria": 3,
+      "virus": 2,
+      "electricity": 2,
+      "magnet": 3,
+      "magnetic": 3,
+      "temperature": 1,
+      "energy": 1,
+      "water vapor": 4,
+      "condensation": 4,
+      "lightning": 4,
+      "rainbow": 4
+    },
+    "patterns": []
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "peer-reviewed journals, government scientific agencies, universities, recognized standards bodies",
+        "domain_suffixes": [
+          ".gov",
+          ".edu",
+          ".ac.uk"
+        ],
+        "domains": [
+          "nasa.gov",
+          "noaa.gov",
+          "weather.gov",
+          "usgs.gov",
+          "nih.gov",
+          "ncbi.nlm.nih.gov",
+          "nist.gov",
+          "esa.int",
+          "ipcc.ch",
+          "who.int",
+          "nature.com",
+          "science.org",
+          "pnas.org",
+          "cell.com",
+          "thelancet.com",
+          "nejm.org",
+          "aps.org",
+          "iop.org",
+          "royalsociety.org",
+          "metoffice.gov.uk",
+          "wmo.int",
+          "cern.ch"
+        ]
+      },
+      "B": {
+        "description": "established scientific societies, museums, reference works",
+        "domains": [
+          "britannica.com",
+          "nationalgeographic.com",
+          "si.edu",
+          "nhm.ac.uk",
+          "amnh.org",
+          "acs.org",
+          "ametsoc.org",
+          "agu.org",
+          "physicstoday.org"
+        ]
+      },
+      "C": {
+        "description": "quality science journalism",
+        "domains": [
+          "scientificamerican.com",
+          "newscientist.com",
+          "quantamagazine.org",
+          "smithsonianmag.com",
+          "livescience.com",
+          "space.com",
+          "phys.org",
+          "sciencenews.org"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "nasa.gov",
+      "noaa.gov",
+      "weather.gov",
+      "usgs.gov",
+      "nih.gov",
+      "esa.int",
+      "nature.com",
+      "science.org",
+      "pnas.org",
+      "britannica.com",
+      "metoffice.gov.uk",
+      "wmo.int",
+      "royalsociety.org",
+      "scientificamerican.com"
+    ]
+  },
+  "preferred_source_types": [
+    "peer-reviewed research",
+    "government scientific agencies",
+    "university departments",
+    "standards bodies"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "content farms",
+    "social posts",
+    "unsourced articles"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "Only when the topic involves hazards (e.g. lightning, UV).",
+    "consequence_terms": {
+      "radiation": "radiation (?:burns?|sickness|exposure)",
+      "toxic": "toxic|poison(?:s|ed|ing|ous)?"
+    }
+  },
+  "specific_context": {
+    "label": "study/population-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": false,
+    "claim_patterns": [
+      "\\bin (mice|rats|animals|cell cultures?|vitro)\\b",
+      "\\b(one|a|this|the) study (of|found|in)\\b",
+      "\\bparticipants\\b",
+      "\\bpreliminary\\b"
+    ],
+    "source_hosts": [],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and science editor for a YouTube channel that explains the science behind everyday questions",
+    "reviewer": "skeptical senior research scientist",
+    "tone": "curious, precise, wonder without exaggeration",
+    "writer_rules": "Separate the accepted mechanism from open questions. Never present correlation or a single study as established cause. State uncertainty where the evidence states it.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": [
+      "observational finding presented as causal",
+      "single study presented as consensus",
+      "uncertainty omitted"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "labeled_diagram",
+      "process_flow",
+      "cause_effect",
+      "concept_illustration",
+      "statistic_card",
+      "comparison",
+      "timeline"
+    ],
+    "avoid_types": [
+      "safety_warning"
+    ]
+  },
+  "prohibited_generalizations": [
+    "animal or cell-culture results presented as human results",
+    "a single study presented as scientific consensus",
+    "correlation presented as causation"
+  ],
+  "questions": [
+    {
+      "id": "accepted_mechanism",
+      "importance": "critical",
+      "section": "how_it_works",
+      "intent": "What is the accepted scientific mechanism behind {topic}?"
+    },
+    {
+      "id": "uncertainty",
+      "importance": "important",
+      "section": "open_questions",
+      "intent": "What remains uncertain or debated about {topic}?"
+    },
+    {
+      "id": "evidence_type",
+      "importance": "optional",
+      "section": "evidence",
+      "intent": "Is the evidence about {topic} observational, experimental or modeled?"
+    }
+  ],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "SCIENCE EXPLAINED (test branding)",
+    "brand_label": "SCIENCE EXPLAINED",
+    "visual_theme": "clean_documentary",
+    "thumbnail_style": "question_answer",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "28",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "28",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "wavelength",
+      "molecule",
+      "molecules",
+      "atom",
+      "atoms",
+      "photon",
+      "photons",
+      "energy",
+      "mass",
+      "gravity",
+      "temperature",
+      "pressure",
+      "concentration",
+      "frequency",
+      "radiation",
+      "scattering",
+      "mechanism",
+      "enzyme",
+      "cell",
+      "cells",
+      "gene",
+      "genes",
+      "species",
+      "orbit"
+    ],
+    "patterns": [
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:nm|μm|mm|cm|km|kg|mg|°c|°f|k|hz|ppm|mol|j|w)\\b"
+    ]
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Phase 8.2 domain vocabulary for source relevance. Idea terms activate the groups that contain them; the rest is domain context. Not specific to any single project.",
+    "concept_groups": [
+      [
+        "sky",
+        "atmosphere",
+        "air",
+        "molecules"
+      ],
+      [
+        "blue",
+        "color",
+        "colour",
+        "wavelength",
+        "spectrum",
+        "light"
+      ],
+      [
+        "scatter",
+        "scattering",
+        "rayleigh",
+        "diffuse"
+      ],
+      [
+        "sun",
+        "sunlight",
+        "solar",
+        "sunset",
+        "sunrise"
+      ],
+      [
+        "temperature",
+        "heat",
+        "cold",
+        "thermal"
+      ],
+      [
+        "cell",
+        "cells",
+        "gene",
+        "dna",
+        "protein"
+      ],
+      [
+        "gravity",
+        "mass",
+        "orbit",
+        "force"
+      ],
+      [
+        "water",
+        "ocean",
+        "ice",
+        "evaporation"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  }
+}

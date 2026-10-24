@@ -1,0 +1,203 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE. Synthetic narration written for layout/render validation only. Evidence is TEST ONLY (not researched, not fact-checked). Never publish.",
+  "fixture": true,
+  "publishable": false,
+  "domain": "general_education",
+  "idea": "Why cats purr",
+  "profile": "general_education",
+  "thumbnail": {
+    "style": "subject_headline",
+    "headline": "Why Cats Purr",
+    "subtext": "Not only happy",
+    "icon": "bulb"
+  },
+  "sections": [
+    {
+      "id": "hook",
+      "kind": "hook",
+      "title": "A familiar sound",
+      "scenes": [
+        {
+          "headline": "That Soft Rumble",
+          "visual": {
+            "type": "fullscreen_headline",
+            "statement": "Purring is not only a happy sound."
+          },
+          "sentences": [
+            {
+              "text": "Most people think a purring cat is a happy cat."
+            },
+            {
+              "text": "But purring is not only a happy sound."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "how",
+      "kind": "cause",
+      "title": "How purring works",
+      "scenes": [
+        {
+          "headline": "Where the Sound Starts",
+          "visual": {
+            "type": "concept_illustration",
+            "statement": "Muscles in the throat move quickly as the cat breathes.",
+            "icons": [
+              "gauge",
+              "clock"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Muscles in the throat move quickly as the cat breathes in and out."
+            }
+          ]
+        },
+        {
+          "headline": "Breath by Breath",
+          "visual": {
+            "type": "sequence",
+            "nodes": [
+              {
+                "text": "Cat breathes in"
+              },
+              {
+                "text": "Throat muscles move"
+              },
+              {
+                "text": "Cat breathes out, still purring"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "The cat breathes in, the throat muscles move, and the cat breathes out, still purring."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "why",
+      "kind": "diagnosis",
+      "title": "Why cats purr",
+      "scenes": [
+        {
+          "headline": "Many Reasons to Purr",
+          "visual": {
+            "type": "hierarchy",
+            "root": "Purring",
+            "children": [
+              "Feeling calm",
+              "Asking for food",
+              "Feeling stressed",
+              "Kittens with mother"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Cats purr when feeling calm, when asking for food, and sometimes when feeling stressed."
+            },
+            {
+              "text": "Kittens also purr with their mother."
+            }
+          ]
+        },
+        {
+          "headline": "Early Purring",
+          "visual": {
+            "type": "timeline",
+            "events": [
+              {
+                "label": "Newborn",
+                "text": "Kittens purr while nursing"
+              },
+              {
+                "label": "Growing",
+                "text": "Purring signals contact"
+              },
+              {
+                "label": "Adult",
+                "text": "Purring has many uses"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Newborn kittens purr while nursing."
+            },
+            {
+              "text": "As they grow, purring signals contact, and purring has many uses for adult cats."
+            }
+          ]
+        },
+        {
+          "headline": "Where Cats Purr",
+          "visual": {
+            "type": "map_callout",
+            "place": "Home, vet, lap",
+            "detail": "Purring happens in calm and stressful places"
+          },
+          "sentences": [
+            {
+              "text": "Cats purr at home, at the vet, and on a lap, so purring happens in calm and stressful places."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "kind": "ending",
+      "title": "The takeaway",
+      "scenes": [
+        {
+          "headline": "Read the Whole Cat",
+          "visual": {
+            "type": "comparison",
+            "left": {
+              "title": "Relaxed",
+              "items": [
+                "Soft eyes",
+                "Loose body"
+              ]
+            },
+            "right": {
+              "title": "Stressed",
+              "items": [
+                "Wide eyes",
+                "Tense body"
+              ]
+            }
+          },
+          "sentences": [
+            {
+              "text": "To read a purr, look at the whole cat."
+            },
+            {
+              "text": "A relaxed cat has soft eyes and a loose body."
+            },
+            {
+              "text": "A stressed cat has wide eyes and a tense body."
+            }
+          ]
+        },
+        {
+          "headline": "A Simple Rule",
+          "visual": {
+            "type": "quote_card",
+            "quote": "A purr is a message, not a mood.",
+            "attribution": "A simple rule"
+          },
+          "sentences": [
+            {
+              "text": "A simple rule: a purr is a message, not a mood."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

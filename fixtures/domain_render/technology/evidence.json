@@ -1,0 +1,189 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://example.invalid/test-only",
+      "domain": "example.invalid",
+      "tier": 1,
+      "status": "ok",
+      "title": "TEST ONLY FIXTURE SOURCE (not a real source)",
+      "fetched_at": "",
+      "sha256": "",
+      "chars": 0,
+      "snapshot": "",
+      "error": ""
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "text": "Your Wi-Fi feels fast in the morning and slow at night.",
+      "source_id": "S1",
+      "quote": "Your Wi-Fi feels fast in the morning and slow at night.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "The router is the same, so what changed in the evening?",
+      "source_id": "S1",
+      "quote": "The router is the same, so what changed in the evening?",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C3",
+      "text": "Your router shares the same radio channels with neighbor routers.",
+      "source_id": "S1",
+      "quote": "Your router shares the same radio channels with neighbor routers.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C4",
+      "text": "In the evening, phones, laptops and streaming TVs all want airtime.",
+      "source_id": "S1",
+      "quote": "In the evening, phones, laptops and streaming TVs all want airtime.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C5",
+      "text": "Wi-Fi devices take turns.",
+      "source_id": "S1",
+      "quote": "Wi-Fi devices take turns.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C6",
+      "text": "A device waits for a quiet channel, sends data, and then the next device waits its turn.",
+      "source_id": "S1",
+      "quote": "A device waits for a quiet channel, sends data, and then the next device waits its turn.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C7",
+      "text": "In this example home, 3 devices are active in the morning and 9 devices are active in the evening.",
+      "source_id": "S1",
+      "quote": "In this example home, 3 devices are active in the morning and 9 devices are active in the evening.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C8",
+      "text": "More devices means more waiting.",
+      "source_id": "S1",
+      "quote": "More devices means more waiting.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C9",
+      "text": "Many people assume the provider is slow.",
+      "source_id": "S1",
+      "quote": "Many people assume the provider is slow.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C10",
+      "text": "Often, the channel inside the home is simply crowded.",
+      "source_id": "S1",
+      "quote": "Often, the channel inside the home is simply crowded.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C11",
+      "text": "Neighbor routers, video streams, backups and smart devices all add to the crowding.",
+      "source_id": "S1",
+      "quote": "Neighbor routers, video streams, backups and smart devices all add to the crowding.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C12",
+      "text": "Move the router to an open spot, try a less crowded channel, and pause big backups at night.",
+      "source_id": "S1",
+      "quote": "Move the router to an open spot, try a less crowded channel, and pause big backups at night.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    },
+    {
+      "id": "C13",
+      "text": "Night slowdowns are usually crowding, not a broken router.",
+      "source_id": "S1",
+      "quote": "Night slowdowns are usually crowding, not a broken router.",
+      "quote_verified": true,
+      "status": "verified",
+      "method": "TEST_ONLY_fixture",
+      "topic": "Why Wi-Fi slows down at night",
+      "notes": [
+        "TEST ONLY fixture claim"
+      ]
+    }
+  ]
+}

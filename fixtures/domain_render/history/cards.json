@@ -1,0 +1,85 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "headlines": {
+    "hook/scene1": "Not One Event",
+    "pressures/scene1": "A Long Decline",
+    "pressures/scene2": "Pressure at the Borders",
+    "pressures/scene3": "Strain Inside the Empire",
+    "pressures/scene4": "How Pressures Stack",
+    "evidence/scene1": "Ruins Tell the Story",
+    "ending/scene1": "Key Points"
+  },
+  "cards": {
+    "hook/scene1": {
+      "type": "fullscreen_headline",
+      "statement": "Rome did not fall in a single day."
+    },
+    "pressures/scene1": {
+      "type": "timeline",
+      "events": [
+        {
+          "label": "Expansion",
+          "text": "Borders grow very long"
+        },
+        {
+          "label": "Strain",
+          "text": "Costs and conflicts rise"
+        },
+        {
+          "label": "Split",
+          "text": "East and West divide"
+        },
+        {
+          "label": "End",
+          "text": "Western rule ends"
+        }
+      ]
+    },
+    "pressures/scene2": {
+      "type": "map_callout",
+      "place": "Frontier provinces",
+      "detail": "Long borders were hard to defend"
+    },
+    "pressures/scene3": {
+      "type": "hierarchy",
+      "root": "Internal strain",
+      "children": [
+        "Rising costs",
+        "Unstable leadership",
+        "Divided rule"
+      ]
+    },
+    "pressures/scene4": {
+      "type": "cause_effect",
+      "nodes": [
+        {
+          "text": "Long borders need armies"
+        },
+        {
+          "text": "Armies raise costs"
+        },
+        {
+          "text": "Costs weaken the state"
+        }
+      ]
+    },
+    "evidence/scene1": {
+      "type": "image_placeholder",
+      "description": "Ruins of a frontier fort"
+    },
+    "ending/scene1": {
+      "type": "bullet_list",
+      "items": [
+        {
+          "text": "Many causes, not one"
+        },
+        {
+          "text": "Pressures built over time"
+        },
+        {
+          "text": "The west ended first"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "note": "Editorially curated evergreen troubleshooting questions. Usefulness is an editorial judgement (0-1), NOT measured demand.",
+  "topics": [
+    {"question": "Why does my car battery keep dying?", "category": "electrical", "usefulness": 0.95},
+    {"question": "Car clicks but won't start: what it means", "category": "starting", "usefulness": 0.9},
+    {"question": "Battery light on while driving: what to check first", "category": "charging", "usefulness": 0.85},
+    {"question": "Why is my check engine light flashing?", "category": "engine", "usefulness": 0.9},
+    {"question": "Car overheating at idle but fine while driving", "category": "cooling", "usefulness": 0.85},
+    {"question": "Brakes squeal when stopping: causes and checks", "category": "brakes", "usefulness": 0.85},
+    {"question": "Steering wheel shakes at highway speed", "category": "suspension", "usefulness": 0.8},
+    {"question": "Car AC blowing warm air: common causes", "category": "hvac", "usefulness": 0.8},
+    {"question": "Engine cranks but won't start", "category": "starting", "usefulness": 0.9},
+    {"question": "Rough idle when stopped: what causes it", "category": "engine", "usefulness": 0.8},
+    {"question": "Sweet smell from the car vents", "category": "cooling", "usefulness": 0.75},
+    {"question": "Tire pressure light stays on after filling tires", "category": "tires", "usefulness": 0.75},
+    {"question": "Car pulls to one side while driving", "category": "suspension", "usefulness": 0.8},
+    {"question": "Burning oil smell after driving", "category": "engine", "usefulness": 0.75},
+    {"question": "Car hesitates when accelerating", "category": "engine", "usefulness": 0.8},
+    {"question": "Headlights dim at idle: battery or alternator?", "category": "charging", "usefulness": 0.8},
+    {"question": "Grinding noise when turning the steering wheel", "category": "suspension", "usefulness": 0.7},
+    {"question": "Car shakes when braking", "category": "brakes", "usefulness": 0.8},
+    {"question": "Coolant level keeps dropping with no visible leak", "category": "cooling", "usefulness": 0.8},
+    {"question": "Key fob stopped working: battery or receiver?", "category": "electrical", "usefulness": 0.65}
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "titles": [
+    "[TEST FIXTURE] Why the Roman Empire fell",
+    "[TEST FIXTURE] Why the Roman Empire fell: Explained",
+    "[TEST FIXTURE] Why the Roman Empire fell? Here's What's Actually Going On"
+  ],
+  "selected": {
+    "title": 0,
+    "thumbnail": 0
+  },
+  "description": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence. Not for upload.\n\nRome did not fall in a single day. Historians describe many pressures that built up over a long time, and they still debate which mattered most.\n\nChapters:\n0:00 No single cause\n0:12 Many pressures\n0:43 Seeing the evidence\n0:52 The takeaway\n\nSources:\n- TEST ONLY FIXTURE SOURCE: https://example.invalid/test-only\n\nNarrated with a synthetic (text-to-speech) voice.",
+  "chapters": [
+    {
+      "start_seconds": 0,
+      "title": "No single cause"
+    },
+    {
+      "start_seconds": 12,
+      "title": "Many pressures"
+    },
+    {
+      "start_seconds": 43,
+      "title": "Seeing the evidence"
+    },
+    {
+      "start_seconds": 52,
+      "title": "The takeaway"
+    }
+  ],
+  "tags": [
+    "why the roman empire fell",
+    "empire",
+    "fell",
+    "roman",
+    "costs",
+    "long",
+    "borders",
+    "comes",
+    "armies",
+    "built",
+    "first",
+    "frontier"
+  ],
+  "sources": [
+    {
+      "title": "TEST ONLY FIXTURE SOURCE",
+      "url": "https://example.invalid/test-only"
+    }
+  ],
+  "category_id": "27",
+  "disclosures": {
+    "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+    "contains_synthetic_media": false
+  },
+  "contains_synthetic_media": false,
+  "channel_name": "HISTORY EXPLAINED (test branding)",
+  "brand_label": "HISTORY EXPLAINED",
+  "metadata_style": "generic_educational",
+  "generated_by": "deterministic generic metadata (no model)",
+  "fixture": true,
+  "publish": {
+    "privacy": "private"
+  },
+  "thumbnail": {
+    "engine": "generic",
+    "style": "timeline_focal",
+    "headline": "Why Rome Fell",
+    "highlight": 3
+  }
+}

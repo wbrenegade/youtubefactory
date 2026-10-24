@@ -1,0 +1,70 @@
+{
+  "titles": [
+    "[TEST FIXTURE] How credit utilization works",
+    "[TEST FIXTURE] How credit utilization works: Explained",
+    "[TEST FIXTURE] How credit utilization works? Here's What's Actually Going On"
+  ],
+  "selected": {
+    "title": 0,
+    "thumbnail": 0
+  },
+  "description": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence. Not for upload.\n\nCredit utilization is a simple ratio. It is your balance divided by your limit.\n\nChapters:\n0:00 A simple ratio\n0:06 How it is calculated\n0:33 Common mistakes\n0:50 The takeaway\n\nSources:\n- TEST ONLY FIXTURE SOURCE: https://example.invalid/test-only\n\nGeneral education, not financial, tax or legal advice. Rules and limits change; check official sources or a qualified professional.\n\nNarrated with a synthetic (text-to-speech) voice.",
+  "chapters": [
+    {
+      "start_seconds": 0,
+      "title": "A simple ratio"
+    },
+    {
+      "start_seconds": 6,
+      "title": "How it is calculated"
+    },
+    {
+      "start_seconds": 33,
+      "title": "Common mistakes"
+    },
+    {
+      "start_seconds": 50,
+      "title": "The takeaway"
+    }
+  ],
+  "tags": [
+    "how credit utilization works",
+    "utilization",
+    "credit",
+    "works",
+    "limit",
+    "balance",
+    "ratio",
+    "balances",
+    "card",
+    "percent",
+    "cards",
+    "closing"
+  ],
+  "sources": [
+    {
+      "title": "TEST ONLY FIXTURE SOURCE",
+      "url": "https://example.invalid/test-only"
+    }
+  ],
+  "category_id": "27",
+  "disclosures": {
+    "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+    "contains_synthetic_media": false
+  },
+  "contains_synthetic_media": false,
+  "channel_name": "MONEY EXPLAINED (test branding)",
+  "brand_label": "MONEY EXPLAINED",
+  "metadata_style": "generic_educational",
+  "generated_by": "deterministic generic metadata (no model)",
+  "fixture": true,
+  "publish": {
+    "privacy": "private"
+  },
+  "thumbnail": {
+    "engine": "generic",
+    "style": "statistic_focal",
+    "headline": "Credit Utilization",
+    "value": "30%"
+  }
+}

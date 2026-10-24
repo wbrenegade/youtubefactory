@@ -1,0 +1,39 @@
+# YouTubeFactory SaaS image: one image, three process roles (web | worker | scheduler) selected by the command.
+# Workers need FFmpeg; the web role never runs FFmpeg or the pipeline.
+# Hardening: non-root (uid 10001), works with a READ-ONLY root filesystem (all writes go to explicit tmpfs/volume mounts),
+# no secrets / tokens / local projects / databases / .env files in any layer, FFmpeg + FFprobe wrapped so inputs can only be
+# opened through local protocols (deploy/bin/ffmpeg).
+FROM node:20-bookworm-slim AS frontend
+WORKDIR /src/ui/frontend
+COPY ui/frontend/package.json ui/frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY ui/frontend/ ./
+RUN npm run build
+
+FROM python:3.13-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_MODE=saas HOME=/tmp XDG_CACHE_HOME=/tmp/.cache MPLCONFIGDIR=/tmp/.mpl \
+    PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin ytf \
+    && mkdir -p /work && chown 10001:10001 /work   # a new volume mounted here inherits this ownership (the only writable app path)
+WORKDIR /app
+COPY requirements.txt requirements-saas.txt ./reqs/
+COPY ui/backend/requirements.txt ./reqs/ui-backend-requirements.txt
+COPY deploy/requirements-saas.lock.txt ./reqs/constraints.txt
+# constraints = the locked versions that passed the test suite (see docs/saas/DEPENDENCIES.md)
+RUN pip install -c reqs/constraints.txt -r reqs/requirements.txt -r reqs/requirements-saas.txt -r reqs/ui-backend-requirements.txt
+COPY --chmod=755 deploy/bin/ffmpeg deploy/bin/ffprobe /usr/local/bin/
+COPY --chown=root:root scripts ./scripts
+COPY --chown=root:root saas ./saas
+COPY --chown=root:root ui/backend ./ui/backend
+COPY --chown=root:root profiles ./profiles
+COPY --chown=root:root themes ./themes
+COPY --chown=root:root data/visual_policy.json data/source_policy.json data/safety_rules.json data/model_prices.json data/curated_topics.json ./data/
+COPY --chown=root:root deploy/healthcheck.py ./deploy/healthcheck.py
+COPY --chown=root:root deploy/egress_proxy/proxy.py ./deploy/egress_proxy/proxy.py
+COPY --from=frontend --chown=root:root /src/ui/frontend/dist ./ui/frontend/dist
+# Application code is owned by root and not writable by the runtime user.
+USER 10001:10001
+EXPOSE 18080
+HEALTHCHECK --interval=30s --timeout=5s CMD ["python", "/app/deploy/healthcheck.py"]
+CMD ["python", "-m", "saas.bootstrap", "web"]

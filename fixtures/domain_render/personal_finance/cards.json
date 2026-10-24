@@ -1,0 +1,107 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "headlines": {
+    "hook/scene1": "One Ratio Matters",
+    "explain/scene1": "Working an Example",
+    "explain/scene2": "Lower Balance, Lower Ratio",
+    "explain/scene3": "What Goes Into It",
+    "mistakes/scene1": "Closing Cards Can Backfire",
+    "mistakes/scene2": "Habits That Help",
+    "ending/scene1": "Quick Check"
+  },
+  "cards": {
+    "hook/scene1": {
+      "type": "statistic_card",
+      "value": "Balance / Limit",
+      "label": "Credit utilization",
+      "detail": "A simple ratio"
+    },
+    "explain/scene1": {
+      "type": "process_flow",
+      "nodes": [
+        {
+          "text": "Balance: 300 dollars"
+        },
+        {
+          "text": "Limit: 1,000 dollars"
+        },
+        {
+          "text": "Utilization: 30 percent"
+        }
+      ]
+    },
+    "explain/scene2": {
+      "type": "simple_chart",
+      "caption": "Utilization in this example",
+      "unit": "%",
+      "bars": [
+        {
+          "label": "Balance 300",
+          "value": 30
+        },
+        {
+          "label": "Balance 100",
+          "value": 10
+        }
+      ]
+    },
+    "explain/scene3": {
+      "type": "labeled_diagram",
+      "center": "Utilization",
+      "labels": [
+        "Card balances",
+        "Credit limits",
+        "Each card",
+        "All cards"
+      ]
+    },
+    "mistakes/scene1": {
+      "type": "before_after",
+      "left": {
+        "title": "Before",
+        "items": [
+          "Two cards open",
+          "Larger total limit"
+        ]
+      },
+      "right": {
+        "title": "After closing one",
+        "items": [
+          "One card open",
+          "Smaller total limit"
+        ]
+      }
+    },
+    "mistakes/scene2": {
+      "type": "icon_grid",
+      "items": [
+        {
+          "icon": "check",
+          "text": "Pay before the statement"
+        },
+        {
+          "icon": "clock",
+          "text": "Track balances"
+        },
+        {
+          "icon": "gauge",
+          "text": "Watch the ratio"
+        }
+      ]
+    },
+    "ending/scene1": {
+      "type": "checklist",
+      "steps": [
+        {
+          "title": "Know each limit"
+        },
+        {
+          "title": "Keep balances low"
+        },
+        {
+          "title": "Check the ratio monthly"
+        }
+      ]
+    }
+  }
+}

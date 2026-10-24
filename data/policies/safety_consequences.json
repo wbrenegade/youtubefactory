@@ -1,0 +1,16 @@
+{
+  "note": "Generic safety-consequence vocabulary (Phase 8.1). Each concept is a regex matched against WHOLE tokens only: a match may not touch a letter, digit, underscore or hyphen on either side, so 'firewall', 'breakfast', 'misfire', 'unburned', 'damage-control' and 'short answer' do not count. Short quoted titles are ignored. Profiles add domain concepts in profiles/<id>.json -> safety.consequence_terms.",
+  "generic": {
+    "fire": "fires?",
+    "burn": "burns?|burned|burnt|burning",
+    "shock": "shocks?|shocked|electrocut(?:e|ed|ion|ing)",
+    "explo": "explod(?:e|es|ed|ing)|explosions?|explosive",
+    "damag": "damag(?:e|es|ed|ing)",
+    "injur": "injur(?:y|ies|e|es|ed|ing)",
+    "short": "short[- ]circuit(?:s|ed|ing)?|shorted|shorting|shorts? out|(?:a|dead|direct) short(?=\\s*(?:[.,;:!?)]|$)|\\s+(?:in|to|between|on|across|from)\\b)",
+    "overheat": "overheat(?:s|ed|ing)?",
+    "kill": "kill(?:s|ed|ing)?",
+    "melt": "melt(?:s|ed|ing|down)?",
+    "spark": "sparks?|sparked|sparking"
+  }
+}

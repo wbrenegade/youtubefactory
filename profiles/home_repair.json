@@ -1,0 +1,399 @@
+{
+  "id": "home_repair",
+  "label": "Home repair and maintenance",
+  "description": "Plumbing, electrical, HVAC, appliances and building maintenance for homeowners.",
+  "channel": "",
+  "default_theme": "clean_documentary",
+  "classifier": {
+    "keywords": {
+      "faucet": 4,
+      "toilet": 4,
+      "sink": 3,
+      "drain": 2,
+      "plumbing": 4,
+      "pipe": 2,
+      "pipes": 2,
+      "water heater": 4,
+      "furnace": 4,
+      "hvac": 4,
+      "air conditioner": 3,
+      "ac unit": 4,
+      "outlet": 3,
+      "breaker": 4,
+      "circuit breaker": 4,
+      "gfci": 4,
+      "light switch": 4,
+      "drywall": 4,
+      "roof": 3,
+      "gutter": 4,
+      "mold": 3,
+      "attic": 3,
+      "basement": 3,
+      "insulation": 3,
+      "garbage disposal": 4,
+      "dishwasher": 3,
+      "washing machine": 3,
+      "dryer": 2,
+      "refrigerator": 3,
+      "fridge": 3,
+      "house": 2,
+      "home": 1,
+      "wall": 1,
+      "ceiling": 2,
+      "door": 1,
+      "window": 1,
+      "caulk": 4,
+      "grout": 4,
+      "smoke detector": 4,
+      "carbon monoxide": 3
+    },
+    "patterns": []
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "government safety agencies, building/electrical codes, standards bodies, appliance manufacturers' manuals",
+        "domain_suffixes": [
+          ".gov"
+        ],
+        "domains": [
+          "energy.gov",
+          "energystar.gov",
+          "epa.gov",
+          "cpsc.gov",
+          "osha.gov",
+          "nfpa.org",
+          "iccsafe.org",
+          "ul.com",
+          "ashrae.org",
+          "fema.gov",
+          "usfa.fema.gov"
+        ]
+      },
+      "B": {
+        "description": "equipment manufacturers' technical/support documentation, university extension services",
+        "domain_suffixes": [
+          ".edu"
+        ],
+        "domains": [
+          "moen.com",
+          "kohler.com",
+          "americanstandard-us.com",
+          "deltafaucet.com",
+          "carrier.com",
+          "trane.com",
+          "lennox.com",
+          "rheem.com",
+          "aosmith.com",
+          "bradfordwhite.com",
+          "honeywellhome.com",
+          "resideo.com",
+          "eaton.com",
+          "se.com",
+          "leviton.com",
+          "whirlpool.com",
+          "geappliances.com",
+          "insinkerator.com",
+          "firstalert.com",
+          "kidde.com"
+        ]
+      },
+      "C": {
+        "description": "professional/trade home-improvement publications",
+        "domains": [
+          "thisoldhouse.com",
+          "familyhandyman.com",
+          "finehomebuilding.com",
+          "jlconline.com",
+          "bobvila.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "homedepot.com",
+          "lowes.com",
+          "amazon.com",
+          "angi.com",
+          "homeadvisor.com",
+          "thumbtack.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "energy.gov",
+      "energystar.gov",
+      "epa.gov",
+      "cpsc.gov",
+      "osha.gov",
+      "nfpa.org",
+      "moen.com",
+      "kohler.com",
+      "rheem.com",
+      "aosmith.com",
+      "carrier.com",
+      "eaton.com",
+      "leviton.com",
+      "thisoldhouse.com",
+      "familyhandyman.com"
+    ]
+  },
+  "preferred_source_types": [
+    "government safety agencies",
+    "codes and standards",
+    "manufacturer manuals",
+    "extension services"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "retail product pages",
+    "lead-generation sites"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": true,
+    "notes": "Electrical, gas, water and fall hazards: every safety instruction and reason must be evidence-backed; recommend a licensed professional where the evidence does.",
+    "consequence_terms": {
+      "flood": "flood(?:s|ed|ing)?",
+      "carbon monoxide": "carbon monoxide",
+      "gas leak": "gas leaks?",
+      "asbestos": "asbestos",
+      "fall": "falls?|fell|falling",
+      "blow": "blow(?:s|n|ing)?",
+      "corros": "corros(?:ion|ive)"
+    }
+  },
+  "specific_context": {
+    "label": "product/code-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": true,
+    "claim_patterns": [
+      "\\bmodel\\s+[A-Z0-9-]{3,}",
+      "\\blocal (building |electrical |plumbing )?codes?\\b",
+      "\\bNEC\\s?20\\d\\d\\b",
+      "\\bin (california|new york|texas|florida|canada|the uk)\\b"
+    ],
+    "source_hosts": [],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and technical editor for a YouTube channel that helps homeowners diagnose problems before paying for repairs",
+    "reviewer": "skeptical licensed contractor and building inspector",
+    "tone": "practical, safety-first, honest about when to call a pro",
+    "writer_rules": "Never invent safety steps or code requirements. Product- and jurisdiction-specific instructions stay specific. Say when the evidence recommends a licensed professional.",
+    "required_section_kinds": [
+      "hook",
+      "safety",
+      "mistakes",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": [
+      "missing or unsupported safety step",
+      "code requirement stated without a source",
+      "task that the evidence says needs a licensed professional presented as DIY"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "checklist",
+      "sequence",
+      "labeled_diagram",
+      "before_after",
+      "safety_warning",
+      "cause_effect"
+    ],
+    "avoid_types": []
+  },
+  "prohibited_generalizations": [
+    "one manufacturer's procedure presented as universal",
+    "local code requirements presented as national",
+    "DIY presented as safe where evidence recommends a professional"
+  ],
+  "questions": [
+    {
+      "id": "safety_precautions",
+      "importance": "critical",
+      "section": "safety",
+      "intent": "Which evidence-backed safety precautions apply to {topic}?"
+    },
+    {
+      "id": "when_professional",
+      "importance": "critical",
+      "section": "when_to_get_help",
+      "intent": "When does {topic} require a licensed professional?"
+    }
+  ],
+  "disclaimer": {
+    "needed": true,
+    "text": "General information only. Electrical, gas and structural work may require a licensed professional and permits."
+  },
+  "branding": {
+    "channel_name": "HOME REPAIR EXPLAINED (test branding)",
+    "brand_label": "HOME REPAIR EXPLAINED",
+    "visual_theme": "clean_documentary",
+    "thumbnail_style": "icon_focal",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "26",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "26",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "amp",
+      "amps",
+      "breaker",
+      "circuit",
+      "voltage",
+      "wattage",
+      "gauge",
+      "psi",
+      "pressure",
+      "temperature",
+      "joist",
+      "stud",
+      "load-bearing",
+      "drywall",
+      "grout",
+      "caulk",
+      "pipe",
+      "valve",
+      "thermostat",
+      "gfci",
+      "outlet"
+    ],
+    "patterns": [
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:v|a|w|psi|°f|°c|in|inch|inches|ft|mm|awg|btu)\\b"
+    ]
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Phase 8.2 domain vocabulary for source relevance. Idea terms activate the groups that contain them; the rest is domain context. Not specific to any single project.",
+    "concept_groups": [
+      [
+        "outlet",
+        "receptacle",
+        "gfci",
+        "breaker",
+        "circuit",
+        "wiring"
+      ],
+      [
+        "leak",
+        "pipe",
+        "faucet",
+        "drain",
+        "valve",
+        "plumbing"
+      ],
+      [
+        "wall",
+        "drywall",
+        "stud",
+        "joist",
+        "ceiling"
+      ],
+      [
+        "heat",
+        "furnace",
+        "thermostat",
+        "hvac",
+        "air conditioner"
+      ],
+      [
+        "paint",
+        "caulk",
+        "grout",
+        "sealant"
+      ],
+      [
+        "roof",
+        "shingle",
+        "gutter",
+        "attic"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  }
+}

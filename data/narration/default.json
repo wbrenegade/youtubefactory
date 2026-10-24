@@ -1,0 +1,7 @@
+{
+  "note": "Shared narration engine settings (Phase 8.1). Per-profile voice, speed, pauses and loudness live in profiles/<id>.json -> narration. Automotive values reproduce content/video_001_v2.json exactly.",
+  "engine": "kokoro",
+  "fallback_engine": "sapi_powershell",
+  "kokoro": {"model_path": "models/kokoro/kokoro-v1.0.onnx", "voices_path": "models/kokoro/voices-v1.0.bin", "lang": "en-us"},
+  "sapi": {"voice": "", "rate": 0, "volume": 100}
+}

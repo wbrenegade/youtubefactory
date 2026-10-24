@@ -1,0 +1,51 @@
+EXCERPT for automated tests. Source: https://www.fluke.com/en-us/learn/blog/digital-multimeters/how-to-find-parasitic-battery-drain-with-a-multimeter (fetched 2026-10-04).
+A parasitic drain occurs when a vehicle continues drawing current from the battery after the engine is off. Left unchecked, it can drain the battery overnight or over a few days. With the Fluke 88V multimeter, you can measure current draw accurately, identify excessive loads, and isolate faulty circuits — without guesswork.
+
+Introduction to the Fluke 88V for Automotive Use
+
+The Fluke 88V multimeter features milliamps and 10A current measurement capabilities with high accuracy, making it ideal for locating parasitic current drains. Its precision measurements, along with its safety features, allow you to test sensitive electrical systems without damaging the meter or the vehicle.
+
+Safety First When Testing for Battery Drain
+
+Do not crank the engine or operate high-current devices while the multimeter is in current mode.
+
+Ensure meter leads are in the correct ports (mA or 10A) before connecting.
+
+Use a memory saver or fuse loop tool if needed but remember to disconnect it during actual current testing.
+
+Allow the vehicle’s control modules adequate time to enter sleep mode before evaluating current draw.
+
+Basic Multimeter Setup Recap
+
+Function Selection: Use mA or 10A current mode, depending on expected draw.
+
+Correct Jacks:
+Use the 10A jack for high current (initial tests).
+
+Use the mA jack for refined measurements.
+
+Always start with the highest current range, then work down.
+
+Step-by-Step Guide to Finding Parasitic Battery Drain with a Multimeter
+
+Step 1. Prepare the Vehicle
+
+Ensure the engine is off, all accessories are turned off, and doors are closed with interior lights off.
+
+Let the vehicle sit for 10–45 minutes so modules can enter sleep mode.
+
+Step 2. Configure the Multimeter
+
+Insert the black lead into the COM jack.
+
+Insert the red lead into the 10A jack (start high).
+
+Turn the rotary switch to DC amps (A).
+
+Step 3. Connect the Meter in Series with the Battery
+
+Disconnect the negative battery cable.
+
+Connect the red lead to the battery post, and the black lead to the cable you removed.
+
+This routes all current through the meter.

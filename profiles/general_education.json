@@ -1,0 +1,270 @@
+{
+  "id": "general_education",
+  "label": "General education (fallback)",
+  "description": "Anything that does not clearly match a specialist profile. Prefers authoritative primary sources and established reference institutions.",
+  "channel": "",
+  "default_theme": "clean_documentary",
+  "classifier": {
+    "keywords": {},
+    "patterns": []
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "government and intergovernmental bodies, universities, primary sources, standards bodies",
+        "domain_suffixes": [
+          ".gov",
+          ".edu",
+          ".ac.uk",
+          ".int"
+        ],
+        "domains": [
+          "who.int",
+          "un.org",
+          "oecd.org",
+          "worldbank.org",
+          "loc.gov",
+          "archives.gov",
+          "nature.com",
+          "science.org",
+          "iso.org"
+        ]
+      },
+      "B": {
+        "description": "established reference institutions and museums",
+        "domains": [
+          "britannica.com",
+          "nationalgeographic.com",
+          "si.edu",
+          "bbc.co.uk",
+          "pbs.org",
+          "merriam-webster.com",
+          "oed.com"
+        ]
+      },
+      "C": {
+        "description": "quality journalism and explainers",
+        "domains": [
+          "smithsonianmag.com",
+          "scientificamerican.com",
+          "apnews.com",
+          "reuters.com",
+          "theatlantic.com",
+          "vox.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "amazon.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "britannica.com",
+      "loc.gov",
+      "who.int",
+      "un.org",
+      "oecd.org",
+      "si.edu",
+      "nationalgeographic.com",
+      "pbs.org",
+      "nature.com",
+      "science.org"
+    ]
+  },
+  "preferred_source_types": [
+    "authoritative primary sources",
+    "government and intergovernmental bodies",
+    "universities",
+    "established reference institutions"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "content farms",
+    "social posts"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "",
+    "consequence_terms": {}
+  },
+  "specific_context": {
+    "label": "context-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": false,
+    "claim_patterns": [
+      "\\bin (some|certain) (countries|states|regions|cases)\\b",
+      "\\b(as of|in) (19|20)\\d\\d\\b"
+    ],
+    "source_hosts": [],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and fact editor for an educational YouTube channel",
+    "reviewer": "skeptical senior fact-checker",
+    "tone": "clear, engaging, careful",
+    "writer_rules": "Explain clearly, separate facts from interpretation, and keep context-specific facts tied to their context.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": []
+  },
+  "visuals": {
+    "preferred_types": [
+      "fullscreen_headline",
+      "concept_illustration",
+      "process_flow",
+      "comparison",
+      "icon_grid",
+      "timeline"
+    ],
+    "avoid_types": []
+  },
+  "prohibited_generalizations": [
+    "context-specific facts presented as universal",
+    "opinion presented as fact"
+  ],
+  "questions": [],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "EXPLAINED (test branding)",
+    "brand_label": "EXPLAINED",
+    "visual_theme": "clean_documentary",
+    "thumbnail_style": "subject_headline",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "27",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "27",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [],
+    "patterns": [],
+    "note": "Generic factual checker only: numbers, and any sentence the writer marked technical, still need evidence."
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Phase 8.2 domain vocabulary for source relevance. Idea terms activate the groups that contain them; the rest is domain context. Not specific to any single project.",
+    "concept_groups": [
+      [
+        "cat",
+        "cats",
+        "feline",
+        "kitten",
+        "kittens"
+      ],
+      [
+        "dog",
+        "dogs",
+        "canine",
+        "puppy"
+      ],
+      [
+        "purr",
+        "purring",
+        "vocalization",
+        "sound"
+      ],
+      [
+        "sleep",
+        "dream",
+        "dreaming",
+        "rest"
+      ],
+      [
+        "brain",
+        "nerve",
+        "muscle",
+        "muscles"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  }
+}

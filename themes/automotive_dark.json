@@ -1,0 +1,144 @@
+{
+  "id": "automotive_dark",
+  "label": "Automotive dark (original 'Before You Replace It' look)",
+  "note": "Exactly the palette in scripts/youtube_factory/gfx.py; applying it changes nothing.",
+  "palette": {
+    "BG_TOP": [
+      10,
+      14,
+      19
+    ],
+    "BG_BOTTOM": [
+      17,
+      23,
+      30
+    ],
+    "CARD": [
+      18,
+      25,
+      33
+    ],
+    "CARD_EDGE": [
+      44,
+      58,
+      70
+    ],
+    "INK": [
+      236,
+      242,
+      246
+    ],
+    "MUTED": [
+      148,
+      163,
+      175
+    ],
+    "DIM": [
+      82,
+      98,
+      110
+    ],
+    "STEEL": [
+      112,
+      128,
+      140
+    ],
+    "BLUE": [
+      38,
+      160,
+      255
+    ],
+    "CYAN": [
+      96,
+      214,
+      255
+    ],
+    "GREEN": [
+      58,
+      210,
+      140
+    ],
+    "AMBER": [
+      255,
+      184,
+      64
+    ],
+    "RED": [
+      255,
+      84,
+      96
+    ],
+    "PANEL": [
+      16,
+      22,
+      29
+    ],
+    "PANEL_ALT": [
+      18,
+      25,
+      32
+    ],
+    "PANEL_ACTIVE": [
+      20,
+      34,
+      46
+    ],
+    "NODE_FILL": [
+      16,
+      23,
+      30
+    ],
+    "ICON_FILL": [
+      12,
+      18,
+      24
+    ],
+    "ICON_INK": [
+      14,
+      20,
+      27
+    ],
+    "ICON_DARK": [
+      14,
+      16,
+      19
+    ],
+    "ICON_BODY": [
+      30,
+      40,
+      52
+    ],
+    "BADGE_INK": [
+      8,
+      14,
+      18
+    ],
+    "HERO_EDGE": [
+      40,
+      54,
+      70
+    ],
+    "SUBHEAD_INK": [
+      190,
+      205,
+      216
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  }
+}

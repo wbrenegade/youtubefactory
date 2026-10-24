@@ -1,0 +1,95 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "headlines": {
+    "hook/scene1": "That Soft Rumble",
+    "how/scene1": "Where the Sound Starts",
+    "how/scene2": "Breath by Breath",
+    "why/scene1": "Many Reasons to Purr",
+    "why/scene2": "Early Purring",
+    "why/scene3": "Where Cats Purr",
+    "ending/scene1": "Read the Whole Cat",
+    "ending/scene2": "A Simple Rule"
+  },
+  "cards": {
+    "hook/scene1": {
+      "type": "fullscreen_headline",
+      "statement": "Purring is not only a happy sound."
+    },
+    "how/scene1": {
+      "type": "concept_illustration",
+      "statement": "Muscles in the throat move quickly as the cat breathes.",
+      "icons": [
+        "gauge",
+        "clock"
+      ]
+    },
+    "how/scene2": {
+      "type": "sequence",
+      "nodes": [
+        {
+          "text": "Cat breathes in"
+        },
+        {
+          "text": "Throat muscles move"
+        },
+        {
+          "text": "Cat breathes out, still purring"
+        }
+      ]
+    },
+    "why/scene1": {
+      "type": "hierarchy",
+      "root": "Purring",
+      "children": [
+        "Feeling calm",
+        "Asking for food",
+        "Feeling stressed",
+        "Kittens with mother"
+      ]
+    },
+    "why/scene2": {
+      "type": "timeline",
+      "events": [
+        {
+          "label": "Newborn",
+          "text": "Kittens purr while nursing"
+        },
+        {
+          "label": "Growing",
+          "text": "Purring signals contact"
+        },
+        {
+          "label": "Adult",
+          "text": "Purring has many uses"
+        }
+      ]
+    },
+    "why/scene3": {
+      "type": "map_callout",
+      "place": "Home, vet, lap",
+      "detail": "Purring happens in calm and stressful places"
+    },
+    "ending/scene1": {
+      "type": "comparison",
+      "left": {
+        "title": "Relaxed",
+        "items": [
+          "Soft eyes",
+          "Loose body"
+        ]
+      },
+      "right": {
+        "title": "Stressed",
+        "items": [
+          "Wide eyes",
+          "Tense body"
+        ]
+      }
+    },
+    "ending/scene2": {
+      "type": "quote_card",
+      "quote": "A purr is a message, not a mood.",
+      "attribution": "A simple rule"
+    }
+  }
+}

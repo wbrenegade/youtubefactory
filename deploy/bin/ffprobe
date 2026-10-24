@@ -1,0 +1,3 @@
+#!/bin/sh
+# FFprobe guard (SaaS worker image): local protocols only.
+exec /usr/bin/ffprobe -protocol_whitelist file,pipe,fd "$@"

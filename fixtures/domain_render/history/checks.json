@@ -1,0 +1,13 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "blocking": [],
+  "flags": [
+    {
+      "id": "F1",
+      "severity": "block",
+      "kind": "placeholder_visual",
+      "where": "evidence/scene1",
+      "message": "image/footage placeholder must be replaced with a licensed asset or a diagram before rendering"
+    }
+  ]
+}

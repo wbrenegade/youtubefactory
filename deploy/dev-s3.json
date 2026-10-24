@@ -1,0 +1,1 @@
+{"identities": [{"name": "dev", "credentials": [{"accessKey": "ytf-dev", "secretKey": "ytf-dev-secret-only"}], "actions": ["Admin", "Read", "Write", "List"]}]}

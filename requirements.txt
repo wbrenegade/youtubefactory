@@ -1,0 +1,7 @@
+Pillow>=13.0,<14.0
+numpy>=2.0
+# Kokoro neural TTS on CPU via ONNX Runtime (model files: scripts/download_kokoro_models.py).
+# If unavailable, Phase 2 falls back to Windows SAPI narration.
+kokoro-onnx==0.6.1
+# Text layer of PDF sources (no OCR); quotes are verified against the extracted text exactly like HTML.
+pypdf>=5,<7

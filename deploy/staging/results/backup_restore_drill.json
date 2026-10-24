@@ -1,0 +1,56 @@
+{
+ "name": "backup_restore_drill",
+ "at": "2026-10-23T05:55:41Z",
+ "passed": 8,
+ "failed": 0,
+ "steps": [
+  {
+   "step": "fresh backup taken (pg_dump custom format)",
+   "ok": true,
+   "detail": "94197 bytes in 46.9s"
+  },
+  {
+   "step": "scheduled backup loop has produced backups",
+   "ok": true,
+   "detail": "4 scheduled dump(s) on the backup volume"
+  },
+  {
+   "step": "restore into a temporary database",
+   "ok": true,
+   "detail": "restore_drill_20261023t055356z in 5.3s"
+  },
+  {
+   "step": "every table restored with identical row counts and content checksums",
+   "ok": true,
+   "detail": {
+    "tables": 31,
+    "rows": 454,
+    "differences": [],
+    "rowCountOnly": [
+     "rate_limit_buckets",
+     "worker_heartbeats"
+    ]
+   }
+  },
+  {
+   "step": "schema revision restored",
+   "ok": true,
+   "detail": "0003_publishing_email_quota"
+  },
+  {
+   "step": "application-level read on the restored copy",
+   "ok": true,
+   "detail": "1 membership rows join users+workspaces"
+  },
+  {
+   "step": "encrypted credentials stay encrypted in the backup (no plaintext refresh tokens)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "temporary database dropped; live database untouched",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

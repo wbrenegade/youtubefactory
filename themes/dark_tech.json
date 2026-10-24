@@ -1,0 +1,144 @@
+{
+  "id": "dark_tech",
+  "label": "Dark tech (deep navy, violet and teal accents)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      8,
+      10,
+      24
+    ],
+    "BG_BOTTOM": [
+      16,
+      18,
+      40
+    ],
+    "CARD": [
+      20,
+      22,
+      44
+    ],
+    "CARD_EDGE": [
+      62,
+      58,
+      110
+    ],
+    "INK": [
+      238,
+      240,
+      255
+    ],
+    "MUTED": [
+      160,
+      162,
+      196
+    ],
+    "DIM": [
+      86,
+      88,
+      128
+    ],
+    "STEEL": [
+      118,
+      120,
+      160
+    ],
+    "BLUE": [
+      124,
+      92,
+      255
+    ],
+    "CYAN": [
+      64,
+      224,
+      208
+    ],
+    "GREEN": [
+      72,
+      220,
+      150
+    ],
+    "AMBER": [
+      255,
+      196,
+      84
+    ],
+    "RED": [
+      255,
+      92,
+      120
+    ],
+    "PANEL": [
+      18,
+      20,
+      40
+    ],
+    "PANEL_ALT": [
+      20,
+      22,
+      44
+    ],
+    "PANEL_ACTIVE": [
+      32,
+      28,
+      66
+    ],
+    "NODE_FILL": [
+      18,
+      20,
+      42
+    ],
+    "ICON_FILL": [
+      14,
+      16,
+      32
+    ],
+    "ICON_INK": [
+      12,
+      14,
+      28
+    ],
+    "ICON_DARK": [
+      10,
+      10,
+      20
+    ],
+    "ICON_BODY": [
+      36,
+      36,
+      70
+    ],
+    "BADGE_INK": [
+      8,
+      8,
+      20
+    ],
+    "HERO_EDGE": [
+      54,
+      50,
+      96
+    ],
+    "SUBHEAD_INK": [
+      196,
+      198,
+      230
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  }
+}

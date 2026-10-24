@@ -1,0 +1,480 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "topic": "Why cats purr",
+  "scene_count": 8,
+  "estimated_seconds": 64.5,
+  "average_scene_seconds": 8.1,
+  "chapters": [
+    {
+      "index": 0,
+      "title": "A familiar sound",
+      "kind": "hook"
+    },
+    {
+      "index": 1,
+      "title": "How purring works",
+      "kind": "cause"
+    },
+    {
+      "index": 2,
+      "title": "Why cats purr",
+      "kind": "diagnosis"
+    },
+    {
+      "index": 3,
+      "title": "The takeaway",
+      "kind": "ending"
+    }
+  ],
+  "unsupported_visuals": [],
+  "warnings": [],
+  "renderer_supported_types": [
+    "before_after",
+    "bullet_list",
+    "callout",
+    "cause_effect",
+    "charging_system",
+    "checklist",
+    "comparison",
+    "concept_illustration",
+    "diagnostic_path",
+    "flow",
+    "fullscreen_headline",
+    "hierarchy",
+    "icon_grid",
+    "image_placeholder",
+    "labeled_diagram",
+    "map_callout",
+    "overnight_failure",
+    "parasitic_draw",
+    "process_flow",
+    "quote_card",
+    "safety_warning",
+    "sequence",
+    "simple_chart",
+    "statistic_card",
+    "summary_flow",
+    "timeline",
+    "weak_battery"
+  ],
+  "scenes": [
+    {
+      "narration": "Most people think a purring cat is a happy cat. But purring is not only a happy sound.",
+      "claim_ids": [
+        "C1",
+        "C2"
+      ],
+      "sentences": [
+        {
+          "text": "Most people think a purring cat is a happy cat.",
+          "type": "technical",
+          "claim_ids": [
+            "C1"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "But purring is not only a happy sound.",
+          "type": "technical",
+          "claim_ids": [
+            "C2"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "That Soft Rumble",
+      "subhead": "The question",
+      "captions": [
+        "Most people think a purring cat is a happy cat.",
+        "But purring is not only a happy sound."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "fullscreen_headline",
+        "statement": "Purring is not only a happy sound."
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 0,
+        "count": 4,
+        "title": "A familiar sound",
+        "kind": "hook",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE QUESTION · 1/4",
+      "id": "scene_001",
+      "visual_type": "fullscreen_headline",
+      "visual_instructions": "Fullscreen Headline: {\"statement\": \"Purring is not only a happy sound.\"}",
+      "estimated_seconds": 8.1
+    },
+    {
+      "narration": "Muscles in the throat move quickly as the cat breathes in and out.",
+      "claim_ids": [
+        "C3"
+      ],
+      "sentences": [
+        {
+          "text": "Muscles in the throat move quickly as the cat breathes in and out.",
+          "type": "technical",
+          "claim_ids": [
+            "C3"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Where the Sound Starts",
+      "subhead": "Why it happens",
+      "captions": [
+        "Muscles in the throat move quickly as the cat breathes in and out."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "concept_illustration",
+        "statement": "Muscles in the throat move quickly as the cat breathes.",
+        "icons": [
+          "gauge",
+          "clock"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "How purring works",
+        "kind": "cause",
+        "start": 0.0,
+        "end": 0.4643
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_002",
+      "visual_type": "concept_illustration",
+      "visual_instructions": "Concept Illustration: {\"statement\": \"Muscles in the throat move quickly as the cat breathes.\", \"icons\": [\"gauge\", \"clock\"]}",
+      "estimated_seconds": 5.8
+    },
+    {
+      "narration": "The cat breathes in, the throat muscles move, and the cat breathes out, still purring.",
+      "claim_ids": [
+        "C4"
+      ],
+      "sentences": [
+        {
+          "text": "The cat breathes in, the throat muscles move, and the cat breathes out, still purring.",
+          "type": "technical",
+          "claim_ids": [
+            "C4"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Breath by Breath",
+      "subhead": "Why it happens",
+      "captions": [
+        "The cat breathes in, the throat muscles move, and the cat breathes out, still purring."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "sequence",
+        "nodes": [
+          {
+            "text": "Cat breathes in"
+          },
+          {
+            "text": "Throat muscles move"
+          },
+          {
+            "text": "Cat breathes out, still purring"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "How purring works",
+        "kind": "cause",
+        "start": 0.4643,
+        "end": 1.0
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_003",
+      "visual_type": "sequence",
+      "visual_instructions": "Sequence (flow layout): Cat breathes in -> Throat muscles move -> Cat breathes out, still purring",
+      "estimated_seconds": 6.7
+    },
+    {
+      "narration": "Cats purr when feeling calm, when asking for food, and sometimes when feeling stressed. Kittens also purr with their mother.",
+      "claim_ids": [
+        "C5",
+        "C6"
+      ],
+      "sentences": [
+        {
+          "text": "Cats purr when feeling calm, when asking for food, and sometimes when feeling stressed.",
+          "type": "technical",
+          "claim_ids": [
+            "C5"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Kittens also purr with their mother.",
+          "type": "technical",
+          "claim_ids": [
+            "C6"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Many Reasons to Purr",
+      "subhead": "How to tell",
+      "captions": [
+        "Cats purr when feeling calm, when asking for food, and sometimes when feeling stressed.",
+        "Kittens also purr with their mother."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "hierarchy",
+        "root": "Purring",
+        "children": [
+          "Feeling calm",
+          "Asking for food",
+          "Feeling stressed",
+          "Kittens with mother"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "Why cats purr",
+        "kind": "diagnosis",
+        "start": 0.0,
+        "end": 0.3448
+      },
+      "kicker": "DIAGNOSIS · 3/4",
+      "id": "scene_004",
+      "visual_type": "hierarchy",
+      "visual_instructions": "Hierarchy: {\"root\": \"Purring\", \"children\": [\"Feeling calm\", \"Asking for food\", \"Feeling stressed\", \"Kittens with mother\"]}",
+      "estimated_seconds": 9.0
+    },
+    {
+      "narration": "Newborn kittens purr while nursing. As they grow, purring signals contact, and purring has many uses for adult cats.",
+      "claim_ids": [
+        "C7",
+        "C8"
+      ],
+      "sentences": [
+        {
+          "text": "Newborn kittens purr while nursing.",
+          "type": "technical",
+          "claim_ids": [
+            "C7"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "As they grow, purring signals contact, and purring has many uses for adult cats.",
+          "type": "technical",
+          "claim_ids": [
+            "C8"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Early Purring",
+      "subhead": "How to tell",
+      "captions": [
+        "Newborn kittens purr while nursing.",
+        "As they grow, purring signals contact, and purring has many uses for adult cats."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "timeline",
+        "events": [
+          {
+            "label": "Newborn",
+            "text": "Kittens purr while nursing"
+          },
+          {
+            "label": "Growing",
+            "text": "Purring signals contact"
+          },
+          {
+            "label": "Adult",
+            "text": "Purring has many uses"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "Why cats purr",
+        "kind": "diagnosis",
+        "start": 0.3448,
+        "end": 0.6724
+      },
+      "kicker": "DIAGNOSIS · 3/4",
+      "id": "scene_005",
+      "visual_type": "timeline",
+      "visual_instructions": "Timeline: Newborn: Kittens purr while nursing -> Growing: Purring signals contact -> Adult: Purring has many uses",
+      "estimated_seconds": 8.5
+    },
+    {
+      "narration": "Cats purr at home, at the vet, and on a lap, so purring happens in calm and stressful places.",
+      "claim_ids": [
+        "C9"
+      ],
+      "sentences": [
+        {
+          "text": "Cats purr at home, at the vet, and on a lap, so purring happens in calm and stressful places.",
+          "type": "technical",
+          "claim_ids": [
+            "C9"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Where Cats Purr",
+      "subhead": "How to tell",
+      "captions": [
+        "Cats purr at home, at the vet, and on a lap, so purring happens in calm and stressful places."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "map_callout",
+        "place": "Home, vet, lap",
+        "detail": "Purring happens in calm and stressful places"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "Why cats purr",
+        "kind": "diagnosis",
+        "start": 0.6724,
+        "end": 1.0
+      },
+      "kicker": "DIAGNOSIS · 3/4",
+      "id": "scene_006",
+      "visual_type": "map_callout",
+      "visual_instructions": "Map Callout: {\"place\": \"Home, vet, lap\", \"detail\": \"Purring happens in calm and stressful places\"}",
+      "estimated_seconds": 8.5
+    },
+    {
+      "narration": "To read a purr, look at the whole cat. A relaxed cat has soft eyes and a loose body. A stressed cat has wide eyes and a tense body.",
+      "claim_ids": [
+        "C10",
+        "C11",
+        "C12"
+      ],
+      "sentences": [
+        {
+          "text": "To read a purr, look at the whole cat.",
+          "type": "technical",
+          "claim_ids": [
+            "C10"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "A relaxed cat has soft eyes and a loose body.",
+          "type": "technical",
+          "claim_ids": [
+            "C11"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "A stressed cat has wide eyes and a tense body.",
+          "type": "technical",
+          "claim_ids": [
+            "C12"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Read the Whole Cat",
+      "subhead": "The answer",
+      "captions": [
+        "To read a purr, look at the whole cat.",
+        "A relaxed cat has soft eyes and a loose body.",
+        "A stressed cat has wide eyes and a tense body."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "comparison",
+        "left": {
+          "title": "Relaxed",
+          "items": [
+            "Soft eyes",
+            "Loose body"
+          ]
+        },
+        "right": {
+          "title": "Stressed",
+          "items": [
+            "Wide eyes",
+            "Tense body"
+          ]
+        }
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "The takeaway",
+        "kind": "ending",
+        "start": 0.0,
+        "end": 0.725
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_007",
+      "visual_type": "comparison",
+      "visual_instructions": "Two-column comparison: 'Relaxed' vs 'Stressed', items reveal in order.",
+      "estimated_seconds": 13.0
+    },
+    {
+      "narration": "A simple rule: a purr is a message, not a mood.",
+      "claim_ids": [
+        "C13"
+      ],
+      "sentences": [
+        {
+          "text": "A simple rule: a purr is a message, not a mood.",
+          "type": "technical",
+          "claim_ids": [
+            "C13"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "A Simple Rule",
+      "subhead": "The answer",
+      "captions": [
+        "A simple rule: a purr is a message, not a mood."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "quote_card",
+        "quote": "A purr is a message, not a mood.",
+        "attribution": "A simple rule"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "The takeaway",
+        "kind": "ending",
+        "start": 0.725,
+        "end": 1.0
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_008",
+      "visual_type": "quote_card",
+      "visual_instructions": "Quote card: \"A purr is a message, not a mood.\" - A simple rule",
+      "estimated_seconds": 4.9
+    }
+  ]
+}

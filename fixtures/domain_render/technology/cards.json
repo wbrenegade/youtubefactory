@@ -1,0 +1,114 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "headlines": {
+    "hook/scene1": "Fast Morning, Slow Night",
+    "cause/scene1": "Everyone Shares the Air",
+    "cause/scene2": "Taking Turns",
+    "cause/scene3": "More Devices After Dinner",
+    "mistakes/scene1": "Not Always the Provider",
+    "mistakes/scene2": "Common Crowding Sources",
+    "ending/scene1": "Simple Things to Check",
+    "ending/scene2": "The Bottom Line"
+  },
+  "cards": {
+    "hook/scene1": {
+      "type": "fullscreen_headline",
+      "statement": "Same router. Slow at night."
+    },
+    "cause/scene1": {
+      "type": "labeled_diagram",
+      "center": "Your router",
+      "labels": [
+        "Neighbor routers",
+        "Phones",
+        "Laptops",
+        "Streaming TVs"
+      ]
+    },
+    "cause/scene2": {
+      "type": "process_flow",
+      "nodes": [
+        {
+          "text": "Device waits for a quiet channel"
+        },
+        {
+          "text": "Device sends data"
+        },
+        {
+          "text": "Next device waits its turn"
+        }
+      ]
+    },
+    "cause/scene3": {
+      "type": "simple_chart",
+      "caption": "Active devices in this example home",
+      "unit": "devices",
+      "bars": [
+        {
+          "label": "Morning",
+          "value": 3
+        },
+        {
+          "label": "Evening",
+          "value": 9
+        }
+      ]
+    },
+    "mistakes/scene1": {
+      "type": "before_after",
+      "left": {
+        "title": "Assumed",
+        "items": [
+          "The provider is slow"
+        ]
+      },
+      "right": {
+        "title": "Often",
+        "items": [
+          "The channel is crowded"
+        ]
+      }
+    },
+    "mistakes/scene2": {
+      "type": "icon_grid",
+      "items": [
+        {
+          "icon": "chip",
+          "text": "Neighbor routers"
+        },
+        {
+          "icon": "gauge",
+          "text": "Video streams"
+        },
+        {
+          "icon": "clock",
+          "text": "Backups"
+        },
+        {
+          "icon": "bulb",
+          "text": "Smart devices"
+        }
+      ]
+    },
+    "ending/scene1": {
+      "type": "checklist",
+      "steps": [
+        {
+          "title": "Move the router to an open spot"
+        },
+        {
+          "title": "Try a less crowded channel"
+        },
+        {
+          "title": "Pause big backups at night"
+        }
+      ]
+    },
+    "ending/scene2": {
+      "type": "callout",
+      "statement": "Night slowdowns are usually crowding, not a broken router.",
+      "icon": "bulb",
+      "tone": "info"
+    }
+  }
+}

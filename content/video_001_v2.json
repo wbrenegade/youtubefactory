@@ -1,0 +1,147 @@
+{
+  "id": "video_001_v2",
+  "source_content": "content/video_001.json",
+  "title": "Why Your Car Battery Keeps Dying Overnight",
+  "description": "Phase 2 render of the battery-drain explainer: Kokoro narration, camera-driven diagrams, and automated QC.",
+  "series": "BATTERY DIAGNOSTICS",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "style": {
+    "name": "dark automotive documentary",
+    "background": "deep charcoal with blueprint grid",
+    "accent": "electric blue, with red / amber / green reserved for fault states",
+    "typography": "Bahnschrift display, Segoe UI body",
+    "motion": "narration-synced reveals, current flow, eased camera moves, crossfade transitions"
+  },
+  "tts": {
+    "engine": "kokoro",
+    "fallback_engine": "sapi_powershell",
+    "kokoro": {
+      "model_path": "models/kokoro/kokoro-v1.0.onnx",
+      "voices_path": "models/kokoro/voices-v1.0.bin",
+      "voice": "am_michael",
+      "speed": 1.0,
+      "lang": "en-us"
+    },
+    "sapi": {
+      "voice": "",
+      "rate": 0,
+      "volume": 100
+    },
+    "pauses": {
+      "first_lead_in": 0.55,
+      "lead_in": 0.3,
+      "sentence": 0.32,
+      "tail": 0.55,
+      "last_tail": 1.1
+    }
+  },
+  "thumbnail": {
+    "line_1": "BATTERY DEAD",
+    "line_2": "OVERNIGHT?",
+    "tagline": "3 CAUSES  ·  HOW TO TEST EACH"
+  },
+  "scenes": [
+    {
+      "id": "scene_001",
+      "kicker": "THE SYMPTOM",
+      "headline": "Battery Dead Overnight?",
+      "subhead": "Same symptom. Different root causes.",
+      "visual_type": "overnight_failure",
+      "visual_instructions": "Parked car at night, battery charge falling as the clock advances, then three suspect systems.",
+      "narration": "If your car battery is dead after sitting overnight, do not assume the battery is the only suspect. Three systems can cause the same symptom, and each needs a different test.",
+      "captions": [
+        "Dead overnight does not always mean bad battery.",
+        "Weak battery, parasitic draw, and charging faults can look alike."
+      ],
+      "key_points": []
+    },
+    {
+      "id": "scene_002",
+      "kicker": "CAUSE 1 OF 3",
+      "headline": "Weak Battery",
+      "subhead": "Voltage can look fine until the load arrives.",
+      "visual_type": "weak_battery",
+      "visual_instructions": "Battery cutaway, voltmeter, starter load that makes the voltage sag. Emphasize testing under load.",
+      "narration": "First, the battery itself may be weak. A worn battery can show voltage with no load, then collapse when the starter asks for current. Age, sulfation, and cold weather all make this worse.",
+      "captions": [
+        "A weak battery may read okay with no load.",
+        "The real question is how it behaves under starter load."
+      ],
+      "key_points": [
+        {"text": "Can read normal with no load", "cue": "show voltage"},
+        {"text": "Sags when the starter pulls current", "cue": "collapse"},
+        {"text": "Age, sulfation, and cold make it worse", "cue": "Age, sulfation"}
+      ]
+    },
+    {
+      "id": "scene_003",
+      "kicker": "CAUSE 2 OF 3",
+      "headline": "Parasitic Draw",
+      "subhead": "Current flowing while the car is off.",
+      "visual_type": "parasitic_draw",
+      "visual_instructions": "Key-off current from the battery through an ammeter in series to loads; most modules fall asleep, one does not.",
+      "narration": "Second, the car may have a parasitic draw. That means current is flowing while the key is off, like a glove box light, a stuck relay, or a module that never goes to sleep.",
+      "captions": [
+        "Parasitic draw is key-off current.",
+        "A light, relay, or awake module can drain the battery."
+      ],
+      "key_points": [
+        {"text": "Measured with the key off", "cue": "key is off"},
+        {"text": "Modules should go to sleep", "cue": "glove box"},
+        {"text": "One stuck load drains it overnight", "cue": "never goes to sleep"}
+      ]
+    },
+    {
+      "id": "scene_004",
+      "kicker": "CAUSE 3 OF 3",
+      "headline": "Charging System",
+      "subhead": "A good battery still needs to be restored.",
+      "visual_type": "charging_system",
+      "visual_instructions": "Crank pulley, belt, alternator with regulator, cable to battery. Flag belt, cables, alternator, regulation in narration order.",
+      "narration": "Third, the charging system may not be restoring the battery. A slipping belt, poor cable connection, failing alternator, or bad voltage regulation can leave a good battery undercharged after every drive.",
+      "captions": [
+        "A good battery can still end the drive undercharged.",
+        "Check belt, cables, alternator output, and regulation."
+      ],
+      "key_points": [
+        {"text": "Belt drives the alternator", "cue": "slipping belt"},
+        {"text": "Cables carry the charge", "cue": "poor cable"},
+        {"text": "Regulator controls the voltage", "cue": "voltage regulation"}
+      ]
+    },
+    {
+      "id": "scene_005",
+      "kicker": "THE FIX",
+      "headline": "Do Not Guess",
+      "subhead": "The symptom overlaps. The tests separate it.",
+      "visual_type": "diagnostic_path",
+      "visual_instructions": "Guess-and-replace parts crossed out, then a four-step test sequence that checks off as narrated. No exact specs.",
+      "narration": "Blindly replacing parts gets expensive because the symptoms overlap. The safer path is simple: test battery state of charge, load test the battery, measure key off draw, then verify charging voltage and connections.",
+      "captions": [
+        "Replacing parts blindly can miss the real fault.",
+        "Test charge state, load, key-off draw, and charging output."
+      ],
+      "key_points": [
+        {"text": "Guessing gets expensive", "cue": "expensive"},
+        {"text": "Four tests, in order", "cue": "safer path"},
+        {"text": "Each test isolates one system", "cue": "measure key off"}
+      ]
+    },
+    {
+      "id": "scene_006",
+      "kicker": "THE TAKEAWAY",
+      "headline": "Clue, Not Diagnosis",
+      "subhead": "Find the failed system, then fix that system.",
+      "visual_type": "summary_flow",
+      "visual_instructions": "Flow from the symptom through three tests to three systems, converging on a verified repair.",
+      "narration": "A dead battery overnight is a clue, not a diagnosis. Follow the tests, fix the system that fails, and the car should start reliably again.",
+      "captions": [
+        "Dead overnight is a clue, not a diagnosis.",
+        "Test first. Replace only what fails."
+      ],
+      "key_points": []
+    }
+  ]
+}

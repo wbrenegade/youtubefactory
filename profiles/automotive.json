@@ -1,0 +1,905 @@
+{
+  "id": "automotive",
+  "label": "Automotive troubleshooting",
+  "description": "Car and truck symptoms, diagnosis, OBD2 codes, parts and maintenance. Preserves the original 'Before You Replace It' behavior exactly.",
+  "channel": "Before You Replace It",
+  "default_theme": "automotive_dark",
+  "legacy_policy": "data/research_policies/default.json",
+  "classifier": {
+    "keywords": {
+      "car": 2,
+      "cars": 2,
+      "truck": 2,
+      "vehicle": 2,
+      "engine": 2,
+      "transmission": 3,
+      "brake": 3,
+      "brakes": 3,
+      "abs": 3,
+      "alternator": 3,
+      "starter": 2,
+      "obd": 3,
+      "obd2": 3,
+      "obdii": 3,
+      "check engine": 3,
+      "catalytic": 3,
+      "misfire": 3,
+      "spark plug": 3,
+      "coolant": 3,
+      "radiator": 3,
+      "thermostat": 1,
+      "exhaust": 2,
+      "muffler": 3,
+      "fuel pump": 3,
+      "fuel injector": 3,
+      "tire": 2,
+      "tires": 2,
+      "steering": 2,
+      "suspension": 3,
+      "car battery": 4,
+      "idle": 2,
+      "overheating": 2,
+      "crank": 2,
+      "cranks": 2,
+      "mpg": 2,
+      "gas mileage": 3,
+      "oil change": 3,
+      "motor oil": 3,
+      "dashboard": 1
+    },
+    "patterns": [
+      "\\b[pbcu][0-3][0-9a-f]{3}\\b"
+    ]
+  },
+  "preferred_source_types": [
+    "vehicle manufacturer service information",
+    "government/regulatory (EPA, NHTSA, CARB)",
+    "OEM technical service bulletins",
+    "component and diagnostic-tool manufacturers",
+    "professional repair publications"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "parts-retailer SEO pages",
+    "dealer marketing",
+    "random videos"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": true,
+    "notes": "Hot exhaust, lifting, ventilation, running-engine tests, battery acid/hydrogen: safety statements and reasons must be evidence-backed.",
+    "consequence_terms": {
+      "surge": "surg(?:e|es|ed|ing)",
+      "blow": "blow(?:s|n|ing)?",
+      "corros": "corros(?:ion|ive)",
+      "hydrogen": "hydrogen",
+      "fry": "fr(?:y|ies|ied|ying)"
+    }
+  },
+  "specific_context": {
+    "label": "vehicle-specific",
+    "vehicle_rules": true,
+    "numeric_values_specific": true,
+    "claim_patterns": [],
+    "source_hosts": [
+      "static.nhtsa.gov"
+    ]
+  },
+  "script": {
+    "legacy_prompts": true,
+    "tone": "calm, practical, skeptical of parts-swapping; 'diagnose before you replace'"
+  },
+  "visuals": {
+    "preferred_types": [
+      "checklist",
+      "flow",
+      "callout",
+      "comparison",
+      "bullet_list",
+      "safety_warning"
+    ],
+    "avoid_types": [
+      "quote_card"
+    ]
+  },
+  "prohibited_generalizations": [
+    "manufacturer-specific voltages, thresholds, drive cycles, enable criteria or test sequences presented as universal",
+    "a code presented as proof that a part has failed",
+    "a discharged battery presented as a failed battery"
+  ],
+  "questions": [
+    {
+      "id": "diagnostic_sequence",
+      "importance": "critical",
+      "section": "checks_before_replacing",
+      "intent": "What diagnostic checks should be performed, in order, before replacing parts for {case}?"
+    },
+    {
+      "id": "specific_specs",
+      "importance": "important",
+      "section": "vehicle_specific_limits",
+      "intent": "Which procedures and specifications for {case} are vehicle-specific?"
+    },
+    {
+      "id": "replacement_risks",
+      "importance": "important",
+      "section": "what_it_does_not_prove",
+      "intent": "Why can replacing parts without diagnosis be wrong for {case}?"
+    }
+  ],
+  "disclaimer": {
+    "needed": true,
+    "text": "General information only; follow the manufacturer's service information for your vehicle."
+  },
+  "branding": {
+    "channel_name": "Before You Replace It",
+    "brand_label": "BEFORE YOU REPLACE IT",
+    "visual_theme": "automotive_dark",
+    "thumbnail_style": "automotive_legacy",
+    "default_metadata_style": "automotive_legacy",
+    "production_ready": true,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "2",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": true,
+    "youtube_channel_id": "UCWlvSA0Pl8dR5vcouJv0l0g",
+    "youtube_channel_title": "Before You Replace It",
+    "youtube_category_id": "2",
+    "youtube_credentials_profile": "default",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "The existing Before You Replace It channel; must match youtube_publish.json (checked before every publish)."
+  },
+  "fact_terms": {
+    "match": "substring",
+    "terms": [
+      "volt",
+      "amp",
+      "milliamp",
+      "alternator",
+      "parasitic",
+      "sulfat",
+      "regulator",
+      "diode",
+      "ground strap",
+      "cold cranking",
+      "cca",
+      "load test",
+      "state of charge",
+      "multimeter",
+      "ammeter",
+      "resistance",
+      "fuse",
+      "relay",
+      "module",
+      "electrolyte",
+      "terminal",
+      "voltage drop",
+      "charging system",
+      "starter"
+    ],
+    "patterns": [],
+    "note": "The original Phase 3 vocabulary, matched as substrings exactly as before (behavior unchanged)."
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "Exactly the original video_001_v2 narration (am_michael)."
+  },
+  "symptom_concepts": {
+    "note": "Phase 9.1.1: source relevance for automotive SYMPTOM ideas. A group is active when the idea uses one of its triggers; a source is relevant only if it mentions EVERY active group at least once (meaningful topic overlap, never one generic word) and has enough hits in total. Terms are matched as whole words/phrases.",
+    "groups": [
+      {
+        "id": "vibration",
+        "triggers": [
+          "shake",
+          "shakes",
+          "shaking",
+          "vibrate",
+          "vibrates",
+          "vibrating",
+          "vibration",
+          "judder",
+          "judders",
+          "shudder",
+          "shudders",
+          "shuddering",
+          "pulsate",
+          "pulsates",
+          "pulsating",
+          "pulsation",
+          "wobble",
+          "wobbles"
+        ],
+        "terms": [
+          "shake",
+          "shakes",
+          "shaking",
+          "vibrate",
+          "vibrates",
+          "vibrating",
+          "vibration",
+          "vibrations",
+          "judder",
+          "juddering",
+          "shudder",
+          "shuddering",
+          "pulsate",
+          "pulsates",
+          "pulsating",
+          "pulsation",
+          "pulsations",
+          "pulse",
+          "pulses",
+          "wobble",
+          "nibble",
+          "roughness"
+        ]
+      },
+      {
+        "id": "braking",
+        "triggers": [
+          "brake",
+          "brakes",
+          "braking",
+          "stopping",
+          "stop",
+          "stops"
+        ],
+        "terms": [
+          "brake",
+          "brakes",
+          "braking",
+          "rotor",
+          "rotors",
+          "disc",
+          "discs",
+          "disk",
+          "disks",
+          "runout",
+          "run-out",
+          "thickness variation",
+          "caliper",
+          "calipers",
+          "brake pedal",
+          "brake pads",
+          "drum",
+          "drums"
+        ]
+      },
+      {
+        "id": "steering",
+        "triggers": [
+          "steering"
+        ],
+        "terms": [
+          "steering",
+          "steering wheel",
+          "tie rod",
+          "wheel alignment",
+          "front end"
+        ]
+      },
+      {
+        "id": "acceleration",
+        "triggers": [
+          "accelerate",
+          "accelerating",
+          "acceleration",
+          "hesitate",
+          "hesitates",
+          "hesitating",
+          "hesitation",
+          "stumble",
+          "stumbles",
+          "bog",
+          "bogs"
+        ],
+        "terms": [
+          "accelerate",
+          "accelerating",
+          "acceleration",
+          "hesitate",
+          "hesitation",
+          "hesitates",
+          "stumble",
+          "throttle",
+          "misfire",
+          "misfires",
+          "misfiring",
+          "fuel",
+          "ignition"
+        ]
+      },
+      {
+        "id": "speed",
+        "triggers": [
+          "highway",
+          "speed",
+          "speeds",
+          "mph"
+        ],
+        "terms": [
+          "highway",
+          "speed",
+          "speeds",
+          "mph",
+          "km/h",
+          "balance",
+          "imbalance",
+          "tire",
+          "tires",
+          "wheel",
+          "wheels"
+        ]
+      },
+      {
+        "id": "noise",
+        "triggers": [
+          "squeal",
+          "squeals",
+          "squeak",
+          "squeaks",
+          "grind",
+          "grinds",
+          "grinding",
+          "noise",
+          "noises",
+          "clunk",
+          "rattle",
+          "knock"
+        ],
+        "terms": [
+          "squeal",
+          "squealing",
+          "squeak",
+          "squeaking",
+          "grind",
+          "grinding",
+          "noise",
+          "noises",
+          "clunk",
+          "rattle",
+          "knock",
+          "knocking"
+        ]
+      }
+    ]
+  },
+  "gap_search_hints": {
+    "not_conclude": "general technical statements that the symptom by itself does NOT prove a specific failed part (for example that a vibration or pulsation is not automatically a warped rotor), that several conditions can produce it, or that measurement/diagnosis should come before replacing parts. Prefer manufacturer service/training material, standards bodies, or component manufacturers' technical documentation.",
+    "misconceptions": "technical sources that correct a common belief about this symptom and say what is actually measured or found"
+  },
+  "tier_additions": {
+    "note": "Phase 9.1.2: extra tier-list domains for automotive IDEA projects only (legacy P0420/battery policies stay frozen). wagnerbrake.com is a Tenneco/DRiV brand; tenneco.com and drivparts.com are already Tier B.",
+    "B": [
+      "wagnerbrake.com"
+    ]
+  },
+  "visual_media": {
+    "note": "Phase 10 visual vocabulary (search subjects only; never facts). kind=tool marks measuring tools used in diagnostic queries.",
+    "context_word": "car",
+    "style": "photorealistic automotive photography in a clean professional repair shop, neutral lighting",
+    "kind_purpose": {
+      "hook": "symptom_example",
+      "symptoms": "symptom_example",
+      "cause": "physical_component",
+      "answer": "mechanical_explanation",
+      "explanation": "mechanical_explanation"
+    },
+    "vocabulary": [
+      {
+        "term": "brake rotor",
+        "aliases": [
+          "rotor",
+          "rotors",
+          "brake disc",
+          "disc brake rotor",
+          "disc"
+        ],
+        "kind": "part",
+        "query": "disc brake rotor"
+      },
+      {
+        "term": "brake caliper",
+        "aliases": [
+          "caliper",
+          "calipers",
+          "caliper piston",
+          "piston"
+        ],
+        "kind": "part",
+        "query": "disc brake caliper"
+      },
+      {
+        "term": "brake pad",
+        "aliases": [
+          "brake pads",
+          "pad",
+          "pads"
+        ],
+        "kind": "part",
+        "query": "brake caliper brake pads"
+      },
+      {
+        "term": "brake pedal",
+        "aliases": [
+          "pedal"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "steering wheel",
+        "aliases": [],
+        "kind": "part",
+        "query": "driver hands steering wheel"
+      },
+      {
+        "term": "wheel hub",
+        "aliases": [
+          "hub",
+          "hub face",
+          "hub mating surface"
+        ],
+        "kind": "part",
+        "query": "wheel hub brake disc"
+      },
+      {
+        "term": "lug nut",
+        "aliases": [
+          "lug nuts",
+          "wheel-lug",
+          "wheel lug",
+          "lug"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "drum brake",
+        "aliases": [
+          "drum",
+          "drums",
+          "brake drum"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "ABS sensor",
+        "aliases": [
+          "wheel speed sensor",
+          "sensor",
+          "pulse wheel",
+          "pulse-wheel"
+        ],
+        "kind": "part",
+        "query": "ABS wheel speed sensor"
+      },
+      {
+        "term": "dial indicator",
+        "aliases": [],
+        "kind": "tool",
+        "query": "dial indicator brake rotor"
+      },
+      {
+        "term": "micrometer",
+        "aliases": [
+          "outside micrometer"
+        ],
+        "kind": "tool"
+      },
+      {
+        "term": "brake fluid",
+        "aliases": [],
+        "kind": "part"
+      },
+      {
+        "term": "wheel",
+        "aliases": [
+          "wheels",
+          "tire",
+          "tires"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "suspension",
+        "aliases": [],
+        "kind": "part"
+      },
+      {
+        "term": "engine",
+        "aliases": [
+          "engine bay"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "battery",
+        "aliases": [
+          "car battery"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "alternator",
+        "aliases": [],
+        "kind": "part"
+      },
+      {
+        "term": "spark plug",
+        "aliases": [
+          "spark plugs"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "catalytic converter",
+        "aliases": [
+          "catalyst"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "check engine light",
+        "aliases": [
+          "warning light",
+          "dashboard light"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "OBD scanner",
+        "aliases": [
+          "scan tool",
+          "code reader"
+        ],
+        "kind": "tool"
+      },
+      {
+        "term": "multimeter",
+        "aliases": [],
+        "kind": "tool"
+      },
+      {
+        "term": "brake system",
+        "aliases": [
+          "brakes",
+          "braking"
+        ],
+        "kind": "system",
+        "query": "car disc brake"
+      },
+      {
+        "term": "floorboard",
+        "aliases": [
+          "vehicle body",
+          "floor"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "repair shop",
+        "aliases": [
+          "service manual",
+          "service information"
+        ],
+        "kind": "place",
+        "query": "auto repair shop"
+      }
+    ],
+    "exclude_terms": [
+      "train",
+      "railway",
+      "railroad",
+      "rail",
+      "locomotive",
+      "amtrak",
+      "tram",
+      "streetcar",
+      "subway",
+      "bicycle",
+      "bike",
+      "motorcycle",
+      "motorbike",
+      "scooter",
+      "aircraft",
+      "airplane",
+      "aeroplane",
+      "helicopter",
+      "toy",
+      "lego",
+      "scale model",
+      "model car",
+      "diecast",
+      "go-kart",
+      "kart",
+      "children",
+      "childrens",
+      "children's",
+      "kids",
+      "kid",
+      "pedal car",
+      "toy car",
+      "ride-on"
+    ],
+    "exclude_terms_note": "Assets about other vehicle types are the wrong context for car videos (search subjects like 'disc brake' also match trains and bikes).",
+    "context_anchors": [
+      "car",
+      "cars",
+      "automobile",
+      "automotive",
+      "vehicle",
+      "auto",
+      "mechanic",
+      "garage",
+      "workshop",
+      "tire",
+      "tyre",
+      "brake disc",
+      "brake caliper",
+      "disc brake",
+      "brake pad",
+      "brake pads",
+      "steering wheel",
+      "dashboard",
+      "brake pedal",
+      "wheel hub",
+      "rim",
+      "lug nut",
+      "car repair",
+      "brake rotor",
+      "brakes",
+      "drum brake"
+    ],
+    "context_anchors_note": "A candidate must carry at least one of these (title/tags): single words like rotor, hub, drum, pedal, wheel or brake also describe windmills, DJ gear, music, Ferris wheels and skis.",
+    "action_cues": [
+      {
+        "id": "abs_sensor",
+        "narration": "\\bABS\\b|wheel[- ]speed sensor|\\bsensor\\b|pulse[- ]wheel|wiring",
+        "prefer": [
+          "abs",
+          "sensor",
+          "wheel speed sensor",
+          "wiring",
+          "hub"
+        ],
+        "goal": "ABS wheel speed sensor at the wheel hub",
+        "query": "abs sensor car wheel"
+      },
+      {
+        "id": "runout_measure",
+        "narration": "runout|run-out|dial indicator|measur",
+        "prefer": [
+          "dial indicator",
+          "measuring",
+          "measurement",
+          "gauge",
+          "micrometer"
+        ],
+        "goal": "technician measuring a brake rotor",
+        "query": "mechanic measuring brake disc"
+      },
+      {
+        "id": "thickness",
+        "narration": "thickness|micrometer|discard",
+        "prefer": [
+          "micrometer",
+          "measuring",
+          "measurement",
+          "gauge",
+          "thickness"
+        ],
+        "goal": "measuring brake disc thickness",
+        "query": "measuring brake disc thickness"
+      },
+      {
+        "id": "hub",
+        "narration": "\\bhub\\b|mating[- ]surface",
+        "prefer": [
+          "wheel hub",
+          "hub",
+          "wheel bearing",
+          "brake disc removed"
+        ],
+        "goal": "wheel hub with the brake rotor removed",
+        "query": "car wheel hub brake disc removed"
+      },
+      {
+        "id": "lug_torque",
+        "narration": "\\blug\\b|torque|tighten",
+        "prefer": [
+          "lug nut",
+          "lug nuts",
+          "torque wrench",
+          "wheel bolts",
+          "wheel nuts"
+        ],
+        "goal": "tightening wheel lug nuts with a torque wrench",
+        "query": "torque wrench lug nuts car wheel"
+      },
+      {
+        "id": "caliper_pad",
+        "narration": "caliper|\\bpads?\\b|piston",
+        "prefer": [
+          "brake caliper",
+          "caliper",
+          "brake pads",
+          "brake pad"
+        ],
+        "goal": "disc brake caliper and pads",
+        "query": "brake caliper brake pads"
+      },
+      {
+        "id": "drum",
+        "narration": "\\bdrums?\\b",
+        "prefer": [
+          "drum brake",
+          "brake drum"
+        ],
+        "goal": "drum brake assembly",
+        "query": "car drum brake"
+      },
+      {
+        "id": "pedal",
+        "narration": "\\bpedal\\b|pulsat",
+        "prefer": [
+          "brake pedal",
+          "pedal",
+          "foot",
+          "driver"
+        ],
+        "goal": "driver's foot on the brake pedal",
+        "query": "driver foot brake pedal car"
+      },
+      {
+        "id": "steering",
+        "narration": "steering wheel",
+        "prefer": [
+          "steering wheel",
+          "driver",
+          "hands"
+        ],
+        "goal": "driver's hands on the steering wheel",
+        "query": "driver hands steering wheel"
+      },
+      {
+        "id": "inspection",
+        "narration": "inspect|diagnos|misdiagnos|misconception|evaluat|determine|check",
+        "prefer": [
+          "inspection",
+          "mechanic",
+          "checking",
+          "workshop",
+          "repair",
+          "technician"
+        ],
+        "goal": "mechanic inspecting a disc brake",
+        "query": "mechanic inspecting disc brake"
+      },
+      {
+        "id": "road_test",
+        "narration": "road[- ]test|driving|\\bdrive\\b",
+        "prefer": [
+          "driving",
+          "road",
+          "driver"
+        ],
+        "goal": "car driving on a road",
+        "query": "car driving road"
+      }
+    ],
+    "subject_confusers": {
+      "wheel hub": [
+        "hub cap",
+        "hubcap",
+        "hub caps",
+        "hubcaps",
+        "wheel trim",
+        "wheel cover",
+        "usb hub",
+        "network hub"
+      ],
+      "brake rotor": [
+        "rotor blades",
+        "rotor blade",
+        "wind turbine",
+        "windmill",
+        "drone",
+        "helicopter",
+        "quadcopter"
+      ],
+      "brake pedal": [
+        "guitar",
+        "effects pedal",
+        "bicycle",
+        "bike pedal",
+        "piano",
+        "pedal boat"
+      ],
+      "drum brake": [
+        "drum kit",
+        "drummer",
+        "drums music",
+        "drumsticks",
+        "steel drum"
+      ],
+      "wheel": [
+        "ferris wheel",
+        "wagon wheel",
+        "spinning wheel",
+        "water wheel",
+        "hamster wheel",
+        "roulette"
+      ],
+      "brake caliper": [
+        "vernier",
+        "measuring caliper"
+      ],
+      "ABS sensor": [
+        "smoke detector",
+        "motion sensor",
+        "camera sensor"
+      ]
+    },
+    "subject_confusers_note": "A subject match does not count when the asset's main text contains one of these phrases (a hub cap is not a wheel hub).",
+    "ai_style": "photorealistic automotive photography of a modern passenger vehicle in a professional repair shop, clean normal components",
+    "ai_constraints": [
+      "no brand logos",
+      "no text",
+      "no numbers or readings",
+      "no dramatic damage",
+      "no rust",
+      "no warped appearance",
+      "no cracks",
+      "no crash or accident scene",
+      "realistic proportions and correct mechanical geometry"
+    ],
+    "ai_review_checklist": [
+      "impossible caliper geometry",
+      "impossible rotor shape",
+      "wrong number or location of components",
+      "fake or distorted tools",
+      "dial indicator touching an impossible point",
+      "warped-looking wheel or rotor",
+      "fake writing or numbers",
+      "random bolts or parts",
+      "unrealistic wheel hub",
+      "tool floating or not touching the component"
+    ]
+  }
+}

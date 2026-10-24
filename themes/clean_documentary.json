@@ -1,0 +1,144 @@
+{
+  "id": "clean_documentary",
+  "label": "Clean documentary (warm charcoal, cream text, muted gold and sage)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      20,
+      19,
+      17
+    ],
+    "BG_BOTTOM": [
+      30,
+      28,
+      25
+    ],
+    "CARD": [
+      34,
+      32,
+      29
+    ],
+    "CARD_EDGE": [
+      78,
+      72,
+      62
+    ],
+    "INK": [
+      244,
+      238,
+      226
+    ],
+    "MUTED": [
+      176,
+      166,
+      150
+    ],
+    "DIM": [
+      104,
+      96,
+      86
+    ],
+    "STEEL": [
+      140,
+      132,
+      120
+    ],
+    "BLUE": [
+      214,
+      170,
+      92
+    ],
+    "CYAN": [
+      150,
+      190,
+      170
+    ],
+    "GREEN": [
+      130,
+      188,
+      120
+    ],
+    "AMBER": [
+      232,
+      176,
+      80
+    ],
+    "RED": [
+      214,
+      96,
+      84
+    ],
+    "PANEL": [
+      30,
+      28,
+      25
+    ],
+    "PANEL_ALT": [
+      34,
+      32,
+      29
+    ],
+    "PANEL_ACTIVE": [
+      52,
+      46,
+      36
+    ],
+    "NODE_FILL": [
+      31,
+      29,
+      26
+    ],
+    "ICON_FILL": [
+      26,
+      24,
+      21
+    ],
+    "ICON_INK": [
+      22,
+      20,
+      18
+    ],
+    "ICON_DARK": [
+      18,
+      17,
+      15
+    ],
+    "ICON_BODY": [
+      62,
+      56,
+      46
+    ],
+    "BADGE_INK": [
+      16,
+      14,
+      12
+    ],
+    "HERO_EDGE": [
+      84,
+      76,
+      64
+    ],
+    "SUBHEAD_INK": [
+      214,
+      204,
+      186
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  }
+}

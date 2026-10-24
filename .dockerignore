@@ -1,0 +1,37 @@
+# ALLOWLIST build context for deploy/Dockerfile.saas: everything is excluded unless listed below.
+# Local desktop data (ui/backend/data, projects, queue, secrets, tokens, .env files, backups, videos, logs) must never enter an image.
+*
+
+!requirements.txt
+!requirements-saas.txt
+!saas/
+!scripts/
+!profiles/
+!themes/
+!data/visual_policy.json
+!data/source_policy.json
+!data/safety_rules.json
+!data/model_prices.json
+!data/curated_topics.json
+!ui/backend/*.py
+!ui/backend/requirements.txt
+!ui/frontend/package.json
+!ui/frontend/package-lock.json
+!ui/frontend/index.html
+!ui/frontend/saas.html
+!ui/frontend/vite.config.ts
+!ui/frontend/tsconfig*.json
+!ui/frontend/src/
+!deploy/bin/
+!deploy/healthcheck.py
+!deploy/egress_proxy/
+!deploy/requirements-saas.lock.txt
+
+# never, even inside allowed folders
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.db
+**/*.sqlite
+saas/**/*.json.bak
+scripts/**/secrets

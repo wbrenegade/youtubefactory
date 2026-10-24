@@ -1,0 +1,52 @@
+{
+  "note": "Tier 1 = manufacturer / OEM / government technical; Tier 2 = established trade publication or tool maker education; Tier 3 = anything else (allowed only with human review). Blocked patterns are known content farms or spam mirrors seen in search results.",
+  "tiers": {
+    "1": [
+      "nhtsa.gov",
+      "energy.gov",
+      "fueleconomy.gov",
+      "epa.gov",
+      "varta-automotive.com",
+      "optimabatteries.com",
+      "interstatebatteries.com",
+      "exide.com",
+      "clarios.com",
+      "delcoremy.com",
+      "bosch.com",
+      "boschautoparts.com",
+      "acdelco.com",
+      "denso.com",
+      "motorcraft.com",
+      "batterycouncil.org",
+      "sae.org"
+    ],
+    "2": [
+      "fluke.com",
+      "underhoodservice.com",
+      "knowhow.napaonline.com",
+      "napaonline.com",
+      "aaa.com",
+      "motor.com",
+      "searchautoparts.com",
+      "brakeandfrontend.com",
+      "aa1car.com",
+      "ratwell.com",
+      "msdignition.com"
+    ]
+  },
+  "blocked_patterns": [
+    "\\?p=\\d+$",
+    "forwarding-\\d+\\.",
+    "mealme\\.ai",
+    "binaryage",
+    "radiookapi",
+    "wyzant",
+    "acturis",
+    "guesswatches",
+    "boostly",
+    "myzeepay",
+    "atameken",
+    "welcu\\.com"
+  ],
+  "min_tier_for_auto_support": 2
+}

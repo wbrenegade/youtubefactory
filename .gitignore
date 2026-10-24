@@ -1,0 +1,68 @@
+.env
+.venv/
+__pycache__/
+models/
+assets/generated/
+videos/.build/
+
+# Phase 16 SaaS (never commit)
+.env.saas
+deploy/dev.env
+saas-work/
+secrets/pending/
+
+# Phase 17 local staging (generated secrets, certificates, runtime config: never commit)
+deploy/staging/.env.staging
+deploy/staging/runtime/
+deploy/staging/results/*.log
+.env.production
+.env.staging
+
+# local desktop app runtime data (automation state, browser test profiles): never commit
+ui/backend/data/
+
+# ---- Phase 18 repository hygiene: credentials, local production data, media, caches and build output are NEVER committed ----
+secrets/
+**/youtube_token*.json
+**/youtube_oauth_client*.json
+**/*client_secret*.json
+data/publishing/credentials_profiles.json
+youtube_publish.json
+projects/
+videos/
+audio/
+thumbnails/
+approved/
+backups/
+logs/
+queue/
+fixtures/domain_render/output/
+data/visual_cache/
+data/web_search_cache/
+data/youtube_cache/
+data/discovery_runs.json
+data/topic_candidates.json
+data/topic_candidates.csv
+data/topic_report.md
+data/topic_videos.json
+ui/frontend/node_modules/
+ui/frontend/dist/
+.claude/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.bak
+*.pyc
+*.log
+
+# Terraform working files (provider cache, state, plans are never committed; .terraform.lock.hcl is)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+
+
+# review artifact
+REPO_FILE_LIST.txt

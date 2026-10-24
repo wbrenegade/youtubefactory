@@ -1,0 +1,612 @@
+{
+  "id": "technology",
+  "label": "Consumer and computing technology",
+  "description": "Networks, Wi-Fi, computers, phones, software, internet and electronics explained.",
+  "channel": "",
+  "default_theme": "dark_tech",
+  "classifier": {
+    "keywords": {
+      "wi-fi": 4,
+      "wifi": 4,
+      "router": 4,
+      "internet": 3,
+      "bandwidth": 3,
+      "network": 2,
+      "ethernet": 4,
+      "bluetooth": 4,
+      "5g": 3,
+      "4g": 2,
+      "modem": 4,
+      "laptop": 3,
+      "computer": 3,
+      "pc": 2,
+      "cpu": 4,
+      "gpu": 4,
+      "ram": 3,
+      "ssd": 4,
+      "hard drive": 3,
+      "phone": 2,
+      "smartphone": 3,
+      "iphone": 4,
+      "android": 4,
+      "windows": 2,
+      "macos": 4,
+      "linux": 4,
+      "software": 3,
+      "app": 2,
+      "apps": 2,
+      "browser": 3,
+      "password": 2,
+      "encryption": 3,
+      "usb": 3,
+      "hdmi": 4,
+      "charger": 2,
+      "phone battery": 4,
+      "pixels": 2,
+      "streaming": 2,
+      "latency": 3,
+      "ping": 2,
+      "cloud storage": 3,
+      "ai": 1,
+      "headphones": 4,
+      "earbuds": 4,
+      "noise-cancelling": 4,
+      "noise cancelling": 4,
+      "charging": 2,
+      "speaker": 2,
+      "tv": 2,
+      "television": 2,
+      "camera": 1
+    },
+    "patterns": [
+      "\\b(ios|android|windows|macos)\\s?\\d+",
+      "\\b802\\.11"
+    ]
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "official vendor documentation, standards organizations, original technical specifications, government technical agencies",
+        "domain_suffixes": [
+          ".gov",
+          ".mil"
+        ],
+        "domains": [
+          "ieee.org",
+          "ietf.org",
+          "rfc-editor.org",
+          "w3.org",
+          "wi-fi.org",
+          "bluetooth.com",
+          "usb.org",
+          "3gpp.org",
+          "itu.int",
+          "nist.gov",
+          "fcc.gov",
+          "support.apple.com",
+          "developer.apple.com",
+          "learn.microsoft.com",
+          "support.microsoft.com",
+          "developer.android.com",
+          "source.android.com",
+          "support.google.com",
+          "kernel.org"
+        ]
+      },
+      "B": {
+        "description": "established hardware/network vendors' technical docs, technical universities",
+        "domain_suffixes": [
+          ".edu"
+        ],
+        "domains": [
+          "intel.com",
+          "amd.com",
+          "qualcomm.com",
+          "broadcom.com",
+          "cisco.com",
+          "arista.com",
+          "juniper.net",
+          "netgear.com",
+          "tp-link.com",
+          "ubiquiti.com",
+          "nvidia.com",
+          "samsung.com",
+          "arm.com",
+          "mozilla.org",
+          "developer.mozilla.org",
+          "cloudflare.com"
+        ]
+      },
+      "C": {
+        "description": "high-quality technical journalism and references",
+        "domains": [
+          "arstechnica.com",
+          "anandtech.com",
+          "tomshardware.com",
+          "spectrum.ieee.org",
+          "theverge.com",
+          "wired.com",
+          "zdnet.com",
+          "pcmag.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only: forums, Reddit, Q&A, SEO blogs, videos, social posts",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "stackexchange.com",
+          "stackoverflow.com",
+          "superuser.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "amazon.com",
+          "bestbuy.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "ieee.org",
+      "ietf.org",
+      "rfc-editor.org",
+      "wi-fi.org",
+      "support.apple.com",
+      "learn.microsoft.com",
+      "support.google.com",
+      "developer.android.com",
+      "fcc.gov",
+      "nist.gov",
+      "intel.com",
+      "cisco.com",
+      "netgear.com",
+      "tp-link.com",
+      "cloudflare.com",
+      "developer.mozilla.org",
+      "arstechnica.com",
+      "spectrum.ieee.org"
+    ]
+  },
+  "preferred_source_types": [
+    "official vendor documentation",
+    "standards documents (IEEE, IETF RFCs, Wi-Fi Alliance)",
+    "original technical specifications"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "SEO listicles",
+    "retailer pages",
+    "social posts"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "Electrical safety (chargers, batteries) only when evidence-backed.",
+    "consequence_terms": {
+      "data loss": "data loss",
+      "battery swelling": "swell(?:s|ed|ing)"
+    }
+  },
+  "specific_context": {
+    "label": "version/product-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": true,
+    "claim_patterns": [
+      "\\b(ios|ipados|android|windows|macos|ubuntu|chrome ?os)\\s?\\d+(\\.\\d+)?\\b",
+      "\\bversion\\s?\\d",
+      "\\bfirmware\\b",
+      "\\bmodel\\s+[A-Z0-9-]{3,}"
+    ],
+    "source_hosts": [],
+    "scope_patterns": {
+      "product-specific": [
+        "\\b(?:iphone|ipad|macbook|imac|apple watch|pixel|galaxy|nest wifi|google wifi|eero|orbi|nighthawk|airport|xbox|playstation|chromecast|roku|fire tv|echo dot|surface pro)\\b"
+      ],
+      "version-specific": [
+        "\\b(?:ios|ipados|macos|android|windows|chrome ?os|ubuntu)\\s?\\d+(?:\\.\\d+)?\\b",
+        "\\bversion\\s?v?\\d",
+        "\\bfirmware\\s+(?:version\\s+)?v?\\d"
+      ],
+      "model-specific": [
+        "\\bmodel\\s+(?=[A-Za-z0-9-]*\\d)[A-Za-z0-9-]{3,}\\b",
+        "\\b(?:rt|ax|be|xr|archer|deco)[- ]?[a-z]*\\d{3,5}[a-z]?\\b"
+      ],
+      "platform-specific": [
+        "\\b(?:on|in) (?:windows|macos|android|ios|ipados|linux|chrome ?os)\\b(?! and)"
+      ]
+    },
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and fact editor for a YouTube channel that explains everyday technology",
+    "reviewer": "skeptical senior network and systems engineer",
+    "tone": "clear, curious, practical; demystify without hype",
+    "writer_rules": "Distinguish behavior that depends on product, version, settings or provider from behavior that is general. Never present one vendor's behavior as universal.",
+    "required_section_kinds": [
+      "hook",
+      "mistakes",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": [
+      "version- or product-specific behavior presented as universal",
+      "marketing claim presented as measured fact"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "process_flow",
+      "comparison",
+      "labeled_diagram",
+      "cause_effect",
+      "simple_chart",
+      "checklist",
+      "icon_grid"
+    ],
+    "avoid_types": [
+      "safety_warning"
+    ]
+  },
+  "prohibited_generalizations": [
+    "one product's or OS version's behavior presented as universal",
+    "advertised maximum speeds presented as typical speeds"
+  ],
+  "questions": [
+    {
+      "id": "official_documentation",
+      "importance": "important",
+      "section": "how_it_works",
+      "intent": "What do official vendor documentation and standards say about {topic}?"
+    },
+    {
+      "id": "version_specific",
+      "importance": "important",
+      "section": "it_depends",
+      "intent": "Which parts of the explanation of {topic} depend on product, version, settings or provider?"
+    }
+  ],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "TECH EXPLAINED (test branding)",
+    "brand_label": "TECH EXPLAINED",
+    "visual_theme": "dark_tech",
+    "thumbnail_style": "concept_diagram",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "28",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "28",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "bandwidth",
+      "latency",
+      "throughput",
+      "protocol",
+      "router",
+      "firmware",
+      "encryption",
+      "frequency",
+      "channel",
+      "interference",
+      "packet",
+      "bitrate",
+      "processor",
+      "cpu",
+      "gpu",
+      "memory",
+      "ram",
+      "storage",
+      "wi-fi",
+      "bluetooth",
+      "ethernet",
+      "dns",
+      "ip address",
+      "kernel"
+    ],
+    "patterns": [
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:ghz|mhz|khz|mbps|gbps|kbps|ms|tb|gb|mb|nm)\\b",
+      "\\bv\\d+(?:\\.\\d+)+\\b",
+      "\\b(?:wi-fi|usb|hdmi|ddr)\\s?\\d"
+    ]
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Phase 8.2 domain vocabulary for source relevance. Idea terms activate the groups that contain them; the rest is domain context. Not specific to any single project.",
+    "concept_groups": [
+      [
+        "wi-fi",
+        "wireless",
+        "wlan",
+        "802.11",
+        "access point",
+        "router",
+        "mesh",
+        "hotspot"
+      ],
+      [
+        "slow",
+        "speed",
+        "fast",
+        "throughput",
+        "bandwidth",
+        "latency",
+        "lag",
+        "performance",
+        "mbps",
+        "gbps",
+        "data rate"
+      ],
+      [
+        "congestion",
+        "congested",
+        "contention",
+        "airtime",
+        "peak",
+        "busy",
+        "load",
+        "shared medium",
+        "demand",
+        "usage"
+      ],
+      [
+        "interference",
+        "noise",
+        "co-channel",
+        "overlapping",
+        "neighboring networks",
+        "neighbors",
+        "microwave"
+      ],
+      [
+        "frequency",
+        "band",
+        "channel",
+        "2.4 ghz",
+        "5 ghz",
+        "6 ghz",
+        "spectrum",
+        "radio"
+      ],
+      [
+        "capacity",
+        "devices",
+        "clients",
+        "simultaneous",
+        "multiple devices",
+        "connected devices"
+      ],
+      [
+        "night",
+        "evening",
+        "time of day",
+        "peak hours",
+        "busy hours",
+        "hourly"
+      ],
+      [
+        "battery",
+        "charging",
+        "power",
+        "battery life"
+      ],
+      [
+        "bluetooth",
+        "pairing",
+        "paired"
+      ],
+      [
+        "storage",
+        "memory",
+        "ram",
+        "disk",
+        "ssd"
+      ],
+      [
+        "processor",
+        "cpu",
+        "gpu",
+        "chip",
+        "thermal",
+        "throttling"
+      ],
+      [
+        "password",
+        "encryption",
+        "security",
+        "authentication"
+      ],
+      [
+        "internet",
+        "isp",
+        "broadband",
+        "service provider",
+        "connection"
+      ],
+      [
+        "update",
+        "firmware",
+        "version",
+        "software"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  },
+  "visual_media": {
+    "note": "Phase 10 visual vocabulary (search subjects only; never facts).",
+    "context_word": "",
+    "style": "realistic modern technology photography, clean desk or home setting, soft light",
+    "kind_purpose": {
+      "explanation": "technology_concept",
+      "mechanism": "technology_concept",
+      "hook": "environment"
+    },
+    "vocabulary": [
+      {
+        "term": "Wi-Fi router",
+        "aliases": [
+          "router",
+          "routers",
+          "access point",
+          "wireless router"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "modem",
+        "aliases": [
+          "cable modem"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "smartphone",
+        "aliases": [
+          "phone",
+          "phones"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "laptop",
+        "aliases": [
+          "computer",
+          "computers",
+          "pc"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "network cable",
+        "aliases": [
+          "ethernet",
+          "cable"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "Wi-Fi signal",
+        "aliases": [
+          "signal",
+          "wireless signal",
+          "wi-fi"
+        ],
+        "kind": "concept",
+        "query": "wifi signal"
+      },
+      {
+        "term": "internet service provider",
+        "aliases": [
+          "isp",
+          "isps",
+          "provider"
+        ],
+        "kind": "concept",
+        "query": "internet network infrastructure"
+      },
+      {
+        "term": "data center",
+        "aliases": [
+          "server",
+          "servers"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "apartment building",
+        "aliases": [
+          "apartment",
+          "apartments",
+          "neighbors"
+        ],
+        "kind": "place"
+      },
+      {
+        "term": "streaming video",
+        "aliases": [
+          "streaming",
+          "video call"
+        ],
+        "kind": "activity"
+      }
+    ]
+  }
+}

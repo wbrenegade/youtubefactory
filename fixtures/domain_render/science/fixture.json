@@ -1,0 +1,186 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE. Synthetic narration written for layout/render validation only. Evidence is TEST ONLY (not researched, not fact-checked). Never publish.",
+  "fixture": true,
+  "publishable": false,
+  "domain": "science",
+  "idea": "Why the sky is blue",
+  "profile": "science",
+  "thumbnail": {
+    "style": "question_answer",
+    "headline": "Why Is the Sky Blue?",
+    "subtext": "Scattered sunlight",
+    "icon": "bulb"
+  },
+  "sections": [
+    {
+      "id": "hook",
+      "kind": "hook",
+      "title": "A simple question",
+      "scenes": [
+        {
+          "headline": "Look Up on a Clear Day",
+          "visual": {
+            "type": "concept_illustration",
+            "statement": "Sunlight looks white, yet the sky looks blue.",
+            "icons": [
+              "bulb",
+              "gauge"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Sunlight looks white, yet the sky looks blue."
+            },
+            {
+              "text": "Where does the blue come from?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "explain",
+      "kind": "cause",
+      "title": "Light meets air",
+      "scenes": [
+        {
+          "headline": "White Light Is a Mix",
+          "visual": {
+            "type": "hierarchy",
+            "root": "White sunlight",
+            "children": [
+              "Red light",
+              "Green light",
+              "Blue light"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "White sunlight is a mix of colors, including red light, green light and blue light."
+            }
+          ]
+        },
+        {
+          "headline": "Air Scatters Blue More",
+          "visual": {
+            "type": "cause_effect",
+            "nodes": [
+              {
+                "text": "Sunlight hits tiny air molecules"
+              },
+              {
+                "text": "Blue light scatters more"
+              },
+              {
+                "text": "Scattered blue reaches your eyes"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "When sunlight hits tiny air molecules, blue light scatters more than red light."
+            },
+            {
+              "text": "That scattered blue reaches your eyes from every part of the sky."
+            }
+          ]
+        },
+        {
+          "headline": "Shorter Waves Scatter More",
+          "visual": {
+            "type": "statistic_card",
+            "value": "Blue",
+            "label": "Shorter waves scatter more",
+            "detail": "Red light has longer waves"
+          },
+          "sentences": [
+            {
+              "text": "Blue light has shorter waves."
+            },
+            {
+              "text": "Shorter waves scatter more, and red light has longer waves."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mistakes",
+      "kind": "mistakes",
+      "title": "A common myth",
+      "scenes": [
+        {
+          "headline": "Not a Reflection",
+          "visual": {
+            "type": "comparison",
+            "left": {
+              "title": "Myth",
+              "items": [
+                "The sky reflects the ocean"
+              ]
+            },
+            "right": {
+              "title": "Better idea",
+              "items": [
+                "Air scatters sunlight"
+              ]
+            }
+          },
+          "sentences": [
+            {
+              "text": "A common myth says the sky reflects the ocean."
+            },
+            {
+              "text": "A better idea is that air scatters sunlight."
+            }
+          ]
+        },
+        {
+          "headline": "Why Sunsets Look Red",
+          "visual": {
+            "type": "sequence",
+            "nodes": [
+              {
+                "text": "Sun sits low"
+              },
+              {
+                "text": "Light crosses more air"
+              },
+              {
+                "text": "Blue scatters away, red remains"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "At sunset the sun sits low, so light crosses more air."
+            },
+            {
+              "text": "Blue scatters away and red remains."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "kind": "ending",
+      "title": "The takeaway",
+      "scenes": [
+        {
+          "headline": "One Way to Say It",
+          "visual": {
+            "type": "quote_card",
+            "quote": "The sky is sunlight, scattered by air.",
+            "attribution": "A simple way to remember it"
+          },
+          "sentences": [
+            {
+              "text": "A simple way to remember it: the sky is sunlight, scattered by air."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

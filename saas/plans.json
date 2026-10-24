@@ -1,0 +1,17 @@
+{
+  "note": "Plan limits and features (placeholder TEST configuration; final commercial limits and prices are NOT decided). Prices come from Stripe price ids referenced by environment variables (YTF_STRIPE_PRICE_<PLAN>), never from this file. 'display_price' is a placeholder label for the TEST pricing UI only.",
+  "plans": [
+    {"key": "free_trial", "name": "Free Trial", "tagline": "Try the platform (internal / invite)", "purchasable": false, "display_price": "Free (test)",
+     "limits": {"videos_per_month": 1, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 2},
+     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false}},
+    {"key": "starter", "name": "Starter", "tagline": "For trying the platform", "purchasable": true, "display_price": "TEST price",
+     "limits": {"videos_per_month": 4, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 10},
+     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false}},
+    {"key": "creator", "name": "Creator", "tagline": "For consistent creators", "purchasable": true, "display_price": "TEST price",
+     "limits": {"videos_per_month": 12, "connected_channels": 2, "automation_profiles": 2, "concurrent_jobs": 2, "storage_gb": 50},
+     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": false, "ai_visuals_allowed": true}},
+    {"key": "pro", "name": "Pro", "tagline": "For multi-channel creators", "purchasable": true, "display_price": "TEST price",
+     "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200},
+     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true}}
+  ]
+}

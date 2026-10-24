@@ -1,0 +1,67 @@
+# Isolated SaaS DEVELOPMENT stack. Separate ports, databases and storage from the local desktop app (which keeps port 8765).
+#   docker compose -f deploy/docker-compose.saas.yml --env-file deploy/dev.env up --build
+# Uses MOCK YouTube, Stripe TEST keys or no Stripe, and SeaweedFS for S3-compatible private storage (Phase 17: MinIO image not
+# available to this machine). For the production-like stack (TLS, egress isolation, hardening, backups) use deploy/staging/.
+name: youtubefactory-saas-dev
+
+x-app: &app
+  build: { context: .., dockerfile: deploy/Dockerfile.saas }
+  environment:
+    APP_MODE: saas
+    APP_ENV: development
+    DATABASE_URL: postgresql://ytf:ytf_dev_only@postgres:5432/ytf
+    PUBLIC_BASE_URL: http://localhost:18080
+    CORS_ORIGINS: http://localhost:18080
+    SECURE_COOKIES: "false"            # local http only; production requires true
+    SIGNUP_MODE: invite_only
+    STORAGE_BACKEND: s3
+    OBJECT_STORAGE_ENDPOINT: http://seaweedfs:8333
+    OBJECT_STORAGE_SSE: "none"
+    STORAGE_PRIVACY_CHECK: "0"         # dev only; staging/production always check
+    OBJECT_STORAGE_BUCKET: ytf-dev-private
+    OBJECT_STORAGE_ACCESS_KEY: ytf-dev
+    OBJECT_STORAGE_SECRET_KEY: ytf-dev-secret-only
+    URL_SIGNING_SECRET: ${URL_SIGNING_SECRET:?set in deploy/dev.env}
+    TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?set in deploy/dev.env}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    YOUTUBE_MOCK: "1"
+    FACTORY_ENGINE: fake               # no paid calls in the dev stack
+    WORK_ROOT: /work
+  volumes: [ "ytf-work:/work" ]
+  depends_on: [ postgres, seaweedfs ]
+
+services:
+  migrate:
+    <<: *app
+    command: ["python", "-m", "saas.bootstrap", "migrate"]
+    restart: "no"
+  web:
+    <<: *app
+    command: ["python", "-m", "saas.bootstrap", "web"]
+    ports: [ "18080:18080" ]
+  worker:
+    <<: *app
+    command: ["python", "-m", "saas.bootstrap", "worker"]
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "saas.bootstrap", "scheduler"]
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: ytf, POSTGRES_PASSWORD: ytf_dev_only, POSTGRES_DB: ytf }
+    ports: [ "55433:5432" ]
+    volumes: [ "ytf-pg:/var/lib/postgresql/data" ]
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    command: ["server", "-dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports: [ "59000:8333" ]
+    volumes: [ "ytf-s3:/data", "./dev-s3.json:/etc/seaweedfs/s3.json:ro" ]   # identities: ytf-dev / ytf-dev-secret-only (dev only)
+  redis:                               # optional; not used by the DB-backed queue
+    image: redis:7-alpine
+    profiles: [ "redis" ]
+    ports: [ "56379:6379" ]
+
+volumes:
+  ytf-pg: {}
+  ytf-s3: {}
+  ytf-work: {}

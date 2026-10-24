@@ -1,0 +1,188 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE. Synthetic narration written for layout/render validation only. Evidence is TEST ONLY (not researched, not fact-checked). Never publish.",
+  "fixture": true,
+  "publishable": false,
+  "domain": "history",
+  "idea": "Why the Roman Empire fell",
+  "profile": "history",
+  "thumbnail": {
+    "style": "timeline_focal",
+    "headline": "Why Rome Fell",
+    "highlight": 3
+  },
+  "sections": [
+    {
+      "id": "hook",
+      "kind": "hook",
+      "title": "No single cause",
+      "scenes": [
+        {
+          "headline": "Not One Event",
+          "visual": {
+            "type": "fullscreen_headline",
+            "statement": "Rome did not fall in a single day."
+          },
+          "sentences": [
+            {
+              "text": "Rome did not fall in a single day."
+            },
+            {
+              "text": "Historians describe many pressures that built up over a long time, and they still debate which mattered most."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pressures",
+      "kind": "cause",
+      "title": "Many pressures",
+      "scenes": [
+        {
+          "headline": "A Long Decline",
+          "visual": {
+            "type": "timeline",
+            "events": [
+              {
+                "label": "Expansion",
+                "text": "Borders grow very long"
+              },
+              {
+                "label": "Strain",
+                "text": "Costs and conflicts rise"
+              },
+              {
+                "label": "Split",
+                "text": "East and West divide"
+              },
+              {
+                "label": "End",
+                "text": "Western rule ends"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "First comes expansion, and the borders grow very long."
+            },
+            {
+              "text": "Then comes strain, as costs and conflicts rise."
+            },
+            {
+              "text": "Next comes the split, as east and west divide."
+            },
+            {
+              "text": "At the end, western rule ends."
+            }
+          ]
+        },
+        {
+          "headline": "Pressure at the Borders",
+          "visual": {
+            "type": "map_callout",
+            "place": "Frontier provinces",
+            "detail": "Long borders were hard to defend"
+          },
+          "sentences": [
+            {
+              "text": "The frontier provinces had long borders that were hard to defend."
+            }
+          ]
+        },
+        {
+          "headline": "Strain Inside the Empire",
+          "visual": {
+            "type": "hierarchy",
+            "root": "Internal strain",
+            "children": [
+              "Rising costs",
+              "Unstable leadership",
+              "Divided rule"
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Inside the empire there was internal strain as well: rising costs, unstable leadership and divided rule."
+            }
+          ]
+        },
+        {
+          "headline": "How Pressures Stack",
+          "visual": {
+            "type": "cause_effect",
+            "nodes": [
+              {
+                "text": "Long borders need armies"
+              },
+              {
+                "text": "Armies raise costs"
+              },
+              {
+                "text": "Costs weaken the state"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "Long borders need armies, armies raise costs, and costs weaken the state."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "kind": "diagnosis",
+      "title": "Seeing the evidence",
+      "scenes": [
+        {
+          "headline": "Ruins Tell the Story",
+          "visual": {
+            "type": "image_placeholder",
+            "description": "Ruins of a frontier fort"
+          },
+          "sentences": [
+            {
+              "text": "Ruins of a frontier fort help tell the story."
+            },
+            {
+              "text": "Walls, coins and records show how life changed near the border."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "kind": "ending",
+      "title": "The takeaway",
+      "scenes": [
+        {
+          "headline": "Key Points",
+          "visual": {
+            "type": "bullet_list",
+            "items": [
+              {
+                "text": "Many causes, not one"
+              },
+              {
+                "text": "Pressures built over time"
+              },
+              {
+                "text": "The west ended first"
+              }
+            ]
+          },
+          "sentences": [
+            {
+              "text": "So remember: many causes, not one."
+            },
+            {
+              "text": "Pressures built over time, and the west ended first."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

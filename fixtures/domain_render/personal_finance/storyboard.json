@@ -1,0 +1,467 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "topic": "How credit utilization works",
+  "scene_count": 7,
+  "estimated_seconds": 59.2,
+  "average_scene_seconds": 8.5,
+  "chapters": [
+    {
+      "index": 0,
+      "title": "A simple ratio",
+      "kind": "hook"
+    },
+    {
+      "index": 1,
+      "title": "How it is calculated",
+      "kind": "cause"
+    },
+    {
+      "index": 2,
+      "title": "Common mistakes",
+      "kind": "mistakes"
+    },
+    {
+      "index": 3,
+      "title": "The takeaway",
+      "kind": "ending"
+    }
+  ],
+  "unsupported_visuals": [],
+  "warnings": [],
+  "renderer_supported_types": [
+    "before_after",
+    "bullet_list",
+    "callout",
+    "cause_effect",
+    "charging_system",
+    "checklist",
+    "comparison",
+    "concept_illustration",
+    "diagnostic_path",
+    "flow",
+    "fullscreen_headline",
+    "hierarchy",
+    "icon_grid",
+    "image_placeholder",
+    "labeled_diagram",
+    "map_callout",
+    "overnight_failure",
+    "parasitic_draw",
+    "process_flow",
+    "quote_card",
+    "safety_warning",
+    "sequence",
+    "simple_chart",
+    "statistic_card",
+    "summary_flow",
+    "timeline",
+    "weak_battery"
+  ],
+  "scenes": [
+    {
+      "narration": "Credit utilization is a simple ratio. It is your balance divided by your limit.",
+      "claim_ids": [
+        "C1",
+        "C2"
+      ],
+      "sentences": [
+        {
+          "text": "Credit utilization is a simple ratio.",
+          "type": "technical",
+          "claim_ids": [
+            "C1"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "It is your balance divided by your limit.",
+          "type": "technical",
+          "claim_ids": [
+            "C2"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "One Ratio Matters",
+      "subhead": "The question",
+      "captions": [
+        "Credit utilization is a simple ratio.",
+        "It is your balance divided by your limit."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "statistic_card",
+        "value": "Balance / Limit",
+        "label": "Credit utilization",
+        "detail": "A simple ratio"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 0,
+        "count": 4,
+        "title": "A simple ratio",
+        "kind": "hook",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE QUESTION · 1/4",
+      "id": "scene_001",
+      "visual_type": "statistic_card",
+      "visual_instructions": "Statistic card: Balance / Limit - Credit utilization",
+      "estimated_seconds": 6.3
+    },
+    {
+      "narration": "Say your balance is 300 dollars and your limit is 1,000 dollars. Your utilization is 30 percent.",
+      "claim_ids": [
+        "C3",
+        "C4"
+      ],
+      "sentences": [
+        {
+          "text": "Say your balance is 300 dollars and your limit is 1,000 dollars.",
+          "type": "technical",
+          "claim_ids": [
+            "C3"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Your utilization is 30 percent.",
+          "type": "technical",
+          "claim_ids": [
+            "C4"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Working an Example",
+      "subhead": "Why it happens",
+      "captions": [
+        "Say your balance is 300 dollars and your limit is 1,000 dollars.",
+        "Your utilization is 30 percent."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "process_flow",
+        "nodes": [
+          {
+            "text": "Balance: 300 dollars"
+          },
+          {
+            "text": "Limit: 1,000 dollars"
+          },
+          {
+            "text": "Utilization: 30 percent"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "How it is calculated",
+        "kind": "cause",
+        "start": 0.0,
+        "end": 0.2881
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_002",
+      "visual_type": "process_flow",
+      "visual_instructions": "Process Flow (flow layout): Balance: 300 dollars -> Limit: 1,000 dollars -> Utilization: 30 percent",
+      "estimated_seconds": 7.6
+    },
+    {
+      "narration": "In this example, utilization is 30 percent with a balance of 300, and 10 percent with a balance of 100.",
+      "claim_ids": [
+        "C5"
+      ],
+      "sentences": [
+        {
+          "text": "In this example, utilization is 30 percent with a balance of 300, and 10 percent with a balance of 100.",
+          "type": "technical",
+          "claim_ids": [
+            "C5"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Lower Balance, Lower Ratio",
+      "subhead": "Why it happens",
+      "captions": [
+        "In this example, utilization is 30 percent with a balance of 300, and 10 percent with a balance of 100."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "simple_chart",
+        "caption": "Utilization in this example",
+        "unit": "%",
+        "bars": [
+          {
+            "label": "Balance 300",
+            "value": 30
+          },
+          {
+            "label": "Balance 100",
+            "value": 10
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "How it is calculated",
+        "kind": "cause",
+        "start": 0.2881,
+        "end": 0.6271
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_003",
+      "visual_type": "simple_chart",
+      "visual_instructions": "Bar chart: Balance 300=30, Balance 100=10",
+      "estimated_seconds": 9.0
+    },
+    {
+      "narration": "Utilization uses your card balances and your credit limits. It can be looked at for each card and for all cards together.",
+      "claim_ids": [
+        "C6",
+        "C7"
+      ],
+      "sentences": [
+        {
+          "text": "Utilization uses your card balances and your credit limits.",
+          "type": "technical",
+          "claim_ids": [
+            "C6"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "It can be looked at for each card and for all cards together.",
+          "type": "technical",
+          "claim_ids": [
+            "C7"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "What Goes Into It",
+      "subhead": "Why it happens",
+      "captions": [
+        "Utilization uses your card balances and your credit limits.",
+        "It can be looked at for each card and for all cards together."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "labeled_diagram",
+        "center": "Utilization",
+        "labels": [
+          "Card balances",
+          "Credit limits",
+          "Each card",
+          "All cards"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "How it is calculated",
+        "kind": "cause",
+        "start": 0.6271,
+        "end": 1.0
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_004",
+      "visual_type": "labeled_diagram",
+      "visual_instructions": "Labeled Diagram: {\"center\": \"Utilization\", \"labels\": [\"Card balances\", \"Credit limits\", \"Each card\", \"All cards\"]}",
+      "estimated_seconds": 9.9
+    },
+    {
+      "narration": "Closing a card can backfire. With two cards open you have a larger total limit. After closing one, the smaller total limit can raise your ratio.",
+      "claim_ids": [
+        "C10",
+        "C8",
+        "C9"
+      ],
+      "sentences": [
+        {
+          "text": "Closing a card can backfire.",
+          "type": "technical",
+          "claim_ids": [
+            "C8"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "With two cards open you have a larger total limit.",
+          "type": "technical",
+          "claim_ids": [
+            "C9"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "After closing one, the smaller total limit can raise your ratio.",
+          "type": "technical",
+          "claim_ids": [
+            "C10"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Closing Cards Can Backfire",
+      "subhead": "Common mistakes",
+      "captions": [
+        "Closing a card can backfire.",
+        "With two cards open you have a larger total limit.",
+        "After closing one, the smaller total limit can raise your ratio."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "before_after",
+        "left": {
+          "title": "Before",
+          "items": [
+            "Two cards open",
+            "Larger total limit"
+          ]
+        },
+        "right": {
+          "title": "After closing one",
+          "items": [
+            "One card open",
+            "Smaller total limit"
+          ]
+        }
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "Common mistakes",
+        "kind": "mistakes",
+        "start": 0.0,
+        "end": 0.6667
+      },
+      "kicker": "AVOID THIS · 3/4",
+      "id": "scene_005",
+      "visual_type": "before_after",
+      "visual_instructions": "Before/after (comparison layout): Before | After closing one",
+      "estimated_seconds": 11.6
+    },
+    {
+      "narration": "Habits that help: pay before the statement, track balances, and watch the ratio.",
+      "claim_ids": [
+        "C11"
+      ],
+      "sentences": [
+        {
+          "text": "Habits that help: pay before the statement, track balances, and watch the ratio.",
+          "type": "technical",
+          "claim_ids": [
+            "C11"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Habits That Help",
+      "subhead": "Common mistakes",
+      "captions": [
+        "Habits that help: pay before the statement, track balances, and watch the ratio."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "icon_grid",
+        "items": [
+          {
+            "icon": "check",
+            "text": "Pay before the statement"
+          },
+          {
+            "icon": "clock",
+            "text": "Track balances"
+          },
+          {
+            "icon": "gauge",
+            "text": "Watch the ratio"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "Common mistakes",
+        "kind": "mistakes",
+        "start": 0.6667,
+        "end": 1.0
+      },
+      "kicker": "AVOID THIS · 3/4",
+      "id": "scene_006",
+      "visual_type": "icon_grid",
+      "visual_instructions": "Icon Grid: {\"items\": [{\"icon\": \"check\", \"text\": \"Pay before the statement\"}, {\"icon\": \"clock\", \"text\": \"Track balances\"}, {\"icon\": \"gauge\", \"text\": \"Watch the ratio\"}]}",
+      "estimated_seconds": 5.8
+    },
+    {
+      "narration": "Know each limit, keep balances low, and check the ratio monthly. This is general education, not advice for your situation.",
+      "claim_ids": [
+        "C12",
+        "C13"
+      ],
+      "sentences": [
+        {
+          "text": "Know each limit, keep balances low, and check the ratio monthly.",
+          "type": "technical",
+          "claim_ids": [
+            "C12"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "This is general education, not advice for your situation.",
+          "type": "technical",
+          "claim_ids": [
+            "C13"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Quick Check",
+      "subhead": "The answer",
+      "captions": [
+        "Know each limit, keep balances low, and check the ratio monthly.",
+        "This is general education, not advice for your situation."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "checklist",
+        "steps": [
+          {
+            "title": "Know each limit"
+          },
+          {
+            "title": "Keep balances low"
+          },
+          {
+            "title": "Check the ratio monthly"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "The takeaway",
+        "kind": "ending",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_007",
+      "visual_type": "checklist",
+      "visual_instructions": "Numbered test sequence that checks off as narrated: Know each limit -> Keep balances low -> Check the ratio monthly",
+      "estimated_seconds": 9.0
+    }
+  ]
+}

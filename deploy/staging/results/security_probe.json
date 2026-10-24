@@ -1,0 +1,160 @@
+{
+ "name": "security_probe",
+ "at": "2026-10-23T05:53:38Z",
+ "passed": 29,
+ "failed": 0,
+ "steps": [
+  {
+   "step": "untrusted clients reject the self-signed staging certificate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "plain HTTP is not served (no app content without TLS)",
+   "ok": true,
+   "detail": "HTTP 400"
+  },
+  {
+   "step": "wrong password -> generic 401",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "cross-tenant lists never include another workspace",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "step": "cross-tenant delete of a known id -> 404",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "guessed ids -> 404",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "customers cannot see the admin API",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "mutation without CSRF token -> 403",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "mutation from a foreign Origin -> 403",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "CORS preflight from a foreign origin gets no allow-origin",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "login issues a fresh session; a planted session token is worthless",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "client IP comes from the trusted edge only (forged X-Forwarded-For ignored, edge address not used)",
+   "ok": true,
+   "detail": "172.19.0.1"
+  },
+  {
+   "step": "session cookie is HttpOnly + Secure + SameSite=Lax",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "OAuth state from another session is rejected (and burned)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "redirects stay on-site",
+   "ok": true,
+   "detail": [
+    "/app/channels?connect=denied",
+    "/api/oauth/youtube/callback?state=x&code=mock1.UCmockffed526804c051b3b0.Ly9ldmlsLmV4YW1wbGU.a3d40ac0dd17"
+   ]
+  },
+  {
+   "step": "malicious filename stored safely",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "executable disguised as image -> 415",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "oversized upload refused and nothing stored",
+   "ok": true,
+   "detail": "connection closed early (ReadError)"
+  },
+  {
+   "step": "shell metacharacters are stored as plain text",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "unsigned / forged Stripe webhook -> 400",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "duplicate Stripe event is processed once",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "no direct internet from the worker",
+   "ok": true,
+   "detail": "OSError"
+  },
+  {
+   "step": "no direct cloud-metadata access",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "host services (desktop app port 8765) unreachable",
+   "ok": true,
+   "detail": "gaierror"
+  },
+  {
+   "step": "egress proxy allows an allowlisted API host",
+   "ok": true,
+   "detail": "HTTP/1.1 200 Connection Established"
+  },
+  {
+   "step": "egress proxy denies non-allowlisted / metadata / loopback / port 80",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "worker runs as non-root with read-only root and app dirs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "no docker socket in the container",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "FFmpeg refuses network inputs; local rendering works",
+   "ok": true,
+   "detail": {
+    "ffmpeg_http_input": "refused",
+    "ffmpeg_local_render": "ok",
+    "ffprobe_http_input": "refused"
+   }
+  }
+ ]
+}

@@ -1,0 +1,445 @@
+{
+  "notice": "NON-PUBLISHABLE TEST FIXTURE: synthetic narration and TEST ONLY evidence; layout/render validation only.",
+  "topic": "Why the Roman Empire fell",
+  "scene_count": 7,
+  "estimated_seconds": 59.1,
+  "average_scene_seconds": 8.4,
+  "chapters": [
+    {
+      "index": 0,
+      "title": "No single cause",
+      "kind": "hook"
+    },
+    {
+      "index": 1,
+      "title": "Many pressures",
+      "kind": "cause"
+    },
+    {
+      "index": 2,
+      "title": "Seeing the evidence",
+      "kind": "diagnosis"
+    },
+    {
+      "index": 3,
+      "title": "The takeaway",
+      "kind": "ending"
+    }
+  ],
+  "unsupported_visuals": [],
+  "warnings": [],
+  "renderer_supported_types": [
+    "before_after",
+    "bullet_list",
+    "callout",
+    "cause_effect",
+    "charging_system",
+    "checklist",
+    "comparison",
+    "concept_illustration",
+    "diagnostic_path",
+    "flow",
+    "fullscreen_headline",
+    "hierarchy",
+    "icon_grid",
+    "image_placeholder",
+    "labeled_diagram",
+    "map_callout",
+    "overnight_failure",
+    "parasitic_draw",
+    "process_flow",
+    "quote_card",
+    "safety_warning",
+    "sequence",
+    "simple_chart",
+    "statistic_card",
+    "summary_flow",
+    "timeline",
+    "weak_battery"
+  ],
+  "scenes": [
+    {
+      "narration": "Rome did not fall in a single day. Historians describe many pressures that built up over a long time, and they still debate which mattered most.",
+      "claim_ids": [
+        "C1",
+        "C2"
+      ],
+      "sentences": [
+        {
+          "text": "Rome did not fall in a single day.",
+          "type": "technical",
+          "claim_ids": [
+            "C1"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Historians describe many pressures that built up over a long time, and they still debate which mattered most.",
+          "type": "technical",
+          "claim_ids": [
+            "C2"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Not One Event",
+      "subhead": "The question",
+      "captions": [
+        "Rome did not fall in a single day.",
+        "Historians describe many pressures that built up over a long time, and they still debate which mattered most."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "fullscreen_headline",
+        "statement": "Rome did not fall in a single day."
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 0,
+        "count": 4,
+        "title": "No single cause",
+        "kind": "hook",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE QUESTION · 1/4",
+      "id": "scene_001",
+      "visual_type": "fullscreen_headline",
+      "visual_instructions": "Fullscreen Headline: {\"statement\": \"Rome did not fall in a single day.\"}",
+      "estimated_seconds": 11.6
+    },
+    {
+      "narration": "First comes expansion, and the borders grow very long. Then comes strain, as costs and conflicts rise. Next comes the split, as east and west divide. At the end, western rule ends.",
+      "claim_ids": [
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "sentences": [
+        {
+          "text": "First comes expansion, and the borders grow very long.",
+          "type": "technical",
+          "claim_ids": [
+            "C3"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Then comes strain, as costs and conflicts rise.",
+          "type": "technical",
+          "claim_ids": [
+            "C4"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Next comes the split, as east and west divide.",
+          "type": "technical",
+          "claim_ids": [
+            "C5"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "At the end, western rule ends.",
+          "type": "technical",
+          "claim_ids": [
+            "C6"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "A Long Decline",
+      "subhead": "Why it happens",
+      "captions": [
+        "First comes expansion, and the borders grow very long.",
+        "Then comes strain, as costs and conflicts rise.",
+        "Next comes the split, as east and west divide.",
+        "At the end, western rule ends."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "timeline",
+        "events": [
+          {
+            "label": "Expansion",
+            "text": "Borders grow very long"
+          },
+          {
+            "label": "Strain",
+            "text": "Costs and conflicts rise"
+          },
+          {
+            "label": "Split",
+            "text": "East and West divide"
+          },
+          {
+            "label": "End",
+            "text": "Western rule ends"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Many pressures",
+        "kind": "cause",
+        "start": 0.0,
+        "end": 0.4507
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_002",
+      "visual_type": "timeline",
+      "visual_instructions": "Timeline: Expansion: Borders grow very long -> Strain: Costs and conflicts rise -> Split: East and West divide -> End: Western rule ends",
+      "estimated_seconds": 14.3
+    },
+    {
+      "narration": "The frontier provinces had long borders that were hard to defend.",
+      "claim_ids": [
+        "C7"
+      ],
+      "sentences": [
+        {
+          "text": "The frontier provinces had long borders that were hard to defend.",
+          "type": "technical",
+          "claim_ids": [
+            "C7"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Pressure at the Borders",
+      "subhead": "Why it happens",
+      "captions": [
+        "The frontier provinces had long borders that were hard to defend."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "map_callout",
+        "place": "Frontier provinces",
+        "detail": "Long borders were hard to defend"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Many pressures",
+        "kind": "cause",
+        "start": 0.4507,
+        "end": 0.6056
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_003",
+      "visual_type": "map_callout",
+      "visual_instructions": "Map Callout: {\"place\": \"Frontier provinces\", \"detail\": \"Long borders were hard to defend\"}",
+      "estimated_seconds": 4.9
+    },
+    {
+      "narration": "Inside the empire there was internal strain as well: rising costs, unstable leadership and divided rule.",
+      "claim_ids": [
+        "C8"
+      ],
+      "sentences": [
+        {
+          "text": "Inside the empire there was internal strain as well: rising costs, unstable leadership and divided rule.",
+          "type": "technical",
+          "claim_ids": [
+            "C8"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Strain Inside the Empire",
+      "subhead": "Why it happens",
+      "captions": [
+        "Inside the empire there was internal strain as well: rising costs, unstable leadership and divided rule."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "hierarchy",
+        "root": "Internal strain",
+        "children": [
+          "Rising costs",
+          "Unstable leadership",
+          "Divided rule"
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Many pressures",
+        "kind": "cause",
+        "start": 0.6056,
+        "end": 0.831
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_004",
+      "visual_type": "hierarchy",
+      "visual_instructions": "Hierarchy: {\"root\": \"Internal strain\", \"children\": [\"Rising costs\", \"Unstable leadership\", \"Divided rule\"]}",
+      "estimated_seconds": 7.2
+    },
+    {
+      "narration": "Long borders need armies, armies raise costs, and costs weaken the state.",
+      "claim_ids": [
+        "C9"
+      ],
+      "sentences": [
+        {
+          "text": "Long borders need armies, armies raise costs, and costs weaken the state.",
+          "type": "technical",
+          "claim_ids": [
+            "C9"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "How Pressures Stack",
+      "subhead": "Why it happens",
+      "captions": [
+        "Long borders need armies, armies raise costs, and costs weaken the state."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "cause_effect",
+        "nodes": [
+          {
+            "text": "Long borders need armies"
+          },
+          {
+            "text": "Armies raise costs"
+          },
+          {
+            "text": "Costs weaken the state"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 1,
+        "count": 4,
+        "title": "Many pressures",
+        "kind": "cause",
+        "start": 0.831,
+        "end": 1.0
+      },
+      "kicker": "CAUSE · 2/4",
+      "id": "scene_005",
+      "visual_type": "cause_effect",
+      "visual_instructions": "Cause Effect (flow layout): Long borders need armies -> Armies raise costs -> Costs weaken the state",
+      "estimated_seconds": 5.4
+    },
+    {
+      "narration": "Ruins of a frontier fort help tell the story. Walls, coins and records show how life changed near the border.",
+      "claim_ids": [
+        "C10",
+        "C11"
+      ],
+      "sentences": [
+        {
+          "text": "Ruins of a frontier fort help tell the story.",
+          "type": "technical",
+          "claim_ids": [
+            "C10"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Walls, coins and records show how life changed near the border.",
+          "type": "technical",
+          "claim_ids": [
+            "C11"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Ruins Tell the Story",
+      "subhead": "How to tell",
+      "captions": [
+        "Ruins of a frontier fort help tell the story.",
+        "Walls, coins and records show how life changed near the border."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "image_placeholder",
+        "description": "Ruins of a frontier fort"
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 2,
+        "count": 4,
+        "title": "Seeing the evidence",
+        "kind": "diagnosis",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "DIAGNOSIS · 3/4",
+      "id": "scene_006",
+      "visual_type": "image_placeholder",
+      "visual_instructions": "PLACEHOLDER (needs licensed footage/imagery before render): Ruins of a frontier fort",
+      "estimated_seconds": 9.0
+    },
+    {
+      "narration": "So remember: many causes, not one. Pressures built over time, and the west ended first.",
+      "claim_ids": [
+        "C12",
+        "C13"
+      ],
+      "sentences": [
+        {
+          "text": "So remember: many causes, not one.",
+          "type": "technical",
+          "claim_ids": [
+            "C12"
+          ],
+          "procedure": "none"
+        },
+        {
+          "text": "Pressures built over time, and the west ended first.",
+          "type": "technical",
+          "claim_ids": [
+            "C13"
+          ],
+          "procedure": "none"
+        }
+      ],
+      "headline": "Key Points",
+      "subhead": "The answer",
+      "captions": [
+        "So remember: many causes, not one.",
+        "Pressures built over time, and the west ended first."
+      ],
+      "key_points": [],
+      "visual": {
+        "type": "bullet_list",
+        "items": [
+          {
+            "text": "Many causes, not one"
+          },
+          {
+            "text": "Pressures built over time"
+          },
+          {
+            "text": "The west ended first"
+          }
+        ]
+      },
+      "design_by": "deterministic (phase 3.2 cards)",
+      "chapter": {
+        "index": 3,
+        "count": 4,
+        "title": "The takeaway",
+        "kind": "ending",
+        "start": 0.0,
+        "end": 1.0
+      },
+      "kicker": "THE ANSWER · 4/4",
+      "id": "scene_007",
+      "visual_type": "bullet_list",
+      "visual_instructions": "Reveal list, one row per narration cue: [dot] Many causes, not one; [dot] Pressures built over time; [dot] The west ended first",
+      "estimated_seconds": 6.7
+    }
+  ]
+}

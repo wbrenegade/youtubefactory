@@ -1,0 +1,9 @@
+#!/bin/sh
+# FFmpeg guard (SaaS worker image): every input may only be opened through local protocols (file, pipe, fd).
+# Network protocols (http, https, tcp, udp, rtmp, ftp, ...) and data:/concat: tricks are refused by FFmpeg itself.
+n=$#
+for a in "$@"; do
+  if [ "$a" = "-i" ]; then set -- "$@" -protocol_whitelist file,pipe,fd -i; else set -- "$@" "$a"; fi
+done
+shift "$n"
+exec /usr/bin/ffmpeg "$@"
