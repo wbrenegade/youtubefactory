@@ -42,7 +42,7 @@ function PublicNav() {
 }
 
 function PublicFooter() {
-  return <footer className="pub-footer"><span>© YouTubeFactory</span><Link to="/privacy">Privacy (draft)</Link><Link to="/terms">Terms (draft)</Link><Link to="/data-deletion">Data deletion (draft)</Link><Link to="/contact">Contact</Link></footer>
+  return <footer className="pub-footer"><span>© FaceFree</span><Link to="/privacy">Privacy (draft)</Link><Link to="/terms">Terms (draft)</Link><Link to="/data-deletion">Data deletion (draft)</Link><Link to="/contact">Contact</Link></footer>
 }
 
 export function PlanCards({ onChoose, current }: { onChoose?: (key: string) => void; current?: string }) {
@@ -61,7 +61,7 @@ function Landing({ focus }: { focus?: string }) {
   useEffect(() => { if (focus) document.getElementById(focus)?.scrollIntoView() }, [focus])
   return <div className="pub"><PublicNav />
     <section className="hero"><h1>Research-backed explainer videos, with you in control.</h1>
-      <p>Pick a topic. YouTubeFactory researches it, writes a sourced script, adds narration and visuals, and renders the video. You review everything before anything is posted to your channel.</p>
+      <p>Pick a topic. FaceFree researches it, writes a sourced script, adds narration and visuals, and renders the video. You review everything before anything is posted to your channel.</p>
       <div className="hero-actions"><Link className="button primary" to="/signup">Start / Sign up</Link><Link className="button" to="/login">Log in</Link></div>
       <small>Invite-only beta. Results depend on your topics and audience; we make no promises about views, subscribers or revenue.</small></section>
     <section id="how" className="pub-section"><h2>How it works</h2><ol className="how">
@@ -143,7 +143,7 @@ const LEGAL: Record<string, { title: string; sections: [string, string][] }> = {
     ['Your choices', 'Disconnect YouTube or delete your workspace from Settings at any time.'],
     ['Contact', 'Support contact TO BE PROVIDED.']] },
   terms: { title: 'Terms of Service', sections: [
-    ['Service', 'YouTubeFactory helps you create videos. You are responsible for reviewing and approving everything that is posted to your channels.'],
+    ['Service', 'FaceFree helps you create videos. You are responsible for reviewing and approving everything that is posted to your channels.'],
     ['No guarantees', 'We do not guarantee views, subscribers, revenue, monetization or platform approval.'],
     ['Acceptable use', 'TO BE DRAFTED with counsel (content policies, prohibited uses, YouTube Terms compliance).'],
     ['Billing', 'Subscriptions renew through Stripe until canceled. Refund policy TO BE DECIDED.'],

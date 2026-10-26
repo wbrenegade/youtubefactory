@@ -32,7 +32,7 @@ def environment_problem(root: Path, find_spec=importlib.util.find_spec, executab
     using_venv = venv is not None and (root / venv).resolve() == exe.resolve()
     lines = [f"Missing Python packages: {', '.join(missing)} (interpreter: {exe})."]
     if venv is not None and not using_venv:
-        lines += ["You appear to be running YouTubeFactory outside its project virtual environment. Use:",
+        lines += ["You appear to be running FaceFree outside its project virtual environment. Use:",
                   f"  {venv} factory.py ...".replace("/", "\\") if venv.parts[1] == "Scripts" else f"  {venv} factory.py ..."]
     else:
         lines += ["Install the requirements into this environment:", "  python -m pip install -r requirements.txt"]

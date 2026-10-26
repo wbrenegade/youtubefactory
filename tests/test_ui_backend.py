@@ -87,7 +87,7 @@ class UIRealStateTests(unittest.TestCase):
     def test_production_frontend_is_served(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("YouTubeFactory", response.text)
+        self.assertIn("FaceFree", response.text)
         self.assertIn("/assets/", response.text)
 
 

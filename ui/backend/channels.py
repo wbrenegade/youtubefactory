@@ -334,7 +334,7 @@ def youtube_handoff(draft_id: str) -> dict[str, Any]:
     save_draft(d)
     return {"action": "open_browser", "url": YOUTUBE_CREATE_URL, "apiChannelCreation": False,
             "instructions": ["Sign into the Google account you want to manage the channel.", "Choose Create a new channel.",
-                             "Enter the channel name and handle.", "Complete any verification YouTube requests.", "Return to YouTubeFactory."]}
+                             "Enter the channel name and handle.", "Complete any verification YouTube requests.", "Return to FaceFree."]}
 
 
 def _set_status(d: dict[str, Any], status: str) -> None:
@@ -383,7 +383,7 @@ def _run_detection(draft_id: str) -> None:
             flow = InstalledAppFlow.from_client_secrets_file(str(_client_secrets()), UPLOAD_SCOPES)
         creds = flow.run_local_server(host="localhost", port=0, open_browser=True, prompt="select_account consent", access_type="offline",
                                       timeout_seconds=900, authorization_prompt_message="",
-                                      success_message="YouTubeFactory received the authorization. You can close this tab and return to the app.")
+                                      success_message="FaceFree received the authorization. You can close this tab and return to the app.")
         channels = _list_channels(creds)
         known = known_channel_ids()
         new = [c for c in channels if c.get("id") and c["id"] not in known]
@@ -398,7 +398,7 @@ def _run_detection(draft_id: str) -> None:
         d["detection"] = {"status": "found" if new else "none", "candidates": new, "known": [{"id": c["id"], "title": c.get("title")} for c in old],
                           "pendingToken": bool(new), "detectedAt": _now(),
                           "message": ("New channel found." if len(new) == 1 else f"{len(new)} new channels found. Choose the right one.") if new else
-                          ("Google returned only channels YouTubeFactory already knows." if old else "That Google account returned no YouTube channel.")}
+                          ("Google returned only channels FaceFree already knows." if old else "That Google account returned no YouTube channel.")}
         _set_status(d, "detected" if new else ("waiting_for_youtube" if d["mode"] == "create" else "draft"))
         save_draft(d)
     except Exception as exc:  # noqa: BLE001 - shown to the user; nothing is saved
@@ -450,7 +450,7 @@ def connect(draft_id: str, body: ConnectIn) -> dict[str, Any]:
     if not cand:
         raise HTTPException(status_code=409, detail="Choose one of the channels YouTube returned. Channel IDs are never typed or guessed.")
     if body.channelId in known_channel_ids():
-        raise HTTPException(status_code=409, detail="That channel is already connected to YouTubeFactory.")
+        raise HTTPException(status_code=409, detail="That channel is already connected to FaceFree.")
     pending = pending_token_path(draft_id)
     if not pending.is_file():
         raise HTTPException(status_code=409, detail="The authorization for this channel expired. Run detection again.")

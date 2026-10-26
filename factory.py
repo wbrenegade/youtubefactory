@@ -880,7 +880,7 @@ def cmd_status(settings, args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="factory.py", description="YouTubeFactory Phase 3 (research, scripts, storyboards, approval, render). Never uploads.")
+    p = argparse.ArgumentParser(prog="factory.py", description="FaceFree Phase 3 (research, scripts, storyboards, approval, render). Never uploads.")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor", help="show configuration and provider availability")
     t = sub.add_parser("topics", help="(legacy Phase 3) rank topics; writes data/topic_candidates_legacy.json. Prefer discover-topics")

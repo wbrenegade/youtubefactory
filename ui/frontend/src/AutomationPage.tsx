@@ -349,11 +349,11 @@ export function AutomationPage({ notify }: { notify: (t: { title: string; messag
 
   const applyStartup = async (enable: boolean) => {
     const question = enable
-      ? `Install the Windows task "${startup?.taskName || 'YouTubeFactory Control Center'}" so YouTubeFactory starts after you log on?` +
+      ? `Install the Windows task "${startup?.taskName || 'YouTubeFactory Control Center'}" so FaceFree starts after you log on?` +
         `\n\nRun minimized: ${startupOpts.runMinimized ? 'ON (no window)' : 'OFF (opens the Control Center)'}` +
         `\nWake PC for scheduled automation: ${startupOpts.wakeForAutomation ? `ON (daily at ${startupOpts.wakeTime})` : 'OFF'}` +
         '\n\nThe task contains no API keys or tokens.'
-      : 'Remove the YouTubeFactory Windows startup task? YouTubeFactory will no longer start automatically after log on.'
+      : 'Remove the FaceFree Windows startup task? FaceFree will no longer start automatically after log on.'
     if (!window.confirm(question)) return
     setBusyAction('windows_startup')
     try {
@@ -840,7 +840,7 @@ export function AutomationPage({ notify }: { notify: (t: { title: string; messag
           <div className="section-title">
             <div>
               <h2>Local Runtime & Windows Startup</h2>
-              <span>Automation runs locally inside the YouTubeFactory Control Center backend.</span>
+              <span>Automation runs locally inside the FaceFree Control Center backend.</span>
             </div>
             <button className="button secondary small" onClick={() => void loadStartup()}>
               <RefreshCw size={14} /> Check again
@@ -850,7 +850,7 @@ export function AutomationPage({ notify }: { notify: (t: { title: string; messag
           <div className="auto-startup-callout">
             <ShieldCheck size={18} />
             <div>
-              <b>{startup?.availabilityNote || 'Scheduled automation runs only while this PC and YouTubeFactory are available.'}</b>
+              <b>{startup?.availabilityNote || 'Scheduled automation runs only while this PC and FaceFree are available.'}</b>
               <p>
                 Nothing runs while the PC is off, and nothing runs before you log on. Missed slots are handled by each profile's Missed Slot
                 Policy the next time the backend starts.

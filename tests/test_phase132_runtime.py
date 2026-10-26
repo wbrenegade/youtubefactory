@@ -339,7 +339,7 @@ class WindowsStartupTests(unittest.TestCase):
             c = TestClient(backend.app)
             r = c.get("/api/automation/windows-startup").json()
             self.assertEqual((r["startWithWindows"], r["taskStatus"]), (False, "Not Installed"))
-            self.assertIn("only while this PC and YouTubeFactory are available", r["availabilityNote"])
+            self.assertIn("only while this PC and FaceFree are available", r["availabilityNote"])
             self.assertIn("production_runtime_lock", r["runtime"])
             r = c.post("/api/automation/windows-startup", json={"startWithWindows": True, "runMinimized": True, "applyOsTask": True},
                        headers=ORIGIN).json()

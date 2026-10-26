@@ -1,4 +1,4 @@
-# YouTubeFactory
+# FaceFree
 
 Turns a structured scene script into a narrated 1920x1080 MP4 and an original 1280x720 thumbnail, fully offline, with no paid services.
 

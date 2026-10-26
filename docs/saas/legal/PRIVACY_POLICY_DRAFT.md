@@ -2,7 +2,7 @@
 
 > Not legal advice. Not published. Placeholders in [brackets]. Must be reviewed by qualified counsel for every jurisdiction served.
 
-**Who we are.** [Legal entity], operator of YouTubeFactory ("we"). Contact: [privacy email]. [EU/UK representative if required.]
+**Who we are.** [Legal entity], operator of FaceFree ("we"). Contact: [privacy email]. [EU/UK representative if required.]
 
 **What we collect.**
 * Account: email address, password (stored only as a salted scrypt hash), display name, notification preferences.
@@ -15,9 +15,9 @@
 **How we use it.** To provide the service (generate, store and — only when you choose — publish videos), billing, security, support,
 legally required records. We do not sell personal data. [Analytics/marketing cookies: none at launch.]
 
-**YouTube.** YouTubeFactory uses YouTube API Services. By connecting a channel you agree to the YouTube Terms of Service
+**YouTube.** FaceFree uses YouTube API Services. By connecting a channel you agree to the YouTube Terms of Service
 (https://www.youtube.com/t/terms) and Google's Privacy Policy (https://policies.google.com/privacy). You can revoke access at any time
-in YouTubeFactory (Disconnect) or via your Google account security settings (https://security.google.com/settings/security/permissions).
+in FaceFree (Disconnect) or via your Google account security settings (https://security.google.com/settings/security/permissions).
 
 **Processors.** Hosting [cloud provider], database/storage [provider], email [provider], payments Stripe, AI providers [OpenAI] for
 script/narration/visual generation (content you submit as topics may be sent to them), error tracking [optional].

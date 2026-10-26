@@ -677,7 +677,7 @@ async def _lifespan(application: FastAPI):
         stop_automation_runtime()
 
 
-app = FastAPI(title="YouTubeFactory Control Center", version="1.0.0", lifespan=_lifespan)
+app = FastAPI(title="FaceFree Control Center", version="1.0.0", lifespan=_lifespan)
 jobs = JobManager(ROOT)
 _recover_publish_attempts(jobs)
 

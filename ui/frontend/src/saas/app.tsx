@@ -44,7 +44,7 @@ function Onboarding({ onDone }: { onDone: () => void }) {
   const finish = async () => { await api('/api/onboarding/complete', { method: 'POST' }); onDone() }
   return <div className="onboard"><div className="onboard-steps">{steps.map((s, i) => <span key={s} className={i === step ? 'cur' : i < step ? 'done' : ''}>{i < step ? <Check size={12} /> : i + 1} {s}</span>)}</div>
     <div className="panel onboard-body">
-      {step === 0 && <><h1>Welcome to YouTubeFactory</h1><p>We’ll set up your plan, connect YouTube, and make your first video. You can skip any step.</p></>}
+      {step === 0 && <><h1>Welcome to FaceFree</h1><p>We’ll set up your plan, connect YouTube, and make your first video. You can skip any step.</p></>}
       {step === 1 && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
       {step === 2 && <><h2>Connect YouTube</h2><ConnectButton /><p className="muted">You can also do this later from Channels.</p></>}
       {step === 3 && <><h2>Pick your channel and its topic profile</h2><ChannelList /></>}
@@ -257,7 +257,7 @@ function ChannelsPage() {
   return <div className="page-stack"><h1>Channels</h1>
     {status === 'ok' && <div className="ok-box">Connected {params.get('added')} channel(s){Number(params.get('skipped')) ? `, skipped ${params.get('skipped')}` : ''}.</div>}
     {status === 'error' && <div className="warn-box">The connection did not complete. Please start again.</div>}{status === 'denied' && <div className="info-box">You canceled the Google permission screen.</div>}
-    <div className="panel"><ConnectButton /><p className="muted">You will sign in on Google’s own page. YouTubeFactory never sees your Google password.</p></div><ChannelList /></div>
+    <div className="panel"><ConnectButton /><p className="muted">You will sign in on Google’s own page. FaceFree never sees your Google password.</p></div><ChannelList /></div>
 }
 
 // ---------------------------------------------------------------- settings / billing / account

@@ -50,7 +50,7 @@ export function ChannelsHubPage() {
         <Link className="button small primary" to={`/channels/setup/${d.id}`}>Resume <ArrowRight size={13} /></Link>{!['configured', 'ready'].includes(d.status) && <button className="icon-button danger-hover" aria-label="Delete draft" onClick={() => setConfirmDelete(d)}><Trash2 size={15} /></button>}</div>)}</div></Card>}
     {loading && !channels ? <Loading /> : error ? <ErrorBox message={error} retry={refresh} /> : !channels?.length ? <Card><Empty title="No channel connected yet" note="Create a new channel or connect one you already have." icon={<Youtube size={22} />} /></Card> :
       <div className="channel-cards">{channels.map((c) => <ChannelHubCard key={c.channelId} c={c} />)}</div>}
-    {confirmDelete && <Modal title="Delete this unfinished setup?" description="This removes only YouTubeFactory’s local setup draft. It never deletes or changes a YouTube channel." onClose={() => setConfirmDelete(null)}
+    {confirmDelete && <Modal title="Delete this unfinished setup?" description="This removes only FaceFree’s local setup draft. It never deletes or changes a YouTube channel." onClose={() => setConfirmDelete(null)}
       footer={<><Button onClick={() => setConfirmDelete(null)}>Keep it</Button><Button variant="danger" onClick={() => void remove(confirmDelete)}><Trash2 size={14} /> Delete draft</Button></>}><p className="modal-copy">{confirmDelete.identity?.name || confirmDelete.idea?.name || 'Unnamed setup'}</p></Modal>}
   </div>
 }
@@ -148,7 +148,7 @@ function IdentityStep({ d, busy, onBack, onNext }: { d: AnyRecord; busy: boolean
       <label className={audience === 'not_made_for_kids' ? 'selected' : ''}><input type="radio" checked={audience === 'not_made_for_kids'} onChange={() => setAudience('not_made_for_kids')} /><div><b>Not specifically made for kids</b><small>Default. Uploads from this channel will be marked “not made for kids”.</small></div></label>
       <label className={audience === 'made_for_kids' ? 'selected' : ''}><input type="radio" checked={audience === 'made_for_kids'} onChange={() => setAudience('made_for_kids')} /><div><b>Made for kids</b><small>Uploads will be marked “made for kids”, which limits comments and some features on YouTube.</small></div></label>
     </fieldset>
-    <p className="muted-note"><CircleHelp size={13} /> YouTubeFactory cannot check handle availability. YouTube confirms it when you create the channel.</p>
+    <p className="muted-note"><CircleHelp size={13} /> FaceFree cannot check handle availability. YouTube confirms it when you create the channel.</p>
     <StepNav busy={busy} onBack={onBack} disabled={name.trim().length < 3 || !valid(handle) || !fb.every(valid)} onNext={() => onNext({ identity: { name, handle, fallbackHandles: fb.filter(Boolean), country, language, audience } })} /></div>
 }
 
@@ -159,7 +159,7 @@ function StrategyStep({ d, busy, onBack, onNext }: { d: AnyRecord; busy: boolean
   const [domain, setDomain] = useState(s.domain || ''), [strategy, setStrategy] = useState(s.topicStrategy || 'MANUAL_QUEUE')
   const [length, setLength] = useState(s.videoLength || '6–10 minutes'), [perWeek, setPerWeek] = useState(String(s.videosPerWeek ?? 2)), [style, setStyle] = useState(s.contentStyle || 'Troubleshooting')
   const boundTo = (id: string) => (bound || []).find((b) => b.profileId === id)
-  return <div className="wizard-body"><h2>How should YouTubeFactory treat this channel?</h2><p className="wizard-lead">Saved as a draft. Automation stays off; you can set it up at the end if you want it.</p>
+  return <div className="wizard-body"><h2>How should FaceFree treat this channel?</h2><p className="wizard-lead">Saved as a draft. Automation stays off; you can set it up at the end if you want it.</p>
     <div className="form-grid">
       <label>Factory domain / profile<select value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">Choose…</option>{(domains || []).map((p) => { const b = boundTo(p.id); return <option key={p.id} value={p.id} disabled={Boolean(b)}>{p.label}{b ? ` — already publishes to ${b.title}` : ''}</option> })}</select><small className="hint">Only projects from this profile can publish to this channel.</small></label>
       <label>Topic strategy<select value={strategy} onChange={(e) => setStrategy(e.target.value)}>{STRATEGIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -219,10 +219,10 @@ function CreateOnYouTubeStep({ d, onBack, onCreated }: { d: AnyRecord; onBack: (
   return <div className="wizard-body"><h2>Create the channel on YouTube</h2>
     <div className="handoff-note"><Youtube size={20} /><p>YouTube requires channel creation to be completed on YouTube. We'll open the official creation page, then automatically detect and configure the new channel when you return.</p></div>
     <div className="plan-summary"><div><span>Channel name</span><b>{d.identity.name || d.idea.name}</b></div><div><span>Desired handle</span><b>{d.identity.handle || '—'}</b><small>Will be confirmed by YouTube.</small></div>{d.identity.fallbackHandles?.length ? <div><span>Fallbacks</span><b>{d.identity.fallbackHandles.join(', ')}</b></div> : null}<div><span>Audience</span><b>{d.identity.audience === 'made_for_kids' ? 'Made for kids' : 'Not specifically made for kids'}</b></div></div>
-    <ol className="handoff-steps"><li>Sign into the Google account you want to manage the channel.</li><li>Choose <b>Create a new channel</b>.</li><li>Enter the channel name and handle.</li><li>Complete any verification YouTube requests.</li><li>Return to YouTubeFactory.</li></ol>
+    <ol className="handoff-steps"><li>Sign into the Google account you want to manage the channel.</li><li>Choose <b>Create a new channel</b>.</li><li>Enter the channel name and handle.</li><li>Complete any verification YouTube requests.</li><li>Return to FaceFree.</li></ol>
     <p className="muted-note"><CircleHelp size={13} /> A channel created with a business or other name may use a Brand Account, so it can have a different name from your Google Account. Either way works.</p>
     <div className="handoff-actions"><Button variant="primary" onClick={() => void open()}><ExternalLink size={15} /> OPEN YOUTUBE CHANNEL CREATION</Button><Button variant={opened ? 'primary' : 'secondary'} onClick={onCreated}><Check size={15} /> I CREATED THE CHANNEL — DETECT IT</Button></div>
-    <p className="muted-note"><ShieldCheck size={13} /> YouTubeFactory never asks for your Google password. Sign-in happens on Google’s own pages.</p>
+    <p className="muted-note"><ShieldCheck size={13} /> FaceFree never asks for your Google password. Sign-in happens on Google’s own pages.</p>
     <StepNav onBack={onBack} /></div>
 }
 
@@ -238,7 +238,7 @@ function ConnectStep({ d, setD, onBack, onConnected }: { d: AnyRecord; setD: (d:
   }
   if (d.connected) return <div className="wizard-body"><h2>Channel connected</h2><ChannelChip c={d.connected} /><StepNav onNext={onConnected} /></div>
   return <div className="wizard-body"><h2>{d.mode === 'connect' ? 'Connect your channel' : 'Detect your new channel'}</h2>
-    <p className="wizard-lead">A Google window opens in your browser. Sign in, and when Google asks which account or channel to use, pick the {d.mode === 'connect' ? 'channel you want to connect' : 'channel you just created'}. YouTubeFactory then asks YouTube which channels that sign-in manages.</p>
+    <p className="wizard-lead">A Google window opens in your browser. Sign in, and when Google asks which account or channel to use, pick the {d.mode === 'connect' ? 'channel you want to connect' : 'channel you just created'}. FaceFree then asks YouTube which channels that sign-in manages.</p>
     {det.status === 'authorizing' && <div className="detect-wait"><LoaderCircle className="spin" size={18} /><div><b>Waiting for Google sign-in…</b><small>{det.message}</small></div></div>}
     {det.status === 'failed' && <div className="cr-warning"><AlertTriangle size={15} /><div><b>Detection did not finish</b><p>{det.message}</p></div></div>}
     {det.status === 'none' && <div className="cr-warning"><CircleHelp size={15} /><div><b>No new channel found</b><p>{det.message} {det.known?.length ? `(Already connected: ${det.known.map((k: AnyRecord) => k.title).join(', ')}.)` : ''} Try again and choose the other account or channel in Google’s chooser.</p></div></div>}
@@ -323,7 +323,7 @@ export function ChannelPage() {
     {tab === 'settings' && <div className="settings-split">
       <Card><SectionTitle title="From YouTube" note="Read-only — change these on YouTube" /><div className="ready-facts"><div><span>Channel name</span><b>{c.title}</b></div><div><span>Handle</span><b>{c.handle || '—'}</b></div><div><span>Channel ID</span><code>{c.channelId}</code></div><div><span>Subscribers</span><b>{compact(c.analytics?.subscribers)}</b></div></div>
         <a className="button small" href={c.studioUrl} target="_blank" rel="noreferrer"><ExternalLink size={13} /> OPEN YOUTUBE STUDIO</a></Card>
-      <Card><SectionTitle title="YouTubeFactory settings" note="Local to this computer" /><div className="ready-facts"><div><span>Domain</span><b>{(c.domainLabels || []).join(', ')}</b></div><div><span>Publishing profile</span><b>{(c.domains || []).join(', ')}</b></div><div><span>OAuth connection</span><b>{c.connected ? `Connected (${c.credentialsProfile})` : 'Needs authorization'}</b></div><div><span>Analytics connection</span><b>{c.analytics?.authorized ? 'Connected' : 'Not connected'}</b></div><div><span>Publishing</span><b>{c.publishingReady ? 'Ready' : `Blocked: ${(c.publishBlockers || []).join('; ')}`}</b></div><div><span>Automation</span><b>{c.automationOn ? 'On' : 'Off'}</b></div></div>
+      <Card><SectionTitle title="FaceFree settings" note="Local to this computer" /><div className="ready-facts"><div><span>Domain</span><b>{(c.domainLabels || []).join(', ')}</b></div><div><span>Publishing profile</span><b>{(c.domains || []).join(', ')}</b></div><div><span>OAuth connection</span><b>{c.connected ? `Connected (${c.credentialsProfile})` : 'Needs authorization'}</b></div><div><span>Analytics connection</span><b>{c.analytics?.authorized ? 'Connected' : 'Not connected'}</b></div><div><span>Publishing</span><b>{c.publishingReady ? 'Ready' : `Blocked: ${(c.publishBlockers || []).join('; ')}`}</b></div><div><span>Automation</span><b>{c.automationOn ? 'On' : 'Off'}</b></div></div>
         <label className="inline-setting">Default visibility<select value={c.defaultVisibility || 'private'} onChange={(e) => void setVisibility(e.target.value)}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
         <p className="muted-note"><ShieldCheck size={13} /> Tokens are stored on this computer and never shown in the app.</p></Card></div>}
   </div>

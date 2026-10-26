@@ -1,4 +1,4 @@
-# Penetration test checklist (for an INDEPENDENT tester). YouTubeFactory has NOT been penetration-tested.
+# Penetration test checklist (for an INDEPENDENT tester). FaceFree has NOT been penetration-tested.
 
 What exists today: automated regression tests (tests/test_phase16_*, tests/test_phase17_security.py) and a black-box probe against
 local staging (deploy/staging/security_probe.py, 28/28). These are not a pen test.

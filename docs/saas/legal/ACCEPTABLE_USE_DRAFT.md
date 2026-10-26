@@ -1,6 +1,6 @@
 # Acceptable Use Policy — INTERNAL DRAFT — REQUIRES LEGAL REVIEW
 
-You may not use YouTubeFactory to create or publish content that:
+You may not use FaceFree to create or publish content that:
 * is unlawful, defamatory, harassing, hateful, or incites violence;
 * sexualizes minors or is otherwise child-endangering; is sexually explicit;
 * is deceptive: impersonates real people, fabricates events presented as real, undisclosed realistic synthetic media, election or

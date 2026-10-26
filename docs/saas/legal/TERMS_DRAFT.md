@@ -2,7 +2,7 @@
 
 > Not legal advice. Not published. Placeholders in [brackets].
 
-1. **Service.** YouTubeFactory helps you research, script, narrate, render and (only when you choose) publish videos to YouTube
+1. **Service.** FaceFree helps you research, script, narrate, render and (only when you choose) publish videos to YouTube
    channels you control. The service is in **private beta**: features, limits and availability may change.
 2. **Accounts.** Invitation-only during the beta. You are responsible for your credentials and everything done in your workspace.
 3. **Your content and channels.** You keep ownership of your content. You grant us a limited licence to process it to provide the

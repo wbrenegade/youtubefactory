@@ -142,7 +142,7 @@ class RuntimeLock:
                 os.close(fd)
                 owner = self._owner() or {}
                 live = "a live process" if _pid_alive(int(owner.get("pid") or 0)) else "another process"
-                raise RuntimeLockHeld(f"The YouTubeFactory {self.identity} runtime is already running ({live} owns the runtime lock). "
+                raise RuntimeLockHeld(f"The FaceFree {self.identity} runtime is already running ({live} owns the runtime lock). "
                                       "Refusing to start a second scheduler.")
             previous = self._owner()
             self.stale_recovered = bool(previous and int(previous.get("pid") or 0) != os.getpid())

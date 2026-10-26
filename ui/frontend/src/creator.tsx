@@ -82,7 +82,7 @@ export function GenerationWatcher() {
             }
           } else if (g.status === 'needs_attention') {
             toast({ type: 'error', title: 'Needs your attention', message: g.attention?.title || 'Generation stopped.' })
-            if ('Notification' in window && Notification.permission === 'granted') new Notification('YouTubeFactory needs your attention', { body: g.attention?.title || g.title })
+            if ('Notification' in window && Notification.permission === 'granted') new Notification('FaceFree needs your attention', { body: g.attention?.title || g.title })
           }
         }
         last.current = g ? { id: g.id, status: g.status } : null

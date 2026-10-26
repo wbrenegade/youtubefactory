@@ -34,7 +34,7 @@ Not requested: `youtube` (full manage), `youtube.force-ssl`, any Gmail/Drive sco
 ## 4. Demo video script (for the verification submission)
 
 1. Show the homepage, privacy policy and terms URLs on the verified domain.
-2. Sign in to YouTubeFactory; open Channels → **Connect YouTube**.
+2. Sign in to FaceFree; open Channels → **Connect YouTube**.
 3. Show Google's consent screen with the app name and the three scopes; select the test channel; approve.
 4. Back in the app: the channel appears with its real channel id (read via youtube.readonly).
 5. Open an approved video → run the pre-upload checklist → choose Private + schedule → **Post** (youtube.upload).

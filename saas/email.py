@@ -31,7 +31,7 @@ log = logging.getLogger("ytf.saas.email")
 MAX_ATTEMPTS = 3
 
 TEMPLATES: dict[str, tuple[str, str]] = {
-    "verify_email": ("Confirm your email", "Confirm your YouTubeFactory account by opening this link (valid for 24 hours, works once):\n\n{link}\n\n"
+    "verify_email": ("Confirm your email", "Confirm your FaceFree account by opening this link (valid for 24 hours, works once):\n\n{link}\n\n"
                      "If you did not sign up, ignore this email."),
     "reset_password": ("Reset your password", "A password reset was requested for your account. This link is valid for 30 minutes and works once:\n\n"
                        "{link}\n\nIf you did not request it, ignore this email; your password stays the same."),

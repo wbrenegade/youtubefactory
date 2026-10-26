@@ -133,7 +133,7 @@ class Decision:
 def can_generate_video(s: Session, platform: Platform, workspace_id: str) -> Decision:
     m = platform.maintenance(s)
     if m.get("enabled"):
-        return Decision(False, m.get("message") or "YouTubeFactory is under maintenance. New videos can be started again shortly.", "MAINTENANCE")
+        return Decision(False, m.get("message") or "FaceFree is under maintenance. New videos can be started again shortly.", "MAINTENANCE")
     if not platform.flag(s, "manual_generation"):
         return Decision(False, "Video generation is temporarily unavailable.", "FEATURE_OFF")
     ws = s.get(Workspace, workspace_id)

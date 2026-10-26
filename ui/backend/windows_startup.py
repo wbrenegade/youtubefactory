@@ -26,7 +26,7 @@ from xml.sax.saxutils import escape
 TASK_NAME = "YouTubeFactory Control Center"
 LEGACY_TASK_NAME = "YouTubeFactoryControlCenter"  # Phase 13 name (preference-only era); removed on disable if present
 NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
-AVAILABILITY_NOTE = "Scheduled automation runs only while this PC and YouTubeFactory are available."
+AVAILABILITY_NOTE = "Scheduled automation runs only while this PC and FaceFree are available."
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 

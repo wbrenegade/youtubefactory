@@ -644,7 +644,7 @@ class ConnectManager:
 
                 flow = InstalledAppFlow.from_client_secrets_file(channel["clientSecretsPath"], ANALYTICS_SCOPES)
             creds = flow.run_local_server(port=0, open_browser=True, prompt="consent", timeout_seconds=600,
-                                          authorization_prompt_message="", success_message="YouTubeFactory analytics access is connected. You can close this tab.")
+                                          authorization_prompt_message="", success_message="FaceFree analytics access is connected. You can close this tab.")
             granted = set(getattr(creds, "scopes", None) or getattr(creds, "granted_scopes", None) or [])
             if granted and not set(ANALYTICS_SCOPES) <= granted:
                 raise RuntimeError("Google did not grant the read-only analytics permission. Nothing was saved.")

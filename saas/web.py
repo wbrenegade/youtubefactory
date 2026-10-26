@@ -47,7 +47,7 @@ def create_app(platform: Platform) -> FastAPI:
     problems = platform.settings.validate()
     if problems and platform.settings.mode == "saas":
         raise RuntimeError("Refusing to start: " + "; ".join(problems))
-    app = FastAPI(title="YouTubeFactory SaaS", docs_url=None if platform.settings.is_production else "/api/docs", redoc_url=None, openapi_url=None if platform.settings.is_production else "/api/openapi.json")
+    app = FastAPI(title="FaceFree SaaS", docs_url=None if platform.settings.is_production else "/api/docs", redoc_url=None, openapi_url=None if platform.settings.is_production else "/api/openapi.json")
     app.state.platform = platform
 
     # ---- middleware
@@ -1007,7 +1007,7 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found.")
         page = FRONTEND_DIST / "saas.html"
         if not page.is_file():
-            return HTMLResponse("<h1>YouTubeFactory SaaS (development)</h1><p>Frontend not built.</p>")
+            return HTMLResponse("<h1>FaceFree SaaS (development)</h1><p>Frontend not built.</p>")
         return HTMLResponse(page.read_text(encoding="utf-8"))
 
     if (FRONTEND_DIST / "assets").is_dir():

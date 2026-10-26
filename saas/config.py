@@ -94,7 +94,7 @@ class SaasSettings:
     email_smtp_port: int = 587
     email_smtp_user: str = ""
     email_smtp_starttls: bool = True
-    email_from: str = "YouTubeFactory <no-reply@example.invalid>"
+    email_from: str = "FaceFree <no-reply@example.invalid>"
     email_sandbox_allowlist: list[str] = field(default_factory=list)   # addresses or @domains
     email_allow_live_outside_production: bool = False
     platform_max_paid_generations_per_day: int = 20
@@ -284,7 +284,7 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         email_mode=(e.get("EMAIL_MODE") or e.get("EMAIL_BACKEND") or "outbox").lower(), email_provider=(e.get("EMAIL_PROVIDER") or "smtp").lower(),
         email_provider_key=e.get("EMAIL_PROVIDER_KEY", ""), email_smtp_host=e.get("EMAIL_SMTP_HOST", ""), email_smtp_port=int(e.get("EMAIL_SMTP_PORT") or 587),
         email_smtp_user=e.get("EMAIL_SMTP_USER", ""), email_smtp_starttls=_bool(e.get("EMAIL_SMTP_STARTTLS"), True),
-        email_from=e.get("EMAIL_FROM") or "YouTubeFactory <no-reply@example.invalid>", email_sandbox_allowlist=_csv(e.get("EMAIL_SANDBOX_ALLOWLIST"), lower=True),
+        email_from=e.get("EMAIL_FROM") or "FaceFree <no-reply@example.invalid>", email_sandbox_allowlist=_csv(e.get("EMAIL_SANDBOX_ALLOWLIST"), lower=True),
         email_allow_live_outside_production=_bool(e.get("EMAIL_ALLOW_LIVE_OUTSIDE_PRODUCTION"), False),
         platform_max_paid_generations_per_day=int(e.get("PLATFORM_MAX_PAID_GENERATIONS_PER_DAY") or 20),
         platform_max_ai_image_spend_per_day_usd=float(e.get("PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD") or 2.0),
