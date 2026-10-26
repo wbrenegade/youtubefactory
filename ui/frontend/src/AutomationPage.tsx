@@ -137,6 +137,7 @@ function defaultDraftProfile(channel?: AnyRecord): AnyRecord {
       allow_ai_visuals: false,
     },
     gates: {
+      auto_resolve_research_conflicts: false,
       auto_script_approval: false,
       stop_on_warning: true,
       auto_visual_approval: false,
@@ -649,6 +650,9 @@ export function AutomationPage({ notify }: { notify: (t: { title: string; messag
                       </div>
 
                       <div className="auto-policy-chips">
+                        <span className={prof.gates?.auto_resolve_research_conflicts ? 'chip-on' : 'chip-off'}>
+                          Research Conflicts: {prof.gates?.auto_resolve_research_conflicts ? 'AUTO (Exclude)' : 'OFF (Human)'}
+                        </span>
                         <span className={prof.gates?.auto_script_approval ? 'chip-on' : 'chip-off'}>
                           Script Auto-Approve: {prof.gates?.auto_script_approval ? 'ON' : 'OFF (Human)'}
                         </span>
@@ -1294,11 +1298,33 @@ export function AutomationPage({ notify }: { notify: (t: { title: string; messag
                 <div className="form-stack">
                   {draft.mode !== 'FULL_AUTOMATION' && (
                     <div className="form-hint">
-                      <ShieldCheck size={16} /> In <b>{MODE_LABELS[draft.mode] || draft.mode}</b> mode, all automated approvals are disabled so a
-                      human reviews every script, visual package, and render. Switch to Full Automation in Step 2 to
-                      enable automated gate policies.
+                      <ShieldCheck size={16} /> In <b>{MODE_LABELS[draft.mode] || draft.mode}</b> mode, automated script, visual and
+                      render approvals are disabled so a human reviews every script, visual package, and render. Switch to Full
+                      Automation in Step 2 to enable those gate policies.
                     </div>
                   )}
+
+                  <label className="auto-check-row">
+                    <input
+                      type="checkbox"
+                      disabled={draft.mode === 'MANUAL'}
+                      checked={Boolean(draft.gates.auto_resolve_research_conflicts)}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          gates: { ...draft.gates, auto_resolve_research_conflicts: e.target.checked },
+                        })
+                      }
+                    />
+                    <div>
+                      <b>Auto-Resolve Research Conflicts</b>
+                      <small>
+                        When research finds two claims that conflict, keep both out of the script and continue instead of
+                        waiting for you to review them. Available in Assisted and Full Automation; the decision is logged in
+                        the project's <code>conflict_resolutions.json</code>. Script review is unaffected.
+                      </small>
+                    </div>
+                  </label>
 
                   <label className="auto-check-row">
                     <input
@@ -1605,7 +1631,8 @@ export function AutomationPage({ notify }: { notify: (t: { title: string; messag
                     <div>
                       <span>Auto Approvals</span>
                       <b>
-                        Script: {draft.gates.auto_script_approval ? 'ON' : 'OFF'} · Web Visuals:{' '}
+                        Research Conflicts: {draft.gates.auto_resolve_research_conflicts ? 'AUTO' : 'OFF'} · Script:{' '}
+                        {draft.gates.auto_script_approval ? 'ON' : 'OFF'} · Web Visuals:{' '}
                         {draft.gates.auto_visual_approval ? 'ON' : 'OFF'} · AI Visuals:{' '}
                         {draft.gates.auto_ai_visual_approval ? 'ON' : 'OFF'} · Render:{' '}
                         {draft.gates.auto_render_acceptance ? 'ON' : 'OFF'}

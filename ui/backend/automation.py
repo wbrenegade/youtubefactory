@@ -146,6 +146,7 @@ def default_profile_payload(
             "allow_ai_visuals": False,
         },
         "gates": {
+            "auto_resolve_research_conflicts": False,
             "auto_script_approval": False,
             "stop_on_warning": True,
             "auto_visual_approval": False,
@@ -309,6 +310,7 @@ def validate_and_normalize_profile(payload: dict[str, Any], existing: dict[str, 
 
     # Gates & Mode safety
     gates = dict(merged["gates"])
+    gates["auto_resolve_research_conflicts"] = bool(gates.get("auto_resolve_research_conflicts", False))
     gates["auto_script_approval"] = bool(gates.get("auto_script_approval", False))
     gates["stop_on_warning"] = bool(gates.get("stop_on_warning", True))
     gates["auto_visual_approval"] = bool(gates.get("auto_visual_approval", False))
@@ -318,6 +320,7 @@ def validate_and_normalize_profile(payload: dict[str, Any], existing: dict[str, 
     gates["auto_publish_confirmation"] = str(gates.get("auto_publish_confirmation") or "").strip()
 
     if merged["mode"] == "MANUAL":
+        gates["auto_resolve_research_conflicts"] = False
         gates["auto_script_approval"] = False
         gates["auto_visual_approval"] = False
         gates["auto_ai_visual_approval"] = False
@@ -1204,6 +1207,57 @@ def select_topic_for_slot(
         },
     )
     return {"ok": True, "source": "auto_discovery", "queue_item": rec, "candidate": chosen_cand, "reason": reason}
+
+
+CONFLICT_NOTE_RE = re.compile(r"^(?:possible )?conflict with (C\d+)\b")
+
+
+def auto_resolve_research_conflicts(
+    root: Path,
+    slug: str,
+    profile: dict[str, Any],
+    store: AutomationStore,
+    slot_id: str | None = None,
+) -> dict[str, Any]:
+    """Research conflict review as a profile setting. With 'auto_resolve_research_conflicts' on (ASSISTED or FULL_AUTOMATION), every
+    unresolved conflicting claim pair is recorded in conflict_resolutions.json as 'resolved_excluded' for BOTH claims, so neither value
+    reaches the script (the writer only uses verified claims). Claim text and quotes are never edited; the next research rerun applies
+    the resolutions and recomputes the coverage gate. With the setting off nothing is written and the project waits for a human."""
+    from scripts.youtube_factory.phase3.project import Project
+    from scripts.youtube_factory.phase5.conflicts import load_resolutions, resolved_pair
+
+    gates = profile.get("gates") or {}
+    if profile.get("mode") == "MANUAL" or not gates.get("auto_resolve_research_conflicts"):
+        return {"resolved": [], "reason": "Research conflicts wait for human review (Auto-Resolve Research Conflicts is off)."}
+
+    project = Project(root, slug)
+    claims = project.read("claims.json", None) or {}
+    pairs: list[tuple[str, str]] = []
+    for rec in claims.get("conflicting") or []:
+        cid = rec.get("claim_id")
+        for note in rec.get("notes") or []:
+            m = CONFLICT_NOTE_RE.match(note)
+            if cid and m and m.group(1) != cid:
+                pair = tuple(sorted((cid, m.group(1)), key=lambda x: int(x[1:])))
+                if pair not in pairs and not resolved_pair(project.dir, *pair):
+                    pairs.append(pair)
+    if not pairs:
+        return {"resolved": [], "reason": "No unresolved research conflicts."}
+
+    resolutions = load_resolutions(project.dir)
+    decided_at = iso_utc()
+    for a, b in pairs:
+        resolutions.append({
+            "a": a, "b": b, "status": "resolved_excluded", "exclude": [a, b],
+            "reason": "auto-resolved by profile setting Auto-Resolve Research Conflicts (no human review): both claims kept out of the script",
+            "reviewer": AUTOMATION_REVIEWER, "decided_at": decided_at, "profile_id": profile.get("id"), "auto": True,
+        })
+    project.write("conflict_resolutions.json", {"resolutions": resolutions})
+    names = ", ".join(f"{a} vs {b}" for a, b in pairs)
+    msg = f"Auto-resolved {len(pairs)} research conflict(s) by excluding both claims ({names}); research will be rechecked."
+    store.log_event("research_conflicts_auto_resolved", msg, status="completed", profile_id=profile.get("id"), slot_id=slot_id,
+                    project_slug=slug, details={"pairs": [list(p) for p in pairs]})
+    return {"resolved": [list(p) for p in pairs], "reason": msg}
 
 
 def evaluate_auto_script_approval(
@@ -2303,6 +2357,14 @@ class AutomationEngine:
             project = Project(self.root, slug)
             cur_state = S.resume_point(project) if S.pipeline(project) else "ready_to_upload"
 
+            # 3b. Research conflict review: human by default; the profile setting may resolve conflicts by excluding both claims
+            if cur_state == "researching" and not (res and res.state == "failed"):
+                auto = auto_resolve_research_conflicts(self.root, slug, profile, self.store, slot_id=sid)
+                if auto["resolved"]:
+                    self.store.update_slot(sid, reason=auto["reason"])
+                    res = resume(settings, slug, allow_paid=True, budget=max_video_budget)
+                    cur_state = S.resume_point(project) if S.pipeline(project) else "ready_to_upload"
+
             # Handle pipeline failure
             if cur_state == "failed" or (res and res.state == "failed"):
                 return self._handle_slot_failure(
@@ -2393,6 +2455,11 @@ class AutomationEngine:
                 return self._execute_slot_publish(profile, slot, slug, now_utc=now_utc)
 
             reason = f"Project '{slug}' at pipeline stage '{cur_state}'."
+            blockers = (project.read("coverage_matrix.json", None) or {}).get("blockers") if cur_state == "researching" else None
+            if blockers:
+                reason += " Research gate: " + "; ".join(blockers) + "."
+                if any("conflicting claim" in b for b in blockers) and not (profile.get("gates") or {}).get("auto_resolve_research_conflicts"):
+                    reason += " Waiting for human conflict review (Auto-Resolve Research Conflicts is off)."
             self.store.update_slot(sid, status="PRODUCTION_QUEUED", reason=reason)
             return {"slot_id": sid, "action": "progressed", "project": slug, "state": cur_state, "reason": reason}
 

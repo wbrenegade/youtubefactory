@@ -284,11 +284,13 @@ def set_section(settings: Settings, project: Project, edit_path: Path) -> dict[s
 
     from .checks import META
     from .evidence import _numbers
-    from .multipass import PROCEDURES, SPOKEN_ID_RE
+    from .multipass import SPOKEN_ID_RE
+    from .writer_modes import writer_setup
 
     edit = json.loads(edit_path.read_text(encoding="utf-8"))
     script = project.read("script.json")
     pack = project.evidence()
+    procedures = writer_setup(settings.root, project)["ctx"].procedures  # the labels this project's writer mode produces
     sec = next((s for s in script["sections"] if s["id"] == edit["section"]), None)
     if sec is None:
         raise ApprovalError(f"No section {edit['section']} in script.json")
@@ -296,8 +298,10 @@ def set_section(settings: Settings, project: Project, edit_path: Path) -> dict[s
     sents = []
     for i, st in enumerate(edit["sentences"], start=1):
         text, ids = st["text"].strip(), list(st.get("claim_ids", []))
-        if st.get("type") not in ("technical", "nontechnical") or st.get("procedure", "none") not in PROCEDURES:
-            errors.append(f"sentence {i}: bad type/procedure")
+        if st.get("type") not in ("technical", "nontechnical"):
+            errors.append(f"sentence {i}: bad type")
+        if st.get("procedure", "none") not in procedures:
+            errors.append(f"sentence {i}: procedure must be one of {list(procedures)}")
         if st.get("type") == "technical" and not ids:
             errors.append(f"sentence {i}: technical sentence needs claim ids")
         if st.get("type") == "nontechnical" and ids:
