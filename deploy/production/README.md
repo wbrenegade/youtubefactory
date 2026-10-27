@@ -8,7 +8,7 @@ There is no Google sign-in, no YouTube API quota and no Google review. Turn `FEA
 
 | What | Where | Notes |
 |---|---|---|
-| Server | Hetzner Cloud (CPX31: 4 vCPU, 8 GB) or DigitalOcean (4 vCPU / 8 GB) | Ubuntu 24.04. Add your SSH key and turn on the provider's backups. |
+| Server | Hostinger VPS KVM 2 (2 vCPU, 8 GB, the current server) or larger | Ubuntu 24.04 (the "Ubuntu 24.04 with Docker" template is fine). Add your SSH key, and turn on weekly backups or snapshots in hPanel. On KVM 2 one video renders at a time. |
 | Email sending | resend.com (free tier) | Add the domain `mail.facefree.studio`, then put the DNS records it shows into your registrar. Create an API key with "sending" access only. |
 | Payments | stripe.com | **Test mode first.** Keys stay in the server's `.env.production`. Never paste them in chat. |
 | AI + stock media | OpenAI (API key with a monthly budget limit set in the OpenAI dashboard), Pexels, Pixabay | The same kinds of keys the desktop uses. Create separate keys for the server. |
@@ -25,8 +25,10 @@ There is no Google sign-in, no YouTube API quota and no Google review. Turn `FEA
 ## Server setup (SSH in as root, once)
 
 ```bash
-apt-get update && apt-get install -y docker.io docker-compose-v2 git ufw
+docker --version || (apt-get update && apt-get install -y docker.io docker-compose-v2)   # the Docker template already has it
+apt-get install -y git ufw
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
+# if the hPanel firewall (VPS > Security > Firewall) is on, allow TCP 80 and 443 there too
 git clone <your private repo URL> /opt/facefree && cd /opt/facefree
 python3 deploy/production/setup_production.py --domain facefree.studio --admin-email YOUR_LOGIN_EMAIL
 nano deploy/production/.env.production     # replace every FILL_IN

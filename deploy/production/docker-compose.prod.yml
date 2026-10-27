@@ -54,10 +54,10 @@ services:
     <<: *app
     command: [ "python", "-m", "saas.bootstrap", "worker" ]
     environment: { YTF_ROLE: worker, HTTPS_PROXY: "http://egress-research:3128", HTTP_PROXY: "http://egress-research:3128" }
-    tmpfs: [ "/tmp:size=4g,mode=1777" ]               # FFmpeg scratch (ephemeral)
+    tmpfs: [ "/tmp:size=1g,mode=1777" ]               # tmpfs uses RAM: kept small (project files and renders live on the /work volume)
     volumes: [ "prod-work:/work" ]
-    mem_limit: 6g                                      # Kokoro narration + FFmpeg rendering
-    cpus: 3.0
+    mem_limit: 4g                                      # Kokoro narration + FFmpeg rendering (sized for an 8 GB / 2 vCPU server)
+    cpus: 1.8
     pids_limit: 256
     healthcheck: { test: [ "CMD", "python", "/app/deploy/healthcheck.py", "worker" ], interval: 30s }
 
@@ -74,7 +74,7 @@ services:
     volumes: [ "prod-pg:/var/lib/postgresql/data" ]
     networks: [ internal ]
     security_opt: [ "no-new-privileges:true" ]
-    mem_limit: 1g
+    mem_limit: 768m
     shm_size: 128m
     healthcheck: { test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ], interval: 5s, timeout: 3s, retries: 20 }
     restart: unless-stopped

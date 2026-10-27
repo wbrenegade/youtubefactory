@@ -81,7 +81,7 @@ def main() -> int:
         "PLATFORM_MAX_DAILY_SPEND_USD": old.get("PLATFORM_MAX_DAILY_SPEND_USD", "20"),
         "PLATFORM_MAX_TOTAL_SPEND_USD": old.get("PLATFORM_MAX_TOTAL_SPEND_USD", "100"),
         "PLATFORM_MAX_PAID_GENERATIONS_PER_DAY": old.get("PLATFORM_MAX_PAID_GENERATIONS_PER_DAY", "10"),
-        "BETA_MAX_USERS": old.get("BETA_MAX_USERS", "50"), "BETA_MAX_CONCURRENT_JOBS": "2", "BETA_MAX_DAILY_GENERATIONS": old.get("BETA_MAX_DAILY_GENERATIONS", "10"),
+        "BETA_MAX_USERS": old.get("BETA_MAX_USERS", "50"), "BETA_MAX_CONCURRENT_JOBS": "1", "BETA_MAX_DAILY_GENERATIONS": old.get("BETA_MAX_DAILY_GENERATIONS", "10"),
         "HTTPS_PROXY": "http://egress-proxy:3128", "HTTP_PROXY": "http://egress-proxy:3128", "NO_PROXY": "db,s3,localhost,127.0.0.1",
         "TRUSTED_PROXY_CIDRS": "172.31.0.10/32",   # the Caddy edge (fixed address); nothing else may set X-Forwarded-For
     }
