@@ -37,7 +37,7 @@ services:
   storage-init:
     <<: *app
     command: [ "python", "-m", "saas.tools.storage_init" ]
-    restart: "no"
+    restart: "on-failure:10"                            # SeaweedFS takes a few seconds to accept S3 requests on first boot
     environment: { STORAGE_PRIVACY_CHECK: "0" }
     mem_limit: 256m
 
