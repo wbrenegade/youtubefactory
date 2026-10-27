@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import tempfile
 import threading
 import time
@@ -455,8 +456,10 @@ class CreatorTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         _factory(self.root)
         self.jobs = backend.JobManager(self.root)
+        # The temp .env sets the $5 lifetime cap; a live YTF_MAX_SPEND_USD in the machine's environment would win over it.
+        env = {k: v for k, v in os.environ.items() if k != "YTF_MAX_SPEND_USD"}
         self.patches = [patch.object(backend, "ROOT", self.root), patch.object(backend, "jobs", self.jobs),
-                        patch.object(backend, "automation_engine", None)]
+                        patch.object(backend, "automation_engine", None), patch.dict(os.environ, env, clear=True)]
         for p in self.patches:
             p.start()
         self.client = TestClient(backend.app)

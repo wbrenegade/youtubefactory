@@ -243,6 +243,7 @@ def targeted_repair(settings: Settings, project: Project, *, spec_path: Path, al
     """Phase 3.2: one targeted paid call to repair open blockers; validated deterministically before saving."""
     from .llm import RunBudget
     from .repair import SYSTEM as REPAIR_SYSTEM, apply_repair, build_prompt, validate_repair
+    from .writer_modes import writer_setup
 
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     script = project.read("script.json")
@@ -255,8 +256,10 @@ def targeted_repair(settings: Settings, project: Project, *, spec_path: Path, al
     budget = RunBudget(cap_usd=run_cap)
     llm = LLMClient(settings, audit_dir=project.dir / "logs", role="script", allow_paid=allow_paid, run_budget=budget)
     progress(f"  repair model: {llm.label}  (repair cap ${run_cap:.2f}, lifetime ledger ${llm.ledger.total():.4f} of ${llm.s.max_spend_usd:.2f})")
-    prompt = build_prompt(script, pack, blockers, spec["rewrite_sections"], spec["sentence_edits"], spec["claim_ids"], spec["rules"], word_range)
-    validator = lambda d: validate_repair(d, script, pack, spec["rewrite_sections"], spec["sentence_edits"], spec["order_rules"], word_range, tuple(spec.get("procedure_sections", [])))  # noqa: E731
+    procedures = writer_setup(settings.root, project)["ctx"].procedures  # the labels this project's writer mode produces
+    prompt = build_prompt(script, pack, blockers, spec["rewrite_sections"], spec["sentence_edits"], spec["claim_ids"], spec["rules"], word_range, procedures)
+    validator = lambda d: validate_repair(d, script, pack, spec["rewrite_sections"], spec["sentence_edits"], spec["order_rules"], word_range,  # noqa: E731
+                                          tuple(spec.get("procedure_sections", [])), procedures)
     try:
         data = llm.generate_json(REPAIR_SYSTEM, prompt, purpose="p32:repair", max_tokens=int(spec.get("max_tokens", 5000)), validator=validator, repairs=1)
     finally:

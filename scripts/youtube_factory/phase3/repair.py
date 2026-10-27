@@ -52,7 +52,8 @@ def claims_block(pack: EvidencePack, ids: list[str]) -> str:
     return "\n".join(out)
 
 
-def validate_repair(data: Any, script: dict[str, Any], pack: EvidencePack, rewrite_sections: list[str], edit_ids: list[str], order_rules: list[dict[str, str]], word_range: tuple[int, int], procedure_sections: tuple[str, ...] = ()) -> list[str]:
+def validate_repair(data: Any, script: dict[str, Any], pack: EvidencePack, rewrite_sections: list[str], edit_ids: list[str], order_rules: list[dict[str, str]], word_range: tuple[int, int], procedure_sections: tuple[str, ...] = (),
+                    procedures: tuple[str, ...] = PROCEDURES) -> list[str]:
     if not isinstance(data, dict):
         return ['response must be {"sections": {...}, "sentence_edits": [...], "notes": "..."}']
     verified = {c.id for c in pack.verified_claims()}
@@ -93,8 +94,8 @@ def validate_repair(data: Any, script: dict[str, Any], pack: EvidencePack, rewri
             errors.append(f"{where}: nontechnical sentence must not cite claims")
         if any(c not in verified for c in ids):
             errors.append(f"{where}: cites non-verified ids {[c for c in ids if c not in verified]}")
-        if st.get("procedure", "none") not in PROCEDURES:
-            errors.append(f"{where}: procedure must be one of {list(PROCEDURES)}")
+        if st.get("procedure", "none") not in procedures:
+            errors.append(f"{where}: procedure must be one of {list(procedures)}")
         if SPOKEN_ID_RE.search(text) or META.search(text) or re.search(r"\b(evidence|verified|supplied)\b", text, re.I):
             errors.append(f"{where}: viewer-facing text mentions the evidence system or ids: {text[:70]!r}")
         if re.search(r"\b(between )?50 (through|to|and) 100\b", text) or re.search(r"\b50\b.*\b100\b.*\b(unclear|classif|interpret|gray|grey|borderline)", text, re.I):
@@ -151,7 +152,9 @@ def apply_repair(script: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]
     return out
 
 
-def build_prompt(script: dict[str, Any], pack: EvidencePack, blockers: list[str], rewrite_sections: list[str], edit_ids: list[str], claim_ids: list[str], rules: list[str], word_range: tuple[int, int]) -> str:
+def build_prompt(script: dict[str, Any], pack: EvidencePack, blockers: list[str], rewrite_sections: list[str], edit_ids: list[str], claim_ids: list[str], rules: list[str], word_range: tuple[int, int],
+                 procedures: tuple[str, ...] = PROCEDURES) -> str:
+    labels = "|".join(procedures)
     return f"""CURRENT SCRIPT (sentence id, type, cited claims, procedure tag, text):
 {tagged_listing(script)}
 
@@ -167,6 +170,6 @@ REPAIR RULES:
 TASK: rewrite ONLY sections {rewrite_sections} (full replacement sentence lists) and handle ONLY sentences {edit_ids} (delete or replace).
 Leave every other sentence unchanged. Keep the total narration within {word_range[0]}-{word_range[1]} words.
 Return JSON:
-{{"sections": {{{', '.join(f'"{s}": [{{"text": "...", "type": "technical|nontechnical", "claim_ids": ["C.."], "procedure": "none|key_off|engine_running"}}]' for s in rewrite_sections)}}},
+{{"sections": {{{', '.join(f'"{s}": [{{"text": "...", "type": "technical|nontechnical", "claim_ids": ["C.."], "procedure": "{labels}"}}]' for s in rewrite_sections)}}},
  "sentence_edits": [{{"id": "s4.2.2", "action": "delete|replace", "replacement": {{"text": "...", "type": "...", "claim_ids": [], "procedure": "none"}}}}],
  "notes": "one line per change"}}"""

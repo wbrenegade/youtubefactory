@@ -15,7 +15,7 @@ from test_phase31 import T, pack_fixture, scene_with  # noqa: E402
 
 from scripts.youtube_factory.phase3 import checks  # noqa: E402
 from scripts.youtube_factory.phase3.onscreen import apply_cards, caption_chunks, headline_for  # noqa: E402
-from scripts.youtube_factory.phase3.repair import apply_repair, validate_repair  # noqa: E402
+from scripts.youtube_factory.phase3.repair import apply_repair, build_prompt, validate_repair  # noqa: E402
 
 ORDER = [{"before": "C2", "label_before": "wait", "after": "C1", "label_after": "connect", "source": "test"}]
 
@@ -51,6 +51,15 @@ class RepairValidatorTests(unittest.TestCase):
         errors = " | ".join(validate_repair(bad, self.script, self.pack, ["s1"], ["s2.1.1"], ORDER, (1, 500), ("s1",)))
         for needle in ("evidence system", "between 50 and 100", "appears before", "numbers"):
             self.assertIn(needle, errors)
+
+    def test_procedure_labels_follow_the_writer_mode(self):
+        from scripts.youtube_factory.phase3.writer_modes import DIAG_PROCEDURES
+        diag = self.good()
+        diag["sections"]["s1"][0]["procedure"] = "professional_test"
+        self.assertTrue(any("procedure must be one of" in e for e in validate_repair(diag, self.script, self.pack, ["s1"], ["s2.1.1"], ORDER, (1, 500), ("s1",))))
+        self.assertEqual(validate_repair(diag, self.script, self.pack, ["s1"], ["s2.1.1"], ORDER, (1, 500), ("s1",), DIAG_PROCEDURES), [])
+        prompt = build_prompt(self.script, self.pack, [], ["s1"], [], [], [], (1, 500), DIAG_PROCEDURES)
+        self.assertIn("professional_test", prompt)
 
     def test_requires_exact_edit_coverage(self):
         bad = self.good()
