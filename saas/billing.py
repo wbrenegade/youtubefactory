@@ -149,6 +149,8 @@ def can_generate_video(s: Session, platform: Platform, workspace_id: str) -> Dec
     ent = entitlements(platform, sub)
     if credits_used(s, workspace_id, period_key(sub, platform.now())) >= int(ent.limits["videos_per_month"]):
         return Decision(False, "You have used all video credits for this billing period.", "CREDITS")
+    if workspace_spend_capped(s, platform, workspace_id):
+        return Decision(False, "This workspace has reached its spending limit for this billing period. Contact support if you need more.", "SPEND_CAP")
     cap = platform.settings.beta_max_daily_generations
     if cap and generations_started_today(s, platform) >= cap:
         return Decision(False, "The private beta has reached today's video limit. Please try again tomorrow.", "BETA_DAILY_CAP")
@@ -169,17 +171,34 @@ def paid_generations_today(s: Session, platform: Platform) -> int:
                                                                                    UsageLedger.created_at >= _day_start(platform))) or 0)
 
 
-def _cost_rows(s: Session, since: datetime | None) -> list[UsageLedger]:
+def _cost_rows(s: Session, since: datetime | None, workspace_id: str | None = None) -> list[UsageLedger]:
     q = select(UsageLedger).where(UsageLedger.event_type == "PLATFORM_COST")
     if since is not None:
         q = q.where(UsageLedger.created_at >= since)
+    if workspace_id is not None:
+        q = q.where(UsageLedger.workspace_id == workspace_id)
     return list(s.scalars(q))
 
 
-def conservative_spend(s: Session, platform: Platform, since: datetime | None) -> float:
+def conservative_spend(s: Session, platform: Platform, since: datetime | None, workspace_id: str | None = None) -> float:
     """For GUARDS only: an unknown cost counts as the per-video maximum (fail closed). Reports never use this number."""
     cap = float(platform.settings.platform_max_cost_per_video_usd)
-    return round(sum((r.cost_usd if r.cost_usd is not None else cap) for r in _cost_rows(s, since)), 6)
+    return round(sum((r.cost_usd if r.cost_usd is not None else cap) for r in _cost_rows(s, since, workspace_id)), 6)
+
+
+def _period_start(sub: Subscription, now: datetime) -> datetime:
+    start = _aware(sub.current_period_start)
+    if start and sub.status not in ("trialing",):
+        return start
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)   # same calendar month as period_key()
+
+
+def workspace_spend_capped(s: Session, platform: Platform, workspace_id: str) -> bool:
+    """Per-customer provider-cost cap for the billing period (plan limit max_spend_usd_per_month; absent or 0 = no extra cap).
+    Fail closed like the platform guards: an unknown cost counts as the per-video maximum."""
+    sub = subscription_for(s, workspace_id)
+    limit = float(entitlements(platform, sub).limits.get("max_spend_usd_per_month") or 0)
+    return bool(limit) and conservative_spend(s, platform, _period_start(sub, platform.now()), workspace_id) >= limit
 
 
 def ai_image_spend(s: Session, platform: Platform, since: datetime | None) -> float:
@@ -208,6 +227,8 @@ def paid_work_blocked(s: Session, platform: Platform, job: GenerationJob | None 
         return "daily paid generation cap reached"
     if ai_image_spend(s, platform, today) >= st.platform_max_ai_image_spend_per_day_usd:
         return "daily AI image spend cap reached"
+    if job is not None and workspace_spend_capped(s, platform, job.workspace_id):
+        return "workspace spend cap for this billing period reached"
     return None
 
 

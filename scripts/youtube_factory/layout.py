@@ -70,6 +70,15 @@ FALLBACK_FILES = {
     "body_semibold": Path("C:/Windows/Fonts/arialbd.ttf"),
     "mono": Path("C:/Windows/Fonts/consola.ttf"),
 }
+# Linux servers (SaaS image: fonts-liberation2 + fonts-dejavu-core). Liberation Sans/Mono match Arial/Consolas metrics.
+_LIB, _DJV = "/usr/share/fonts/truetype/liberation2/", "/usr/share/fonts/truetype/dejavu/"
+LINUX_FILES = {
+    "display": [Path(_LIB + "LiberationSans-Bold.ttf"), Path(_DJV + "DejaVuSans-Bold.ttf")],
+    "body": [Path(_LIB + "LiberationSans-Regular.ttf"), Path(_DJV + "DejaVuSans.ttf")],
+    "body_bold": [Path(_LIB + "LiberationSans-Bold.ttf"), Path(_DJV + "DejaVuSans-Bold.ttf")],
+    "body_semibold": [Path(_LIB + "LiberationSans-Bold.ttf"), Path(_DJV + "DejaVuSans-Bold.ttf")],
+    "mono": [Path(_LIB + "LiberationMono-Bold.ttf"), Path(_DJV + "DejaVuSansMono-Bold.ttf")],
+}
 _FONT_CACHE: dict[tuple[str, int, str], ImageFont.FreeTypeFont] = {}
 
 
@@ -80,7 +89,7 @@ def font(family: str, size: int, variation: str = "Bold") -> ImageFont.FreeTypeF
     cached = _FONT_CACHE.get(key)
     if cached is not None:
         return cached
-    path = FONT_FILES[family] if FONT_FILES[family].exists() else FALLBACK_FILES[family]
+    path = next((p for p in (FONT_FILES[family], FALLBACK_FILES[family], *LINUX_FILES[family]) if p.exists()), FALLBACK_FILES[family])
     loaded = ImageFont.truetype(str(path), size=size)
     if family == "display" and path == FONT_FILES["display"]:
         try:

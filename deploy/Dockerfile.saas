@@ -10,10 +10,21 @@ RUN npm ci --no-audit --no-fund
 COPY ui/frontend/ ./
 RUN npm run build
 
+# Kokoro-82M narration model (Apache-2.0), pinned by SHA-256 (the same files the desktop app uses).
+FROM python:3.13-slim-bookworm AS models
+RUN python -c "import hashlib, urllib.request; \
+base = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/'; \
+pins = {'kokoro-v1.0.onnx': '7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5', \
+        'voices-v1.0.bin': 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d'}; \
+import os; os.makedirs('/models', exist_ok=True); \
+[urllib.request.urlretrieve(base + n, '/models/' + n) for n in pins]; \
+bad = [n for n, h in pins.items() if hashlib.sha256(open('/models/' + n, 'rb').read()).hexdigest() != h]; \
+assert not bad, f'checksum mismatch: {bad}'"
+
 FROM python:3.13-slim-bookworm
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_MODE=saas HOME=/tmp XDG_CACHE_HOME=/tmp/.cache MPLCONFIGDIR=/tmp/.mpl \
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_MODE=saas YTF_KOKORO_DIR=/app/models/kokoro HOME=/tmp XDG_CACHE_HOME=/tmp/.cache MPLCONFIGDIR=/tmp/.mpl \
     PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-liberation2 libfribidi0 libharfbuzz0b && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin ytf \
     && mkdir -p /work && chown 10001:10001 /work   # a new volume mounted here inherits this ownership (the only writable app path)
 WORKDIR /app
@@ -32,6 +43,7 @@ COPY --chown=root:root data/visual_policy.json data/source_policy.json data/safe
 COPY --chown=root:root deploy/healthcheck.py ./deploy/healthcheck.py
 COPY --chown=root:root deploy/egress_proxy/proxy.py ./deploy/egress_proxy/proxy.py
 COPY --from=frontend --chown=root:root /src/ui/frontend/dist ./ui/frontend/dist
+COPY --from=models --chown=root:root /models ./models/kokoro
 # Application code is owned by root and not writable by the runtime user.
 USER 10001:10001
 EXPOSE 18080

@@ -34,6 +34,8 @@ def main(argv: list[str]) -> int:
     r.add_argument("invite_id")
     sp.add_parser("pause-scheduler")
     sp.add_parser("resume-scheduler")
+    u = sp.add_parser("approve-user", help="activate a waitlisted (pending approval) account, e.g. the operator's own first login")
+    u.add_argument("--email", required=True)
     d = sp.add_parser("delete-account", help="operator removal of a beta/test account: its workspace is purged NOW (staging only)")
     d.add_argument("--email", required=True)
     d.add_argument("--confirm", action="store_true")
@@ -59,6 +61,16 @@ def main(argv: list[str]) -> int:
                 print(f"Refusing: {exc}", file=sys.stderr)
                 return 2
             print(json.dumps(out))
+        elif a.cmd == "approve-user":
+            from saas.models import User
+
+            user = s.scalar(select(User).where(User.email == a.email.strip().lower()))
+            if user is None or user.status != "pending_approval":
+                print("Refusing: no account with that email is waiting for approval.", file=sys.stderr)
+                return 2
+            user.status = "active"
+            audit(s, "admin.user_approved", target_type="user", target_id=user.id, details={"via": "cli"})
+            print(json.dumps({"id": user.id, "status": user.status}))
         elif a.cmd == "revoke-invite":
             inv = revoke_invite(s, platform, a.invite_id, None)
             print(json.dumps({"id": inv.id, "revokedAt": str(inv.revoked_at)}))

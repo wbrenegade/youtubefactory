@@ -22,8 +22,8 @@ from sqlalchemy.orm import Session
 from .models import Asset
 from .security import sign_url_params
 
-KEY_RE = re.compile(r"^ws/[0-9a-f-]{36}/(video|thumbnail|narration|image|upload|working)/[0-9a-f-]{36}\.(mp4|png|jpg|webp|wav|json)$")
-KINDS = ("video", "thumbnail", "narration", "image", "upload", "working")
+KEY_RE = re.compile(r"^ws/[0-9a-f-]{36}/(video|thumbnail|narration|image|upload|working|metadata)/[0-9a-f-]{36}\.(mp4|png|jpg|webp|wav|json)$")
+KINDS = ("video", "thumbnail", "narration", "image", "upload", "working", "metadata")
 
 
 def make_key(workspace_id: str, kind: str, ext: str) -> str:
@@ -86,7 +86,7 @@ class LocalStorageBackend:
         shutil.rmtree(base, ignore_errors=True)
         return n
 
-    def presigned_get(self, key: str, ttl: int) -> str | None:
+    def presigned_get(self, key: str, ttl: int, download_name: str | None = None) -> str | None:
         return None   # local backend streams through the authorized API instead
 
 
@@ -157,9 +157,12 @@ class S3CompatibleStorageBackend:
                 return n
             token = res.get("NextContinuationToken")
 
-    def presigned_get(self, key: str, ttl: int) -> str:
+    def presigned_get(self, key: str, ttl: int, download_name: str | None = None) -> str:
         check_key(key)
-        return self.presign_client.generate_presigned_url("get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=int(ttl))
+        params = {"Bucket": self.bucket, "Key": key}
+        if download_name:
+            params["ResponseContentDisposition"] = attachment_header(download_name)
+        return self.presign_client.generate_presigned_url("get_object", Params=params, ExpiresIn=int(ttl))
 
     def anonymous_url(self, key: str) -> str:
         if self.endpoint:
@@ -222,17 +225,28 @@ def store_file(s: Session, storage: Any, *, workspace_id: str, kind: str, src: P
     return a
 
 
-def signed_url(settings: Any, storage: Any, asset: Asset, *, now: float | None = None) -> str:
+def safe_download_name(name: str | None) -> str:
+    """Filename for a 'Save as' download: ASCII letters, digits, dot, dash and underscore only (no paths, quotes or header tricks)."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", name or "").strip("-._")[:100] or "facefree"
+
+
+def attachment_header(name: str | None) -> str:
+    return f'attachment; filename="{safe_download_name(name)}"'
+
+
+def signed_url(settings: Any, storage: Any, asset: Asset, *, now: float | None = None, download_name: str | None = None) -> str:
     """Short-lived URL. S3: provider presigned URL (key includes the workspace prefix). Local: API URL with an HMAC bound to
-    the asset AND workspace; the download endpoint re-checks both against the database."""
+    the asset AND workspace; the download endpoint re-checks both against the database. download_name makes the browser save
+    the file instead of playing it; it only changes the filename, so it is not part of the signature."""
     ttl = int(settings.signed_url_ttl_seconds)
     check_key(asset.storage_key, asset.workspace_id)
-    url = storage.presigned_get(asset.storage_key, ttl)
+    url = storage.presigned_get(asset.storage_key, ttl, download_name) if download_name else storage.presigned_get(asset.storage_key, ttl)
     if url:
         return url
     exp = int((now if now is not None else time.time()) + ttl)
     sig = sign_url_params(settings.signing_secret, asset_id=asset.id, workspace_id=asset.workspace_id, expires=exp)
-    return f"/api/files/{asset.id}?ws={asset.workspace_id}&exp={exp}&sig={sig}"
+    dl = f"&dl={safe_download_name(download_name)}" if download_name else ""
+    return f"/api/files/{asset.id}?ws={asset.workspace_id}&exp={exp}&sig={sig}{dl}"
 
 
 def storage_bytes_for(s: Session, workspace_id: str) -> int:

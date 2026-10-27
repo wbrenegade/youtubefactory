@@ -66,3 +66,7 @@ ui/frontend/dist/
 
 # review artifact
 REPO_FILE_LIST.txt
+
+# Production server (generated secrets and runtime config: never commit)
+deploy/production/.env.production
+deploy/production/runtime/

@@ -1,0 +1,158 @@
+# FaceFree PRODUCTION, single server (download-only public beta). Adapted from the Phase 17 staging stack.
+#
+#   python3 deploy/production/setup_production.py --domain facefree.studio --admin-email you@example.com   # once
+#   (edit deploy/production/.env.production: fill in every FILL_IN value)
+#   docker compose -f deploy/production/docker-compose.prod.yml --env-file deploy/production/.env.production up -d --build
+#
+# Public ports: 80 and 443 on the Caddy edge only (automatic HTTPS for <DOMAIN>, www.<DOMAIN> and files.<DOMAIN>).
+# Networks: "internal" has NO route to the internet. The app reaches it only through egress proxies: a strict allowlist for
+# web/scheduler, and "any public HTTPS host" for the worker (research sources), both refusing private and metadata addresses.
+name: facefree-prod
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ "ALL" ]
+  security_opt: [ "no-new-privileges:true" ]
+  user: "10001:10001"
+  restart: unless-stopped
+
+x-app: &app
+  <<: *hardened
+  image: facefree-saas:prod
+  env_file: [ ".env.production" ]
+  networks: [ internal ]
+  tmpfs: [ "/tmp:size=256m,mode=1777" ]
+  depends_on:
+    db: { condition: service_healthy }
+    s3: { condition: service_started }
+
+services:
+  migrate:
+    <<: *app
+    build: { context: ../.., dockerfile: deploy/Dockerfile.saas }
+    command: [ "python", "-m", "saas.bootstrap", "migrate" ]
+    restart: "no"
+    mem_limit: 512m
+
+  storage-init:
+    <<: *app
+    command: [ "python", "-m", "saas.tools.storage_init" ]
+    restart: "no"
+    environment: { STORAGE_PRIVACY_CHECK: "0" }
+    mem_limit: 256m
+
+  web:
+    <<: *app
+    command: [ "python", "-m", "saas.bootstrap", "web" ]
+    environment: { PORT: "8080", YTF_ROLE: web }
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck: { test: [ "CMD", "python", "/app/deploy/healthcheck.py", "web" ], interval: 15s, timeout: 5s, retries: 5 }
+
+  worker:
+    <<: *app
+    command: [ "python", "-m", "saas.bootstrap", "worker" ]
+    environment: { YTF_ROLE: worker, HTTPS_PROXY: "http://egress-research:3128", HTTP_PROXY: "http://egress-research:3128" }
+    tmpfs: [ "/tmp:size=4g,mode=1777" ]               # FFmpeg scratch (ephemeral)
+    volumes: [ "prod-work:/work" ]
+    mem_limit: 6g                                      # Kokoro narration + FFmpeg rendering
+    cpus: 3.0
+    pids_limit: 256
+    healthcheck: { test: [ "CMD", "python", "/app/deploy/healthcheck.py", "worker" ], interval: 30s }
+
+  scheduler:
+    <<: *app
+    command: [ "python", "-m", "saas.bootstrap", "scheduler" ]
+    environment: { YTF_ROLE: scheduler }
+    mem_limit: 384m
+    healthcheck: { test: [ "CMD", "python", "/app/deploy/healthcheck.py", "scheduler" ], interval: 30s }
+
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: "${POSTGRES_USER}", POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: "${POSTGRES_DB}" }
+    volumes: [ "prod-pg:/var/lib/postgresql/data" ]
+    networks: [ internal ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 1g
+    shm_size: 128m
+    healthcheck: { test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ], interval: 5s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+
+  backup:                                             # database dump every 6 h, last 28 kept (copy them off the server too: see README)
+    image: postgres:16-alpine
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}", PGUSER: "${POSTGRES_USER}", PGDATABASE: "${POSTGRES_DB}", PGHOST: db, BACKUP_INTERVAL_SECONDS: "21600", KEEP: "28" }
+    command: [ "sh", "-c", "while true; do ts=$$(date -u +%Y%m%dT%H%M%SZ); pg_dump -Fc -f /backups/facefree-$$ts.dump && echo backup facefree-$$ts.dump; ls -1t /backups/facefree-*.dump | tail -n +$$((KEEP+1)) | xargs -r rm -f; sleep $$BACKUP_INTERVAL_SECONDS; done" ]
+    volumes: [ "prod-backups:/backups" ]
+    networks: [ internal ]
+    depends_on: { db: { condition: service_healthy } }
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  s3:                                                 # SeaweedFS S3: private bucket, the app identity only, anonymous denied
+    image: chrislusf/seaweedfs:3.80
+    command: [ "server", "-dir=/data", "-ip=s3", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=100",
+               "-master.volumeSizeLimitMB=1024" ]
+    volumes: [ "prod-s3:/data", "./runtime/s3.json:/etc/seaweedfs/s3.json:ro" ]
+    networks: [ internal ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 768m
+    restart: unless-stopped
+
+  egress-proxy:                                       # web + scheduler: named services only
+    image: python:3.13-slim-bookworm
+    command: [ "python", "/proxy/proxy.py" ]
+    environment:
+      EGRESS_ALLOWLIST: "api.stripe.com,api.resend.com,api.postmarkapp.com,api.sendgrid.com"
+    volumes: [ "../egress_proxy:/proxy:ro" ]
+    networks: [ internal, egress ]
+    read_only: true
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
+    user: "65534:65534"
+    mem_limit: 128m
+    restart: unless-stopped
+
+  egress-research:                                    # worker: AI providers, stock media and research sources (any PUBLIC host, 443 only)
+    image: python:3.13-slim-bookworm
+    command: [ "python", "/proxy/proxy.py" ]
+    environment: { EGRESS_ALLOWLIST: "*" }
+    volumes: [ "../egress_proxy:/proxy:ro" ]
+    networks: [ internal, egress ]
+    read_only: true
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
+    user: "65534:65534"
+    mem_limit: 128m
+    restart: unless-stopped
+
+  edge:                                               # automatic HTTPS (Let's Encrypt) + real client IP
+    image: caddy:2.8.4-alpine
+    command: [ "caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile" ]
+    environment: { DOMAIN: "${DOMAIN}", XDG_DATA_HOME: /data, XDG_CONFIG_HOME: /config }
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro", "prod-caddy-data:/data", "prod-caddy-config:/config" ]
+    ports: [ "80:80", "443:443", "443:443/udp" ]
+    networks:
+      internal: { ipv4_address: 172.31.0.10 }      # the ONLY address the app trusts for X-Forwarded-For
+      edge: {}
+    cap_drop: [ "ALL" ]
+    cap_add: [ "NET_BIND_SERVICE" ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 256m
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true
+    ipam: { config: [ { subnet: 172.31.0.0/24, ip_range: 172.31.0.128/25 } ] }
+  egress: {}
+  edge: {}
+
+volumes:
+  prod-pg: {}
+  prod-s3: {}
+  prod-work: {}
+  prod-backups: {}
+  prod-caddy-data: {}
+  prod-caddy-config: {}

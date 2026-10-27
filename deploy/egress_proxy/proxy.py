@@ -3,7 +3,8 @@
 The web / worker / scheduler containers sit on an INTERNAL docker network with no route to the internet. Their only way out is this
 proxy (HTTPS_PROXY=http://egress-proxy:3128), which:
   * accepts only CONNECT to port 443 (TLS end to end; the proxy never sees content),
-  * allows only host names on EGRESS_ALLOWLIST (exact names or ".suffix" entries),
+  * allows only host names on EGRESS_ALLOWLIST (exact names or ".suffix" entries; "*" = any public host name, used by the worker
+    for research sources; the public-address checks below still apply),
   * resolves the name ITSELF and refuses if ANY address is loopback, private (RFC 1918 / ULA), link-local, cloud metadata
     (169.254.169.254, fd00:ec2::254), CGNAT, multicast, reserved or unspecified,
   * connects to the exact address it validated (no second lookup -> no DNS-rebinding window),
@@ -44,6 +45,8 @@ def host_allowed(host: str, allowlist: list[str]) -> bool:
         pass
     for entry in allowlist:
         e = entry.strip().lower()
+        if e == "*":
+            return True
         if e.startswith(".") and (h.endswith(e) and len(h) > len(e)):
             return True
         if h == e:

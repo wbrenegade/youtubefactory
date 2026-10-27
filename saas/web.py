@@ -34,7 +34,7 @@ from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, Channel,
                      EmailOutbox)
 from .platform import Platform, audit
 from .security import redact, safe_display_name, sniff_upload, verify_url_params
-from .storage import signed_url, storage_bytes_for, store_bytes
+from .storage import attachment_header, safe_download_name, signed_url, storage_bytes_for, store_bytes
 from .tenancy import TenantContext, get_owned, list_owned
 
 log = logging.getLogger("ytf.saas.web")
@@ -178,7 +178,8 @@ def create_app(platform: Platform) -> FastAPI:
                   "limits": p["limits"], "features": p["features"], "checkoutAvailable": bool(platform.settings.stripe_prices.get(p["key"]))}
                  for p in platform.plans.values()]
         m = platform.maintenance(s)
-        return {"banner": platform.settings.banner(), "plans": plans, "signupMode": platform.signup_mode(s), "flags": platform.flags(s),
+        legal = {"operatorName": platform.settings.operator_name, "supportEmail": platform.settings.support_email}
+        return {"banner": platform.settings.banner(), "plans": plans, "signupMode": platform.signup_mode(s), "flags": platform.flags(s), "legal": legal,
                 "maintenance": {"enabled": bool(m.get("enabled")), "message": m.get("message") or ""}}
 
     # ---------------------------------------------------------------- auth
@@ -402,6 +403,50 @@ def create_app(platform: Platform) -> FastAPI:
     def video(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         return video_json(s, get_owned(s, Video, video_id, ctx))
 
+    UPLOAD_STEPS = ["Open YouTube Studio (studio.youtube.com) on the channel you want and click Create, then Upload videos.",
+                    "Choose the downloaded MP4. While it uploads, paste the title and the description below.",
+                    "Under Thumbnail, click Upload file and choose the downloaded thumbnail.",
+                    "Set the audience and, under Altered content, choose Yes: the narration and some visuals are AI-made.",
+                    "Pick Private, Unlisted, Public or a scheduled time, then click Save or Publish."]
+
+    def package_metadata(s: Session, v: Video) -> dict[str, Any]:
+        """The factory's metadata.json for this video (title options, description with chapters and sources, tags); {} if none."""
+        a = s.scalar(select(Asset).where(Asset.workspace_id == v.workspace_id, Asset.video_id == v.id, Asset.kind == "metadata",
+                                         Asset.deleted_at.is_(None)).order_by(Asset.created_at.desc()).limit(1))
+        if a is None:
+            return {}
+        fh = platform.storage.open(a.storage_key)
+        try:
+            data = json.loads(fh.read(1 << 20).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return {}
+        finally:
+            fh.close()
+        return data if isinstance(data, dict) else {}
+
+    @r.get("/videos/{video_id}/package")
+    def video_package(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Everything needed to upload the video by hand: no YouTube connection, quota or Google review involved."""
+        v = get_owned(s, Video, video_id, ctx)
+        if v.status not in ("ready", "published") or v.accepted_at is None:
+            raise HTTPException(status_code=409, detail="Approve the video first: watch it, then click Approve video.")
+        meta = package_metadata(s, v)
+        titles = [str(t) for t in meta.get("titles") or [] if str(t).strip()]
+        pick = (meta.get("selected") or {}).get("title", 0)
+        title = (titles[pick] if isinstance(pick, int) and 0 <= pick < len(titles) else titles[0] if titles else v.title or "Untitled")[:100]
+        description = str(meta.get("description_full") or meta.get("description") or "")[:5000]
+        tags = [str(t)[:60] for t in meta.get("tags") or [] if str(t).strip()][:30]
+        name = safe_download_name((v.title or title)[:80])
+
+        def url(asset_id: str | None, ext: str) -> str | None:
+            a = s.get(Asset, asset_id) if asset_id else None
+            if a is None or a.workspace_id != v.workspace_id or a.deleted_at is not None:
+                return None
+            return signed_url(platform.settings, platform.storage, a, now=platform.now().timestamp(), download_name=f"{name}{ext}")
+        return {"id": v.id, "title": title, "titleOptions": titles[:5], "description": description, "tags": tags,
+                "videoDownloadUrl": url(v.video_asset_id, ".mp4"), "thumbnailDownloadUrl": url(v.thumbnail_asset_id, ".png"),
+                "durationSeconds": v.duration_seconds, "containsSyntheticMedia": True, "steps": UPLOAD_STEPS}
+
     @r.post("/videos/{video_id}/approve")
     def approve(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         v = get_owned(s, Video, video_id, ctx)
@@ -467,7 +512,8 @@ def create_app(platform: Platform) -> FastAPI:
         return PB.attempt_json(PB.cancel_attempt(s, platform, ctx, attempt_id))
 
     @r.get("/files/{asset_id}")
-    def file(asset_id: str, ws: str = Query(max_length=40), exp: int = Query(), sig: str = Query(max_length=128), s: Session = Depends(db, scope="function")):
+    def file(asset_id: str, ws: str = Query(max_length=40), exp: int = Query(), sig: str = Query(max_length=128), dl: str | None = Query(default=None, max_length=120),
+             s: Session = Depends(db, scope="function")):
         if not verify_url_params(platform.settings.signing_secret, asset_id=asset_id, workspace_id=ws, expires=exp, sig=sig, now=platform.now().timestamp()):
             raise HTTPException(status_code=403, detail="This link expired.")
         a = s.get(Asset, asset_id)
@@ -482,7 +528,7 @@ def create_app(platform: Platform) -> FastAPI:
                 fh.close()
 
         return StreamingResponse(chunks(), media_type=a.content_type,
-                                 headers={"Cache-Control": "private, max-age=60", "Content-Disposition": "inline"})
+                                 headers={"Cache-Control": "private, max-age=60", "Content-Disposition": attachment_header(dl) if dl else "inline"})
 
     @r.post("/uploads", status_code=201)
     async def upload(request: Request, kind: str = Query(default="image", max_length=16), ctx: TenantContext = Depends(ctx_dep)) -> dict[str, Any]:
@@ -515,13 +561,19 @@ def create_app(platform: Platform) -> FastAPI:
     def channels(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
         return [channel_json(c) for c in list_owned(s, Channel, ctx, order_by=Channel.created_at)]
 
+    def require_youtube_connect(s: Session) -> None:
+        if not platform.flag(s, "youtube_connect") or (platform.settings.is_production and YT.is_mock(platform)):
+            raise HTTPException(status_code=403, detail="Connecting YouTube is not available yet. Download your videos and upload them in YouTube Studio.")
+
     @r.post("/channels/connect")
     def connect(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        require_youtube_connect(s)
         rate("oauth_start", ctx.user_id)
         return {"authUrl": YT.start_connect(s, platform, ctx)}
 
     @r.post("/channels/{channel_id}/reconnect")
     def reconnect(channel_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        require_youtube_connect(s)
         rate("oauth_start", ctx.user_id)
         return {"authUrl": YT.start_connect(s, platform, ctx, reconnect_channel_id=channel_id)}
 
@@ -849,6 +901,7 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=409, detail="This user is not waiting for approval.")
         u.status = "active"
         audit(s, "admin.user_approved", actor=ctx.user_id, target_type="user", target_id=u.id)
+        EM.send_account_approved(s, platform, u, f"{platform.settings.public_base_url}/login")
         return {"id": u.id, "status": u.status}
 
     class InviteIn(BaseModel):

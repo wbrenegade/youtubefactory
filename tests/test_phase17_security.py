@@ -168,6 +168,11 @@ class EgressAndToolingTests(unittest.TestCase):
         }
         for label, (host, port, ips) in denied.items():
             self.assertFalse(px.decide(host, port, ips, allow)[0], label)
+        # "*" (any public host name, research sources): every address, port and literal check still applies
+        self.assertTrue(px.decide("example.com", 443, ["93.184.216.34"], ["*"])[0])
+        for label, (host, port, ips) in denied.items():
+            if label not in ("not on allowlist", "suffix trick", "bare suffix"):
+                self.assertFalse(px.decide(host, port, ips, ["*"])[0], f"* {label}")
 
     def test_ffmpeg_guard_inserts_the_protocol_whitelist_before_every_input(self) -> None:
         guard = (ROOT / "deploy/bin/ffmpeg").read_text(encoding="utf-8")

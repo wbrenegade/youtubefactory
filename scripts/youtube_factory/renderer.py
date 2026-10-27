@@ -50,14 +50,20 @@ class FontBook:
             "regular": [
                 Path("C:/Windows/Fonts/segoeui.ttf"),
                 Path("C:/Windows/Fonts/arial.ttf"),
+                Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"),
+                Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
             ],
             "bold": [
                 Path("C:/Windows/Fonts/segoeuib.ttf"),
                 Path("C:/Windows/Fonts/arialbd.ttf"),
+                Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
+                Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
             ],
             "mono": [
                 Path("C:/Windows/Fonts/consolab.ttf"),
                 Path("C:/Windows/Fonts/consola.ttf"),
+                Path("/usr/share/fonts/truetype/liberation2/LiberationMono-Bold.ttf"),
+                Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"),
             ],
         }[style]
 

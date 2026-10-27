@@ -1,0 +1,33 @@
+# FaceFree production edge: automatic HTTPS for {$DOMAIN}. X-Forwarded-For is OVERWRITTEN with the real peer address
+# (a client-supplied header is never passed on); the app trusts it only from this container (TRUSTED_PROXY_CIDRS=172.31.0.10/32).
+{
+	admin off
+}
+
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 26MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy web:8080 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+# Presigned download links (private bucket; every URL is signed and expires). Host is passed through unchanged: the S3 signature includes it.
+files.{$DOMAIN} {
+	@get method GET HEAD
+	handle @get {
+		reverse_proxy s3:8333
+	}
+	respond 405
+}

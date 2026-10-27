@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Check, Film, Home, Library, LoaderCircle, LogOut, Radio, Settings, ShieldCheck, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, Settings, ShieldCheck, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { PlanCards, useConfig } from './root'
 
@@ -11,18 +11,23 @@ function useData<T = AnyRecord>(path: string, pollMs = 0) {
   return { data, error, reload: load }
 }
 
+/** false in download-only mode: no YouTube sign-in; customers download the video and upload it in YouTube Studio. */
+const useYouTubeConnect = () => useConfig()?.flags?.youtube_connect !== false
+
 const DOMAINS: [string, string][] = [['general_education', 'General education'], ['automotive', 'Automotive'], ['technology', 'Technology'], ['science', 'Science'],
   ['history', 'History'], ['home_repair', 'Home repair'], ['personal_finance', 'Personal finance']]
 
 export function CustomerApp() {
   const navigate = useNavigate()
   const me = useData<AnyRecord>('/api/auth/me')
+  const yt = useYouTubeConnect()
   useEffect(() => { if (me.error && /log in|401/i.test(me.error)) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`) }, [me.error])
   if (!me.data) return <div className="saas-loading"><LoaderCircle className="spin" size={18} /> Loading…</div>
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined); navigate('/login') }
-  const nav: [string, string, any][] = [['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/automation', 'Automation', CalendarClock],
-    ['/app/analytics', 'Analytics', BarChart3], ['/app/channels', 'Channels', Radio], ['/app/settings', 'Settings', Settings]]
-  return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><span className="brand-name">YouTube<span>Factory</span></span></Link>
+  const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/automation', 'Automation', CalendarClock],
+    ['/app/analytics', 'Analytics', BarChart3], ['/app/channels', 'Channels', Radio], ['/app/settings', 'Settings', Settings]] as [string, string, any][])
+    .filter(([to]) => yt || !['/app/automation', '/app/analytics', '/app/channels'].includes(to))
+  return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><span className="brand-name">Face<span>Free</span></span></Link>
     <nav>{nav.map(([to, label, Icon]) => <NavLink key={to} end={to === '/app'} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} /><span>{label}</span></NavLink>)}
       {me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={17} /><span>Admin</span></NavLink>}</nav>
     <div className="saas-side-foot"><small>{me.data.workspace.name}</small><small>{me.data.email}</small><button className="button small" onClick={() => void logout()}><LogOut size={13} /> Log out</button></div></aside>
@@ -39,17 +44,18 @@ export function CustomerApp() {
 
 // ---------------------------------------------------------------- onboarding
 function Onboarding({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState(0)
-  const steps = ['Welcome', 'Plan', 'Connect YouTube', 'Channel profile', 'First topic', 'Generate']
+  const [step, setStep] = useState(0), yt = useYouTubeConnect()
+  const steps = yt ? ['Welcome', 'Plan', 'Connect YouTube', 'Channel profile', 'First topic', 'Generate'] : ['Welcome', 'Plan', 'First topic', 'Generate']
+  const cur = steps[step]
   const finish = async () => { await api('/api/onboarding/complete', { method: 'POST' }); onDone() }
   return <div className="onboard"><div className="onboard-steps">{steps.map((s, i) => <span key={s} className={i === step ? 'cur' : i < step ? 'done' : ''}>{i < step ? <Check size={12} /> : i + 1} {s}</span>)}</div>
     <div className="panel onboard-body">
-      {step === 0 && <><h1>Welcome to FaceFree</h1><p>We’ll set up your plan, connect YouTube, and make your first video. You can skip any step.</p></>}
-      {step === 1 && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
-      {step === 2 && <><h2>Connect YouTube</h2><ConnectButton /><p className="muted">You can also do this later from Channels.</p></>}
-      {step === 3 && <><h2>Pick your channel and its topic profile</h2><ChannelList /></>}
-      {step === 4 && <><h2>Create your first topic</h2><NewTopic /></>}
-      {step === 5 && <><h2>Generate your first video</h2><CreateVideo /></>}
+      {cur === 'Welcome' && <><h1>Welcome to FaceFree</h1><p>{yt ? 'We’ll set up your plan, connect YouTube, and make your first video.' : 'We’ll set up your plan and make your first video. When it’s ready you download it and upload it to your channel in YouTube Studio.'} You can skip any step.</p></>}
+      {cur === 'Plan' && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
+      {cur === 'Connect YouTube' && <><h2>Connect YouTube</h2><ConnectButton /><p className="muted">Optional. Without it you download each video and upload it yourself. You can also do this later from Channels.</p></>}
+      {cur === 'Channel profile' && <><h2>Pick your channel and its topic profile</h2><ChannelList /></>}
+      {cur === 'First topic' && <><h2>Create your first topic</h2><NewTopic /></>}
+      {cur === 'Generate' && <><h2>Generate your first video</h2><CreateVideo /></>}
       <div className="wizard-nav">{step > 0 ? <button className="button" onClick={() => setStep(step - 1)}>Back</button> : <span />}<div>
         {step < steps.length - 1 && <button className="button" onClick={() => setStep(step + 1)}>Skip</button>}
         {step < steps.length - 1 ? <button className="button primary" onClick={() => setStep(step + 1)}>Continue</button> : <button className="button primary" onClick={() => void finish()}>Go to dashboard</button>}</div></div>
@@ -68,7 +74,8 @@ function HomePage() {
 }
 
 function CreateVideo({ onStarted }: { onStarted?: () => void }) {
-  const topics = useData<AnyRecord[]>('/api/topics'), channels = useData<AnyRecord[]>('/api/channels'), ws = useData<AnyRecord>('/api/workspace')
+  const yt = useYouTubeConnect()
+  const topics = useData<AnyRecord[]>('/api/topics'), channels = useData<AnyRecord[]>(yt ? '/api/channels' : ''), ws = useData<AnyRecord>('/api/workspace')
   const [topicId, setTopicId] = useState(''), [channelId, setChannelId] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   const ready = (topics.data || []).filter((t) => t.status === 'ready')
   const usage = ws.data?.usage
@@ -79,7 +86,8 @@ function CreateVideo({ onStarted }: { onStarted?: () => void }) {
   }
   return <div className="create-steps">
     <div className="create-step"><span className="eyebrow">STEP 1 — TOPIC</span><select value={topicId} onChange={(e) => setTopicId(e.target.value)}><option value="">Choose a topic…</option>{ready.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select><Link to="/app/topics" className="text-link">Create a new topic</Link></div>
-    <div className="create-step"><span className="eyebrow">STEP 2 — CHANNEL</span><select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel yet (post later)</option>{(channels.data || []).filter((c) => c.status === 'connected').map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
+    {yt ? <div className="create-step"><span className="eyebrow">STEP 2 — CHANNEL</span><select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel (download and upload it yourself)</option>{(channels.data || []).filter((c) => c.status === 'connected').map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
+      : <div className="create-step"><span className="eyebrow">STEP 2 — REVIEW</span><small className="muted">When it’s ready, watch it, approve it, then download the MP4, thumbnail and description to upload in YouTube Studio.</small></div>}
     <div className="create-step"><span className="eyebrow">STEP 3 — GENERATE</span><button className="generate-button" disabled={!topicId || busy || !usage?.access?.canGenerate} onClick={() => void go()}>{busy ? <LoaderCircle className="spin" size={20} /> : <Wand2 size={20} />} GENERATE VIDEO</button>
       <small className="muted">{usage ? `${usage.videoCreditsRemaining} of ${usage.videoCreditsTotal} video credits left this period. ${usage.access?.reason || ''}` : ''}</small>{msg && <small>{msg}</small>}</div></div>
 }
@@ -124,9 +132,27 @@ const CATEGORIES: [string, string][] = [['27', 'Education'], ['28', 'Science & T
 const ATTEMPT_LABEL: Record<string, string> = { QUEUED: 'Waiting to upload', VALIDATING: 'Checking', UPLOADING: 'Uploading', PROCESSING: 'YouTube is processing', SCHEDULED: 'Scheduled',
   PUBLISHED: 'Posted', FAILED: 'Not posted', AMBIGUOUS: 'Uncertain — needs reconciling', CANCELED: 'Canceled' }
 
+function DownloadPanel({ id }: { id: string }) {
+  const p = useData<AnyRecord>(`/api/videos/${id}/package`)
+  const [copied, setCopied] = useState('')
+  const copy = async (label: string, text: string) => { try { await navigator.clipboard.writeText(text); setCopied(label) } catch { setCopied('') } }
+  if (!p.data) return p.error ? <p className="muted">{p.error}</p> : null
+  const d = p.data
+  return <div className="panel download-panel"><h2><Download size={16} /> Download for YouTube</h2>
+    <p className="muted">Upload it yourself in YouTube Studio. No channel connection needed.</p>
+    <div className="row">{d.videoDownloadUrl && <a className="button primary" href={d.videoDownloadUrl} download><Download size={14} /> Download MP4</a>}
+      {d.thumbnailDownloadUrl && <a className="button" href={d.thumbnailDownloadUrl} download><Download size={14} /> Download thumbnail</a>}</div>
+    <label>Title<div className="row"><input readOnly value={d.title} /><button className="button small" onClick={() => void copy('title', d.title)}><Copy size={13} /> {copied === 'title' ? 'Copied' : 'Copy'}</button></div></label>
+    <label>Description<textarea readOnly rows={6} value={d.description} /><button className="button small" disabled={!d.description} onClick={() => void copy('description', d.description)}><Copy size={13} /> {copied === 'description' ? 'Copied' : 'Copy description'}</button></label>
+    {!!d.tags?.length && <label>Tags<div className="row"><input readOnly value={d.tags.join(', ')} /><button className="button small" onClick={() => void copy('tags', d.tags.join(', '))}><Copy size={13} /> {copied === 'tags' ? 'Copied' : 'Copy'}</button></div></label>}
+    <h3>How to upload</h3><ol className="upload-steps">{(d.steps || []).map((s: string) => <li key={s}>{s}</li>)}</ol>
+    <small className="muted">Links expire after a few minutes. Reload the page for fresh ones.</small></div>
+}
+
 function VideoPage() {
   const { id = '' } = useParams()
   const v = useData<AnyRecord>(`/api/videos/${id}`, 5000)
+  const yt = useYouTubeConnect()
   const attempts = useData<AnyRecord[]>(`/api/videos/${id}/publish-attempts`, 5000)
   const [form, setForm] = useState({ title: '', description: '', tags: '', categoryId: '27', visibility: 'private', when: 'now', publishAt: '',
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', containsSyntheticMedia: true })
@@ -153,7 +179,8 @@ function VideoPage() {
         {d.status === 'published' && <p>On YouTube as <code>{d.youtubeVideoId}</code>. <a href={`https://youtu.be/${d.youtubeVideoId}`} target="_blank" rel="noreferrer">View on YouTube</a></p>}
         {d.status === 'publish_unknown' && <div className="warn-box">YouTube did not confirm the last upload. Use <b>Reconcile</b> below before posting again — it is never retried automatically.</div>}
         {d.status === 'ready' && !d.accepted && <><label className="check-line"><input type="checkbox" checked={watched} onChange={(e) => setWatched(e.target.checked)} /> I watched this video and it is ready to post.</label><button className="button primary" disabled={!watched} onClick={() => void approve()}>Approve video</button></>}
-        {d.status === 'ready' && d.accepted && <div className="form-stack"><label>Title<input value={form.title} maxLength={100} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+        {d.status === 'ready' && d.accepted && !yt && <p>Approved. Download it below and upload it in YouTube Studio.</p>}
+        {d.status === 'ready' && d.accepted && yt && <div className="form-stack"><label>Title<input value={form.title} maxLength={100} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
           <label>Description <span className="optional">Optional</span><textarea rows={3} maxLength={5000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           <label>Tags <span className="optional">comma separated</span><input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label>
           <label>Category<select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -164,7 +191,7 @@ function VideoPage() {
           <label className="check-line"><input type="checkbox" checked={form.containsSyntheticMedia} onChange={(e) => setForm({ ...form, containsSyntheticMedia: e.target.checked })} /> Contains altered or synthetic content (AI narration/visuals). Declared to YouTube.</label>
           <button className="button" onClick={() => void check()}>Run pre-upload checklist</button>
           {checklist && <ul className="checklist">{checklist.items.map((i: AnyRecord) => <li key={i.key} className={i.ok ? 'ok' : 'bad'}>{i.ok ? <Check size={12} /> : <X size={12} />} {i.label}{i.detail ? ` — ${i.detail}` : ''}</li>)}</ul>}
-          <button className="post-button" disabled={!d.channelId || (checklist !== null && !checklist.ready)} onClick={() => void post()}><Youtube size={16} /> {form.when === 'schedule' ? 'SCHEDULE ON YOUTUBE' : 'POST TO YOUTUBE'}</button>{!d.channelId && <small className="muted">This video has no connected channel.</small>}</div>}
+          <button className="post-button" disabled={!d.channelId || (checklist !== null && !checklist.ready)} onClick={() => void post()}><Youtube size={16} /> {form.when === 'schedule' ? 'SCHEDULE ON YOUTUBE' : 'POST TO YOUTUBE'}</button>{!d.channelId && <small className="muted">Posting directly needs a connected channel. You can download the video below and upload it yourself instead.</small>}</div>}
         {msg && <p>{msg}</p>}
         {!!attempts.data?.length && <><h3>Uploads</h3>{attempts.data.map((a) => <div key={a.id} className="attempt"><div className="row"><b>{ATTEMPT_LABEL[a.state] || a.state}</b><em>{new Date(a.createdAt).toLocaleString()}</em></div>
           {a.publishAt && <small>Goes live {new Date(a.publishAt).toLocaleString()}</small>}{a.youtubeVideoId && <small> · <code>{a.youtubeVideoId}</code></small>}
@@ -174,7 +201,8 @@ function VideoPage() {
             <button className="button small danger" onClick={() => { if (confirm('Only choose this after checking YouTube Studio: the video is NOT on your channel. A new upload can then be started.')) void reconcile(a, 'not_uploaded') }}>It was not uploaded</button></div>}
           {a.state === 'PROCESSING' && <button className="button small" onClick={() => void reconcile(a, 'refresh')}>Refresh status</button>}
           {a.canCancel && <button className="button small" onClick={() => void cancel(a)}>Cancel upload</button>}</div>)}</>}
-      </div></div></div>
+      </div></div>
+    {d.accepted && ['ready', 'published'].includes(d.status) && <DownloadPanel id={id} />}</div>
 }
 
 // ---------------------------------------------------------------- automation
@@ -296,7 +324,7 @@ function ExportData() {
       await api('/api/auth/reauth', { body: { password } })
       const data = await api('/api/account/export', { method: 'POST' })
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-      const link = document.createElement('a'); link.href = url; link.download = 'youtubefactory-export.json'; link.click(); URL.revokeObjectURL(url)
+      const link = document.createElement('a'); link.href = url; link.download = 'facefree-export.json'; link.click(); URL.revokeObjectURL(url)
       setMsg('Export downloaded. It contains no passwords or access tokens.'); setPassword('')
     } catch (e) { setMsg((e as Error).message) }
   }

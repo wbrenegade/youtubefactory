@@ -40,6 +40,8 @@ TEMPLATES: dict[str, tuple[str, str]] = {
     "automation_failed": ("Automation stopped", "Automation “{name}” stopped: {reason}\n\n{link}"),
     "youtube_disconnected": ("YouTube disconnected", "Access to “{channel}” was removed in Google. Reconnect it to keep posting:\n\n{link}"),
     "billing_failed": ("Payment problem", "We could not process your latest payment. Update your billing details:\n\n{link}"),
+    "account_approved": ("You're in: your FaceFree account is ready", "Thanks for waiting. Your FaceFree account is approved and you can log in now:\n\n{link}\n\n"
+                         "Pick a topic, generate your first video, then download it and upload it to your channel."),
 }
 SECURITY_TEMPLATES = ("verify_email", "reset_password")
 PREFERENCE_FOR = {"video_ready": "video_ready", "needs_attention": "needs_attention", "automation_failed": "automation_stopped",
@@ -137,7 +139,7 @@ def queue(s: Session, platform: Any, to: str, template: str, *, user: User | Non
         raise ValueError(f"unknown email template {template}")
     if user is None:
         user = s.scalar(select(User).where(User.email == to))
-    if template not in SECURITY_TEMPLATES and user is not None and not preferences(user).get(PREFERENCE_FOR[template], True):
+    if template in PREFERENCE_FOR and user is not None and not preferences(user).get(PREFERENCE_FOR[template], True):
         return None
     subject, body = TEMPLATES[template]
     mode = platform.settings.email_mode
@@ -201,6 +203,10 @@ def _owner(s: Session, workspace_id: str) -> User | None:
 
 def send_verification(s: Session, platform: Any, user: User, link: str) -> EmailOutbox | None:
     return queue(s, platform, user.email, "verify_email", user=user, link=link)
+
+
+def send_account_approved(s: Session, platform: Any, user: User, link: str) -> EmailOutbox | None:
+    return queue(s, platform, user.email, "account_approved", user=user, link=link)
 
 
 def send_password_reset(s: Session, platform: Any, user: User, link: str) -> EmailOutbox | None:

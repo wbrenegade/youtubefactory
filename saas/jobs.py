@@ -159,6 +159,7 @@ class EngineOutput:
     duration_seconds: float | None
     title: str | None = None
     costs: dict[str, float | None] = field(default_factory=dict)   # internal estimate; None = unknown
+    metadata_path: Path | None = None   # factory metadata.json (titles, description with chapters/sources, tags) for the download package
 
 
 class Engine(Protocol):
@@ -439,6 +440,8 @@ class Worker:
                 thumb = None
                 if out.thumbnail_path and Path(out.thumbnail_path).is_file():
                     thumb = store_file(s, p.storage, workspace_id=job.workspace_id, kind="thumbnail", src=Path(out.thumbnail_path), content_type="image/png", ext=".png", video_id=job.video_id)
+                if out.metadata_path and Path(out.metadata_path).is_file():
+                    store_file(s, p.storage, workspace_id=job.workspace_id, kind="metadata", src=Path(out.metadata_path), content_type="application/json", ext=".json", video_id=job.video_id)
                 v = s.get(Video, job.video_id)
                 v.video_asset_id, v.thumbnail_asset_id = vid.id, thumb.id if thumb else None
                 v.duration_seconds, v.status = out.duration_seconds, "ready"
@@ -523,6 +526,7 @@ class FakeEngine:
         self.work_dir, self.fail_at, self.error, self.crash_in_paid = Path(work_dir), fail_at, error, crash_in_paid
         self.on_stage, self.cost = on_stage, cost_per_paid_stage
         self.paid_calls: list[str] = []
+        self.write_metadata = True
 
     def run(self, run: JobRun) -> EngineOutput:
         for name, paid in (("RESEARCHING", True), ("SCRIPTING", True), ("NARRATION", False), ("VISUALS", True), ("RENDERING", False), ("QC", False)):
@@ -543,7 +547,11 @@ class FakeEngine:
         out.write_bytes(b"\x00\x00\x00\x18ftypmp42fake-video")
         thumb = out.with_suffix(".png")
         thumb.write_bytes(b"\x89PNG\r\n\x1a\nfake-thumb")
-        return EngineOutput(out, thumb, 420.0, title=run.topic_title)
+        meta = out.with_suffix(".json") if self.write_metadata else None
+        if meta:
+            meta.write_text(json.dumps({"titles": [run.topic_title], "selected": {"title": 0}, "tags": ["fake", "test"],
+                                        "description_full": f"About {run.topic_title}.\n\nChapters\n0:00 Intro\n1:00 Details"}), encoding="utf-8")
+        return EngineOutput(out, thumb, 420.0, title=run.topic_title, metadata_path=meta)
 
 
 STATE_TO_STAGE = {"idea": "STARTING", "classified": "RESEARCHING", "researching": "RESEARCHING", "evidence_ready": "SCRIPTING", "scripted": "SCRIPTING",
@@ -652,7 +660,7 @@ class FactoryPipelineEngine:
         rfr = project.path("ready_for_review")
         report = project.read("render_report.json") or {}
         return EngineOutput(rfr / "video.mp4", rfr / "thumbnail.png" if (rfr / "thumbnail.png").is_file() else None, report.get("duration_seconds"),
-                            title=(project.read("topic.json") or {}).get("question"))
+                            title=(project.read("topic.json") or {}).get("question"), metadata_path=rfr / "metadata.json")
 
 
 class _EventSink:

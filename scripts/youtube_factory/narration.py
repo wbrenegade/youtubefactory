@@ -8,6 +8,7 @@ regardless of which engine produced the audio.
 
 from __future__ import annotations
 
+import os
 import re
 import tempfile
 import wave
@@ -189,9 +190,14 @@ class PauseConfig:
 def build_engine(tts_config: dict[str, Any], project_root: Path, engine_name: str) -> SentenceEngine:
     if engine_name == "kokoro":
         kokoro_cfg = tts_config.get("kokoro", {})
+        model_path = project_root / kokoro_cfg.get("model_path", "models/kokoro/kokoro-v1.0.onnx")
+        voices_path = project_root / kokoro_cfg.get("voices_path", "models/kokoro/voices-v1.0.bin")
+        shared = os.environ.get("YTF_KOKORO_DIR")   # SaaS image: one read-only copy shared by every tenant work directory
+        if shared:
+            model_path, voices_path = Path(shared) / model_path.name, Path(shared) / voices_path.name
         return KokoroEngine(
-            model_path=project_root / kokoro_cfg.get("model_path", "models/kokoro/kokoro-v1.0.onnx"),
-            voices_path=project_root / kokoro_cfg.get("voices_path", "models/kokoro/voices-v1.0.bin"),
+            model_path=model_path,
+            voices_path=voices_path,
             voice=str(kokoro_cfg.get("voice", "am_michael")),
             speed=float(kokoro_cfg.get("speed", 1.0)),
             lang=str(kokoro_cfg.get("lang", "en-us")),
