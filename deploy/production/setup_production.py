@@ -76,6 +76,7 @@ def main() -> int:
         "YTF_STRIPE_PRICE_PRO": old.get("YTF_STRIPE_PRICE_PRO", ""),
         "FACTORY_ENGINE": "factory", "OPENAI_API_KEY": fill("OPENAI_API_KEY"), "PEXELS_API_KEY": fill("PEXELS_API_KEY"),
         "PIXABAY_API_KEY": fill("PIXABAY_API_KEY"), "WORK_ROOT": "/work",
+        "YTF_SCRIPT_PROVIDER": old.get("YTF_SCRIPT_PROVIDER", "openai_compatible"), "YTF_SCRIPT_MODEL": old.get("YTF_SCRIPT_MODEL", "gpt-5.6-sol"),
         # spending guards (fail closed). A video costs about $1.20-2.00 in provider fees.
         "PLATFORM_MAX_COST_PER_VIDEO_USD": old.get("PLATFORM_MAX_COST_PER_VIDEO_USD", "2.50"),
         "PLATFORM_MAX_DAILY_SPEND_USD": old.get("PLATFORM_MAX_DAILY_SPEND_USD", "20"),
