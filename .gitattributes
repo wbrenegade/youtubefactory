@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers: keep LF even on Windows checkouts and in `git archive` (a CRLF shebang
+# made /usr/local/bin/ffmpeg "not found" and broke every production render).
+deploy/bin/* text eol=lf
+*.sh text eol=lf

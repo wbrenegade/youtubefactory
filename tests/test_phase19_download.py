@@ -256,3 +256,16 @@ class EspeakInPlaceTests(unittest.TestCase):
             self.assertIs(wrapper.EspeakAPI, swapped)
         finally:
             wrapper.EspeakAPI = original
+
+
+class ContainerScriptLineEndingTests(unittest.TestCase):
+    """Deploys are `git archive`d from a Windows checkout (core.autocrlf=true); a CRLF shebang broke ffmpeg in production."""
+
+    def test_container_shell_scripts_are_forced_to_lf(self) -> None:
+        import subprocess
+
+        from saas.config import REPO_ROOT
+
+        out = subprocess.run(["git", "check-attr", "eol", "--", "deploy/bin/ffmpeg", "deploy/bin/ffprobe"],
+                             cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(out.count("eol: lf"), 2, out)
