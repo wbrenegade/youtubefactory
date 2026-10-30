@@ -647,6 +647,7 @@ class FactoryPipelineEngine:
                 try:
                     project.check_render_allowed()
                 except Exception:  # noqa: BLE001
+                    waive_advisory_flags(project)
                     gate = evaluate_auto_script_approval(root, slug, policy, events, reviewer="YouTubeFactory Standard Generation", approval_mode="saas_standard")
                     if not gate.get("approved"):
                         raise NeedsAttention("Script needs your review", "The script did not pass every automatic check.", [gate.get("reason", "")])
@@ -662,6 +663,21 @@ class FactoryPipelineEngine:
         report = project.read("render_report.json") or {}
         return EngineOutput(rfr / "video.mp4", rfr / "thumbnail.png" if (rfr / "thumbnail.png").is_file() else None, report.get("duration_seconds"),
                             title=(project.read("topic.json") or {}).get("question"), metadata_path=rfr / "metadata.json")
+
+
+# Script notes that never stop Standard Generation: the customer still watches and approves the finished video before download.
+# Blocking flags cannot be waived (Project.resolve refuses), and every other kind (conflicts, safety, hidden facts...) still stops.
+ADVISORY_FLAG_KINDS = ("coverage", "repetition", "missing_evidence")
+
+
+def waive_advisory_flags(project: Any) -> list[str]:
+    """Record a Standard Generation resolution for each unresolved advisory flag; returns the waived flag ids."""
+    waived = []
+    for f in project.unresolved():
+        if f.severity != "block" and f.kind in ADVISORY_FLAG_KINDS:
+            project.resolve(f.id, "FaceFree Standard Generation", f"advisory {f.kind} note; the customer reviews the finished video before download")
+            waived.append(f.id)
+    return waived
 
 
 class _EventSink:

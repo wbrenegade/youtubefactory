@@ -202,3 +202,31 @@ class TenantFactoryConfigTests(unittest.TestCase):
         for rel in FactoryPipelineEngine.CONFIG_DIRS + FactoryPipelineEngine.CONFIG_FILES:
             self.assertTrue(any(rel == a or fnmatch.fnmatch(rel, a) for a in allow), f"{rel} is seeded per workspace but excluded by .dockerignore")
             self.assertIn(f" {rel} ", f" {copies} ".replace("\n", " "), f"{rel} is seeded per workspace but never COPYed into the image")
+
+
+class AdvisoryFlagWaiverTests(unittest.TestCase):
+    """Standard Generation waives only advisory script notes; anything that needs a human still stops the job."""
+
+    def test_only_advisory_kinds_are_waived(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from saas.jobs import waive_advisory_flags
+        from scripts.youtube_factory.phase3.checks import Flag, save_flags
+        from scripts.youtube_factory.phase3.project import Project
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Project(Path(tmp), "p")
+            project.dir.mkdir(parents=True)
+            save_flags(project.path("flags.json"), [
+                Flag("F1", "review", "coverage", "script", "12 verified claims are never used"),
+                Flag("F2", "review", "repetition", "s5/scene2", "repeats wording from s1/scene1"),
+                Flag("F3", "review", "missing_evidence", "s3", "writer reported missing evidence"),
+                Flag("F4", "review", "possible_hidden_fact", "s2/scene1", "nontechnical sentence may state a fact"),
+                Flag("F5", "review", "unsupported_safety", "s4/scene1", "safety reason without a claim"),
+                Flag("F6", "block", "meta_narration", "s6/scene1", "talks about the evidence"),
+            ])
+            self.assertEqual(waive_advisory_flags(project), ["F1", "F2", "F3"])
+            self.assertEqual([f.id for f in project.unresolved()], ["F4", "F5", "F6"])
+            self.assertEqual(project.resolutions()["F1"]["reviewer"], "FaceFree Standard Generation")
+            self.assertEqual(waive_advisory_flags(project), [])  # idempotent
