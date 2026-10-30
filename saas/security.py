@@ -143,9 +143,11 @@ def _ip_is_public(ip: ipaddress._BaseAddress) -> bool:
 
 
 def validate_outbound_url(url: str, *, resolver: Callable[[str], list[str]] | None = None, allow_http: bool = True,
-                          allowed_ports: tuple[int, ...] = (80, 443)) -> str:
+                          allowed_ports: tuple[int, ...] = (80, 443), via_proxy: bool = False) -> str:
     """Reject URLs that could reach internal infrastructure: non-http(s) schemes (file://, gopher://...), credentials in the URL,
-    unusual ports, internal hostnames, and any host resolving to a private/loopback/link-local/metadata/reserved address."""
+    unusual ports, internal hostnames, and any host resolving to a private/loopback/link-local/metadata/reserved address.
+    via_proxy: the request goes through the egress proxy, which resolves the name itself and refuses non-public addresses; the
+    containers behind it have no DNS for public names, so the name is not resolved here (IP literals are still checked)."""
     try:
         parts = urllib.parse.urlsplit(url)
     except ValueError as exc:
@@ -166,6 +168,8 @@ def validate_outbound_url(url: str, *, resolver: Callable[[str], list[str]] | No
         literal = ipaddress.ip_address(host)
         addrs = [str(literal)]
     except ValueError:
+        if via_proxy:
+            return url
         resolve = resolver or (lambda h: sorted({ai[4][0] for ai in socket.getaddrinfo(h, port, proto=socket.IPPROTO_TCP)}))
         try:
             addrs = resolve(host)

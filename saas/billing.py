@@ -510,8 +510,9 @@ def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> st
         if plan:
             sub.plan_key = plan
         sub.stripe_subscription_id = obj.get("id") or sub.stripe_subscription_id
-        sub.current_period_start = _dt(obj.get("current_period_start")) or sub.current_period_start
-        sub.current_period_end = _dt(obj.get("current_period_end")) or sub.current_period_end
+        item0 = items[0] if items else {}  # API 2025-03-31.basil+ moved the billing period from the subscription onto its items
+        sub.current_period_start = _dt(obj.get("current_period_start") or item0.get("current_period_start")) or sub.current_period_start
+        sub.current_period_end = _dt(obj.get("current_period_end") or item0.get("current_period_end")) or sub.current_period_end
         sub.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
         if etype == "customer.subscription.deleted":
             sub.current_period_end = _dt(obj.get("ended_at")) or _dt(obj.get("canceled_at")) or platform.now()

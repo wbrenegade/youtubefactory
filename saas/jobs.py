@@ -567,8 +567,9 @@ class FactoryPipelineEngine:
     Phase 13/14 deterministic evaluators under the 'YouTubeFactory Standard Generation' identity; AI images and flagged content stop
     for the customer (NeedsAttention). Paid stages run with a per-video budget = min(plan budget, platform cap)."""
 
-    CONFIG_DIRS = ("profiles", "themes")
-    CONFIG_FILES = ("data/visual_policy.json", "data/source_policy.json", "data/safety_rules.json", "data/model_prices.json")
+    CONFIG_DIRS = ("profiles", "themes", "data/research_policies", "data/narration", "data/policies")  # keep in step with .dockerignore
+    CONFIG_FILES = ("data/visual_policy.json", "data/source_policy.json", "data/safety_rules.json", "data/model_prices.json",
+                    "data/curated_topics.json")
 
     def __init__(self, platform: Platform, repo_root: Path | None = None):
         from .config import REPO_ROOT

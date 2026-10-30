@@ -41,8 +41,10 @@ def _check_outbound(url: str) -> None:
     addresses, file:// and other schemes, odd ports). Checked for the first request AND every redirect. Off in local desktop mode."""
     from saas.security import UnsafeURL, validate_outbound_url
 
+    parts = urllib.parse.urlsplit(url)
+    via_proxy = bool(urllib.request.getproxies().get(parts.scheme)) and not urllib.request.proxy_bypass(parts.hostname or "")
     try:
-        validate_outbound_url(url)
+        validate_outbound_url(url, via_proxy=via_proxy)
     except UnsafeURL as exc:
         raise FetchError(f"blocked outbound request ({exc}): {urllib.parse.urlsplit(url).netloc}") from exc
 

@@ -38,11 +38,13 @@ class BillingBase(unittest.TestCase):
         payload = raw or json.dumps(event).encode()
         return self.c.post("/api/stripe/webhook", content=payload, headers={"Stripe-Signature": sign_test_payload(payload, sig_secret), "Content-Type": "application/json"})
 
-    def subscription_obj(self, plan: str, status: str = "active", *, start: datetime | None = None, cancel_at_period_end: bool = False) -> dict:
+    def subscription_obj(self, plan: str, status: str = "active", *, start: datetime | None = None, cancel_at_period_end: bool = False,
+                         period_on_item: bool = False) -> dict:
         start = start or self.env.clock()
+        period = {"current_period_start": int(start.timestamp()), "current_period_end": int((start + timedelta(days=30)).timestamp())}
+        item = {"price": {"id": PRICES[plan]}, **(period if period_on_item else {})}  # period_on_item: Stripe API 2025-03-31.basil+ shape
         return {"id": "sub_test_1", "customer": "cus_test_0001", "status": status, "cancel_at_period_end": cancel_at_period_end,
-                "current_period_start": int(start.timestamp()), "current_period_end": int((start + timedelta(days=30)).timestamp()),
-                "items": {"data": [{"price": {"id": PRICES[plan]}}]}, "metadata": {"workspace_id": self.ws}}
+                **({} if period_on_item else period), "items": {"data": [item]}, "metadata": {"workspace_id": self.ws}}
 
     def checkout(self, plan: str = "starter") -> None:
         self.assertTrue(self.c.post("/api/billing/checkout", json={"plan": plan}).json()["url"].startswith("https://checkout.stripe.test/"))
@@ -127,6 +129,19 @@ class WebhookTests(BillingBase):
         self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
         self.env.clock.advance(days=31)
         self.hook("customer.subscription.updated", self.subscription_obj("starter", start=self.env.clock()))
+        self.hook("invoice.paid", {"customer": "cus_test_0001", "subscription": "sub_test_1"})
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
+
+    def test_renewal_with_period_on_subscription_item(self) -> None:
+        self.checkout("starter")
+        self.hook("customer.subscription.created", self.subscription_obj("starter", period_on_item=True))
+        self.assertIsNotNone(self.sub().current_period_end)
+        t = self.c.post("/api/topics", json={"title": "Renewal topic about tidal power"}).json()["id"]
+        self.c.post("/api/generate", json={"topicId": t, "requestId": "renew-item-0001"})
+        Worker(self.env.platform, "w").run_once()
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
+        self.env.clock.advance(days=31)
+        self.hook("customer.subscription.updated", self.subscription_obj("starter", start=self.env.clock(), period_on_item=True))
         self.hook("invoice.paid", {"customer": "cus_test_0001", "subscription": "sub_test_1"})
         self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
 

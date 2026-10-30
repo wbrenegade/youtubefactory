@@ -13,6 +13,9 @@
 !data/safety_rules.json
 !data/model_prices.json
 !data/curated_topics.json
+!data/research_policies/
+!data/narration/
+!data/policies/
 !ui/backend/*.py
 !ui/backend/requirements.txt
 !ui/frontend/package.json

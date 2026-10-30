@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, Settings, ShieldCheck, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, RefreshCw, Settings, ShieldCheck, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { PlanCards, useConfig } from './root'
 
@@ -54,12 +54,20 @@ function Onboarding({ onDone }: { onDone: () => void }) {
       {cur === 'Plan' && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
       {cur === 'Connect YouTube' && <><h2>Connect YouTube</h2><ConnectButton /><p className="muted">Optional. Without it you download each video and upload it yourself. You can also do this later from Channels.</p></>}
       {cur === 'Channel profile' && <><h2>Pick your channel and its topic profile</h2><ChannelList /></>}
-      {cur === 'First topic' && <><h2>Create your first topic</h2><NewTopic /></>}
+      {cur === 'First topic' && <FirstTopicStep onSaved={() => setStep(step + 1)} />}
       {cur === 'Generate' && <><h2>Generate your first video</h2><CreateVideo /></>}
-      <div className="wizard-nav">{step > 0 ? <button className="button" onClick={() => setStep(step - 1)}>Back</button> : <span />}<div>
+      <div className="wizard-nav">{step > 0 ? <button className="button" onClick={() => setStep(step - 1)}>Back</button> : <span />}<div className="wizard-nav-right">
         {step < steps.length - 1 && <button className="button" onClick={() => setStep(step + 1)}>Skip</button>}
         {step < steps.length - 1 ? <button className="button primary" onClick={() => setStep(step + 1)}>Continue</button> : <button className="button primary" onClick={() => void finish()}>Go to dashboard</button>}</div></div>
     </div></div>
+}
+
+function FirstTopicStep({ onSaved }: { onSaved: () => void }) {
+  const topics = useData<AnyRecord[]>('/api/topics')
+  const existing = topics.data || []
+  if (existing.length) return <><h2>Your topics</h2><p className="muted">You already have {existing.length === 1 ? 'a topic' : `${existing.length} topics`}. Continue to generate a video, or add another from Topics later.</p>
+    {existing.slice(0, 5).map((t) => <div key={t.id} className="row"><span>{t.title}</span><em>{t.status}</em></div>)}</>
+  return <><h2>Create your first topic</h2><NewTopic onCreated={onSaved} /></>
 }
 
 // ---------------------------------------------------------------- home / create video
@@ -67,8 +75,10 @@ function HomePage() {
   const jobs = useData<AnyRecord[]>('/api/jobs', 3000)
   const videos = useData<AnyRecord[]>('/api/videos')
   const active = (jobs.data || []).filter((j) => !['READY', 'FAILED', 'CANCELED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate')
+  const stopped = (jobs.data || []).filter((j) => ['FAILED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate').slice(0, 3)  // retry reuses the job's credit
+  const shown = [...active, ...stopped]
   return <div className="page-stack"><div className="panel create-card"><h1>Create a Video</h1><CreateVideo onStarted={jobs.reload} /></div>
-    <div className="saas-grid"><div className="panel"><h2>Current generation</h2>{active.length ? active.map((j) => <JobProgress key={j.id} job={j} onChange={jobs.reload} />) : <p className="muted">Nothing is generating.</p>}</div>
+    <div className="saas-grid"><div className="panel"><h2>Current generation</h2>{shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} onChange={jobs.reload} />) : <p className="muted">Nothing is generating.</p>}</div>
       <div className="panel"><h2>Recent videos</h2>{(videos.data || []).slice(0, 5).map((v) => <Link key={v.id} className="row-link" to={`/app/videos/${v.id}`}><Film size={15} /><span>{v.title}</span><em>{v.status}</em></Link>)}{!videos.data?.length && <p className="muted">No videos yet.</p>}</div>
       <Notifications /></div></div>
 }
@@ -95,6 +105,11 @@ function CreateVideo({ onStarted }: { onStarted?: () => void }) {
 const FRIENDLY_STEPS = ['Researching', 'Writing', 'Creating narration', 'Finding visuals', 'Rendering', 'Checking quality']
 function JobProgress({ job, onChange }: { job: AnyRecord; onChange: () => void }) {
   const cancel = async () => { await api(`/api/jobs/${job.id}/cancel`, { method: 'POST' }).catch(() => undefined); onChange() }
+  const [retryMsg, setRetryMsg] = useState('')
+  const retry = async () => { setRetryMsg(''); try { await api(`/api/jobs/${job.id}/retry`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
+  const isStopped = ['FAILED', 'NEEDS_ATTENTION'].includes(job.state)
+  if (isStopped) return <div className="job-card"><b>{job.label}</b>{job.message && <small className="muted">{job.message}</small>}
+    <button className="button small" onClick={() => void retry()}><RefreshCw size={13} /> Try again</button>{retryMsg && <small>{retryMsg}</small>}</div>
   return <div className="job-card"><b>{job.label}</b><ol className="gen-steps">{(job.steps || []).map((s: AnyRecord, i: number) => <li key={s.key} className={`gen-step ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`}><span className="gen-dot">{s.state === 'done' ? <Check size={12} /> : s.state === 'active' ? <LoaderCircle className="spin" size={12} /> : null}</span><span>{FRIENDLY_STEPS[i] || s.label}</span></li>)}</ol>
     {job.message && <small className="muted">{job.message}</small>}{!job.cancelRequested && <button className="button small" onClick={() => void cancel()}><X size={13} /> Cancel</button>}</div>
 }

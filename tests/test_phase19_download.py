@@ -177,3 +177,28 @@ class DownloadNameTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TenantFactoryConfigTests(unittest.TestCase):
+    """The real factory needs its tracked data/ configuration inside every workspace (production failed at research without it)."""
+
+    def test_workspace_root_has_the_config_the_pipeline_reads(self) -> None:
+        import fnmatch
+        from pathlib import Path
+
+        from saas.config import REPO_ROOT
+        from saas.jobs import FactoryPipelineEngine
+
+        env = SaasEnv()
+        try:
+            root = FactoryPipelineEngine(env.platform).workspace_root("00000000-0000-0000-0000-0000000000aa", ai_visuals=False)
+            for rel in ("data/research_policies/default.json", "data/narration/default.json", "data/policies/safety_consequences.json",
+                        "data/source_policy.json", "data/model_prices.json", "data/curated_topics.json", "profiles", "themes"):
+                self.assertTrue((root / rel).exists(), rel)
+        finally:
+            env.close()
+        allow = [l[1:].rstrip("/") for l in (Path(REPO_ROOT) / ".dockerignore").read_text(encoding="utf-8").splitlines() if l.startswith("!")]
+        copies = " ".join(l for l in (Path(REPO_ROOT) / "deploy" / "Dockerfile.saas").read_text(encoding="utf-8").splitlines() if l.startswith("COPY"))
+        for rel in FactoryPipelineEngine.CONFIG_DIRS + FactoryPipelineEngine.CONFIG_FILES:
+            self.assertTrue(any(rel == a or fnmatch.fnmatch(rel, a) for a in allow), f"{rel} is seeded per workspace but excluded by .dockerignore")
+            self.assertIn(f" {rel} ", f" {copies} ".replace("\n", " "), f"{rel} is seeded per workspace but never COPYed into the image")

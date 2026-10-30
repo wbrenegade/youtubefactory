@@ -40,6 +40,9 @@ COPY --chown=root:root ui/backend ./ui/backend
 COPY --chown=root:root profiles ./profiles
 COPY --chown=root:root themes ./themes
 COPY --chown=root:root data/visual_policy.json data/source_policy.json data/safety_rules.json data/model_prices.json data/curated_topics.json ./data/
+COPY --chown=root:root data/research_policies ./data/research_policies
+COPY --chown=root:root data/narration ./data/narration
+COPY --chown=root:root data/policies ./data/policies
 COPY --chown=root:root deploy/healthcheck.py ./deploy/healthcheck.py
 COPY --chown=root:root deploy/egress_proxy/proxy.py ./deploy/egress_proxy/proxy.py
 COPY --from=frontend --chown=root:root /src/ui/frontend/dist ./ui/frontend/dist

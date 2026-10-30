@@ -187,6 +187,25 @@ class SecurityTests(unittest.TestCase):
                     net.http_request(url, retries=0)
             op.assert_not_called()
             op2.assert_not_called()
+
+    def test_proxied_fetches_leave_name_resolution_to_the_egress_proxy(self) -> None:
+        """Production workers have no public DNS: names go to the egress proxy, which resolves and checks them itself."""
+        from scripts.youtube_factory.phase3 import net
+
+        def no_dns(*a, **k):
+            raise OSError("no DNS inside the internal network")
+
+        proxy = {"YTF_OUTBOUND_GUARD": "1", "HTTPS_PROXY": "http://egress-proxy:3128", "HTTP_PROXY": "http://egress-proxy:3128",
+                 "NO_PROXY": "db,s3,localhost,127.0.0.1"}
+        with patch.dict(os.environ, proxy), patch("socket.getaddrinfo", no_dns):
+            net._check_outbound("https://api.openai.com/v1/responses")
+            for url in ("http://169.254.169.254/", "https://user:pw@example.com/", "http://metadata.google.internal/", "file:///etc/passwd",
+                        "https://example.com:8765/", "http://s3:8333/bucket"):
+                with self.assertRaises(net.FetchError, msg=url):
+                    net._check_outbound(url)
+        with patch.dict(os.environ, {"YTF_OUTBOUND_GUARD": "1", "HTTPS_PROXY": "", "HTTP_PROXY": "", "https_proxy": "", "http_proxy": ""}), \
+                patch("socket.getaddrinfo", no_dns), self.assertRaises(net.FetchError):
+            net._check_outbound("https://api.openai.com/v1/responses")      # without a proxy the name must resolve to a public address
         with patch.dict(os.environ, {"YTF_OUTBOUND_GUARD": ""}), patch("urllib.request.urlopen", side_effect=OSError("offline test")):
             with self.assertRaises(net.FetchError) as ctx:   # local desktop mode: no guard (unchanged behavior)
                 net.http_request("http://127.0.0.1:1/", retries=0)
