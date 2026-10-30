@@ -45,6 +45,44 @@ class SentenceEngine(Protocol):
     def synthesize(self, text: str) -> tuple[np.ndarray, int]: ...
 
 
+_ESPEAK_LIB: Any = None  # the one in-place espeak library of this process (see load_espeak_in_place)
+
+
+def load_espeak_in_place() -> None:
+    """Make phonemizer load espeak from its installed (read-only) path instead of a copy in a fresh tempdir.
+
+    phonemizer copies the .so into tempfile.mkdtemp() so several wrappers can coexist; the SaaS worker's /tmp is a
+    noexec tmpfs, so loading the copy fails ("failed to map segment"). We only ever need one espeak per process, so the
+    library is loaded and initialized once and shared, and never terminated (a later wrapper would lose its state).
+    Windows keeps phonemizer's own behavior."""
+    if os.name == "nt":
+        return
+    import ctypes
+    from pathlib import Path as _Path
+
+    from phonemizer.backend.espeak import api, wrapper
+
+    if getattr(wrapper.EspeakAPI, "_ytf_in_place", False):
+        return
+
+    class InPlaceEspeakAPI(api.EspeakAPI):
+        _ytf_in_place = True
+
+        def __init__(self, library: Any, data_path: Any) -> None:  # noqa: D401 - mirrors api.EspeakAPI
+            global _ESPEAK_LIB
+            self._tempdir = None
+            if _ESPEAK_LIB is None:
+                lib = ctypes.cdll.LoadLibrary(str(library))
+                data = str(data_path).encode("utf-8") if data_path is not None else None
+                if lib.espeak_Initialize(0x02, 0, data, 0) <= 0:  # 0x02: AUDIO_OUTPUT_SYNCHRONOUS
+                    raise RuntimeError("failed to initialize espeak shared library")
+                _ESPEAK_LIB = lib
+            self._library = _ESPEAK_LIB
+            self._library_path = _Path(self._shared_library_path(_ESPEAK_LIB))
+
+    wrapper.EspeakAPI = InPlaceEspeakAPI
+
+
 class KokoroEngine:
     """Kokoro-82M via kokoro-onnx (ONNX Runtime, CPU). Apache-2.0 model weights."""
 
@@ -57,6 +95,7 @@ class KokoroEngine:
             raise PipelineError(
                 "kokoro-onnx is not installed. Run: .\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt"
             ) from exc
+        load_espeak_in_place()
         for path in (model_path, voices_path):
             if not path.exists():
                 raise PipelineError(

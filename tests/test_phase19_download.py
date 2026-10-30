@@ -230,3 +230,29 @@ class AdvisoryFlagWaiverTests(unittest.TestCase):
             self.assertEqual([f.id for f in project.unresolved()], ["F4", "F5", "F6"])
             self.assertEqual(project.resolutions()["F1"]["reviewer"], "FaceFree Standard Generation")
             self.assertEqual(waive_advisory_flags(project), [])  # idempotent
+
+
+class EspeakInPlaceTests(unittest.TestCase):
+    """The SaaS worker's /tmp is noexec, so Kokoro's espeak must load from its installed path, not a tempdir copy."""
+
+    def test_linux_swaps_in_the_in_place_loader_and_windows_is_untouched(self) -> None:
+        from unittest.mock import patch
+
+        from phonemizer.backend.espeak import api, wrapper
+
+        from scripts.youtube_factory import narration
+
+        original = wrapper.EspeakAPI
+        try:
+            with patch.object(narration.os, "name", "nt"):
+                narration.load_espeak_in_place()
+            self.assertIs(wrapper.EspeakAPI, original)
+            with patch.object(narration.os, "name", "posix"):
+                narration.load_espeak_in_place()
+                swapped = wrapper.EspeakAPI
+                narration.load_espeak_in_place()  # idempotent
+            self.assertTrue(getattr(swapped, "_ytf_in_place", False))
+            self.assertTrue(issubclass(swapped, api.EspeakAPI))
+            self.assertIs(wrapper.EspeakAPI, swapped)
+        finally:
+            wrapper.EspeakAPI = original
