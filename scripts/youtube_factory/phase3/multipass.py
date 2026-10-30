@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from .checks import META
 from .evidence import EvidencePack
 
 log = logging.getLogger("ytf.multipass")
@@ -38,6 +39,8 @@ REVIEW_CATEGORIES = {
     12: "contradiction between sections",
 }
 SPOKEN_ID_RE = re.compile(r"\bC\d{1,3}\b|\[|\]")
+NO_META_RULE = ("Never talk about the evidence, sources or claims in the narration (no \"the evidence shows/does not establish\"): viewers hear it. "
+                "State limits as facts about the topic (\"there is no single formula for...\") or leave them out.")
 
 SYSTEM = (
     "You are the lead writer and technical editor for 'Before You Replace It', a YouTube channel about automotive troubleshooting. "
@@ -70,6 +73,7 @@ class WritingContext:
     numbers_example: str
     mode: str = "legacy"  # Phase 9.1.4 (phase3/writer_modes.py)
     plan_context: str = ""  # extra plan-prompt block (e.g. research questions); empty = the original prompt, byte for byte
+    no_meta: bool = False  # generic writer: forbid narration about "the evidence" in prompts and validation (automotive prompts stay frozen)
 
     @property
     def procedure_values(self) -> str:
@@ -139,7 +143,7 @@ def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
                     f"Keep {label} facts in context; set procedure_context to \"none\"."),
         write_procedure_rule='Set every sentence\'s procedure to "none".',
         excluded_example=f"e.g. promotional, {label}, off-topic",
-        numbers_example='(e.g. "40 percent", "1903")',
+        numbers_example='(e.g. "40 percent", "1903")', no_meta=True,
     )
 
 
@@ -263,6 +267,9 @@ def validate_script(script: Any, plan: dict[str, Any], verified: set[str], targe
                 errors.append(f"{where}.procedure must be one of {list(ctx.procedures)}")
             if SPOKEN_ID_RE.search(s["text"]):
                 errors.append(f"{where} text must not contain claim ids or brackets (it is spoken aloud)")
+            if ctx.no_meta and META.search(s["text"]):
+                errors.append(f"{where} talks about the evidence/sources instead of the topic (viewers would hear it): {s['text'][:70]!r}; "
+                              "state the fact or the uncertainty about the topic itself, or remove the sentence")
     if check_length and targets:
         words = script_words(script)
         if not targets["min"] * 0.95 <= words <= targets["max"] * 1.05:
@@ -347,6 +354,7 @@ def pass1_plan(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, Any]
 def pass2_write(llm: Any, topic: str, pack: EvidencePack, plan: dict[str, Any], targets: dict[str, Any], ctx: WritingContext | None = None) -> dict[str, Any]:
     ctx = ctx or AUTOMOTIVE
     verified = {c.id for c in pack.verified_claims()}
+    meta_rule = NO_META_RULE + "\n" if ctx.no_meta else ""
     prompt = f"""Topic question: "{topic}"
 EVIDENCE PLAN:
 {json.dumps(plan, indent=1)}
@@ -359,7 +367,7 @@ Requirements: a strong, specific opening hook that sets up the question; clear e
 Every TECHNICAL sentence (any fact, cause, number, procedure, safety instruction or reason, diagnosis) must list the claim ids that directly support it.
 Hooks, transitions and summaries that state no new fact are NONTECHNICAL with an empty claim_ids list.
 Never put claim ids, brackets or source names in the spoken text. Write numbers as digits with units {ctx.numbers_example}.
-{ctx.write_procedure_rule}
+{meta_rule}{ctx.write_procedure_rule}
 Return JSON: {{"sections": [{{"id": "s1", "sentences": [{{"text": "...", "type": "technical|nontechnical", "claim_ids": ["C.."], "procedure": "{ctx.procedure_values}"}}]}}]}}
 Use exactly the plan's section ids in order."""
     return llm.generate_json(ctx.system, prompt, purpose="p31:write", max_tokens=14000, validator=lambda d: validate_script(d, plan, verified, targets, ctx=ctx), repairs=1)
@@ -404,6 +412,7 @@ def pass4_revise(llm: Any, topic: str, pack: EvidencePack, plan: dict[str, Any],
     ctx = ctx or AUTOMOTIVE
     verified = {c.id for c in pack.verified_claims()}
     findings = review["findings"]
+    meta_rule = f"- {NO_META_RULE}\n" if ctx.no_meta else ""
     prompt = f"""Topic: "{topic}"
 CURRENT SCRIPT (JSON):
 {json.dumps({"sections": script["sections"]}, indent=1)}
@@ -421,7 +430,7 @@ Rewrite the script to resolve every finding. You may not ignore a finding.
 - If the evidence supports a correction, rewrite the sentence (action "fixed").
 - If the evidence is insufficient to state it safely, delete the statement (action "removed") or, if the content is needed, delete it and report it (action "missing_evidence").
 - A "fixed" or "removed" sentence must not remain verbatim.
-Keep everything else that is correct, keep the same section ids and sentence format, stay within {targets['min']}-{targets['max']} words, keep claim ids out of the spoken text.
+{meta_rule}Keep everything else that is correct, keep the same section ids and sentence format, stay within {targets['min']}-{targets['max']} words, keep claim ids out of the spoken text.
 Return JSON: {{"sections": [{{"id": "s1", "sentences": [{{"text": "...", "type": "technical|nontechnical", "claim_ids": [], "procedure": "{ctx.procedure_values}"}}]}}],
  "resolutions": [{{"finding_id": "R1", "action": "fixed|removed|missing_evidence", "note": "what changed and which claims support it"}}]}}"""
     return llm.generate_json(ctx.system, prompt, purpose="p31:revise", max_tokens=16000, validator=lambda d: validate_revision(d, plan, verified, targets, findings, ctx), repairs=1)

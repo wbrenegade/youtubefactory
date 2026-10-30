@@ -107,7 +107,7 @@ def scene_text(scene: dict[str, Any]) -> str:
     return " ".join(parts)
 
 
-NON_TEXT_KEYS = {"type", "icon", "icons", "tone", "cue", "detail_cue", "theme"}
+NON_TEXT_KEYS = {"type", "icon", "icons", "tone", "cue", "detail_cue", "theme", "filled_from"}  # filled_from: provenance note, never drawn
 
 
 def visual_strings(visual: Any) -> list[str]:

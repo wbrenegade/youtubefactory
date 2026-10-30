@@ -202,6 +202,22 @@ class MultipassTests(unittest.TestCase):
         self.assertTrue(any("technical but cites no claim" in e for e in errors))
         self.assertTrue(any("must not contain claim ids" in e for e in errors))
 
+    def test_script_validation_rejects_meta_narration(self):
+        bad = draft_fixture()
+        bad["sections"][1]["sentences"][0]["text"] = "The evidence does not provide a universal formula for writing an optimal prompt."
+        from scripts.youtube_factory.core.profiles import load_profile
+        generic = multipass.context_for_profile(load_profile(ROOT, "general_education"))
+        self.assertTrue(generic.no_meta)
+        errors = multipass.validate_script(bad, plan_fixture(), self.verified, TARGETS, check_length=False, ctx=generic)
+        self.assertTrue(any("talks about the evidence" in e for e in errors))
+        errors = multipass.validate_script(bad, plan_fixture(), self.verified, TARGETS, check_length=False)  # automotive baseline is frozen
+        self.assertFalse(any("talks about the evidence" in e for e in errors))
+
+    def test_card_provenance_note_is_not_onscreen_text(self):
+        from scripts.youtube_factory.phase3.checks import visual_strings
+        vis = {"type": "callout", "statement": "Shown.", "filled_from": "complete approved narration sentence (Phase 8.5 empty-callout fallback, no model)"}
+        self.assertEqual(visual_strings(vis), ["Shown."])
+
     def test_review_and_revision_validation(self):
         draft = draft_fixture(bad=True)
         surge = draft["sections"][3]["sentences"][0]["text"]
