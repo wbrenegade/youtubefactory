@@ -300,6 +300,19 @@ class CharacterApiTests(unittest.TestCase):
             self.assertEqual(self.c.post("/api/characters", json={"name": f"Pip {i}", "description": "a small green robot teacher"}).status_code, 201)
         self.assertEqual(self.c.post("/api/characters", json={"name": "One more", "description": "a small green robot teacher"}).status_code, 409)
 
+    def test_pictures_from_the_files_host_are_allowed(self) -> None:
+        from dataclasses import replace
+
+        from fastapi.testclient import TestClient
+
+        from saas.web import create_app
+
+        self.env.platform.settings = replace(self.env.settings, s3_endpoint="http://s3:8333", s3_public_endpoint="https://files.app.test/bucket")
+        csp = TestClient(create_app(self.env.platform), base_url="https://app.test").get("/health").headers["Content-Security-Policy"]
+        img = next(d for d in csp.split(";") if d.strip().startswith("img-src"))
+        self.assertIn("https://files.app.test", img.split())
+        self.assertNotIn("http://s3:8333", csp)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,6 +50,9 @@ def create_app(platform: Platform) -> FastAPI:
         raise RuntimeError("Refusing to start: " + "; ".join(problems))
     app = FastAPI(title="FaceFree SaaS", docs_url=None if platform.settings.is_production else "/api/docs", redoc_url=None, openapi_url=None if platform.settings.is_production else "/api/openapi.json")
     app.state.platform = platform
+    # character pictures are presigned object-storage URLs on their own host (files.<domain>): images must be allowed from it
+    files_origin = "/".join((platform.settings.s3_public_endpoint or platform.settings.s3_endpoint).split("/")[:3])
+    img_files = f" {files_origin}" if files_origin.startswith(("https://", "http://")) else ""
 
     # ---- middleware
     @app.middleware("http")
@@ -72,7 +75,7 @@ def create_app(platform: Platform) -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com; media-src 'self' blob: https:; "
+        response.headers.setdefault("Content-Security-Policy", f"default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com{img_files}; media-src 'self' blob: https:; "
                                     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; "
                                     "base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://accounts.google.com")
         if platform.settings.public_base_url.startswith("https://"):
