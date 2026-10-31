@@ -357,7 +357,7 @@ function BillingPanel({ compact = false }: { compact?: boolean }) {
   const portal = async () => { try { const r = await api('/api/billing/portal', { method: 'POST' }); window.location.href = r.url } catch (e) { alert((e as Error).message) } }
   const checkout = async (plan: string) => {
     try { const r = await api('/api/billing/checkout', { body: { plan } }); window.location.href = r.url }
-    catch (e) { if ((e as ApiError).code === 'MANAGE_BILLING') { if (confirm(`${(e as Error).message} Open Manage billing now?`)) void portal() } else alert((e as Error).message) }
+    catch (e) { alert((e as Error).message) }
   }
   if (!b.data) return <p className="muted">{b.error || 'Loading…'}</p>
   const d = b.data

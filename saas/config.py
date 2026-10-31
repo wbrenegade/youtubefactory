@@ -54,6 +54,7 @@ class SaasSettings:
     url_signing_secret: str = ""
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+    stripe_plan_change_configuration: str = ""   # portal configuration with plan switching on; empty = FaceFree creates one
     stripe_allow_live: bool = False
     stripe_prices: dict[str, str] = field(default_factory=dict)       # plan key -> Stripe price id (from env, never hardcoded)
     google_client_id: str = ""
@@ -271,6 +272,7 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         secure_cookies=_bool(e.get("SECURE_COOKIES"), True), signup_mode=(e.get("SIGNUP_MODE") or "invite_only").lower(), flags=flags,
         token_encryption_keys=keys, url_signing_secret=e.get("URL_SIGNING_SECRET", ""),
         stripe_secret_key=e.get("STRIPE_SECRET_KEY", ""), stripe_webhook_secret=e.get("STRIPE_WEBHOOK_SECRET", ""),
+        stripe_plan_change_configuration=e.get("STRIPE_PLAN_CHANGE_CONFIGURATION", ""),
         stripe_allow_live=_bool(e.get("STRIPE_ALLOW_LIVE"), False), stripe_prices=prices,
         google_client_id=e.get("GOOGLE_CLIENT_ID", ""), google_client_secret=e.get("GOOGLE_CLIENT_SECRET", ""), google_redirect_uri=e.get("GOOGLE_REDIRECT_URI", ""),
         storage_backend=(e.get("STORAGE_BACKEND") or "local").lower(), storage_local_root=e.get("STORAGE_LOCAL_ROOT", ""),

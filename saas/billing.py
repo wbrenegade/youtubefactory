@@ -380,8 +380,39 @@ class HttpStripeGateway:
                                                 "line_items": [{"price": price_id, "quantity": 1}], "success_url": success_url, "cancel_url": cancel_url,
                                                 "metadata": {"workspace_id": workspace_id}, "subscription_data": {"metadata": {"workspace_id": workspace_id}}})["url"]
 
-    def create_portal_session(self, *, customer_id: str, return_url: str) -> str:
-        return self._post("billing_portal/sessions", {"customer": customer_id, "return_url": return_url})["url"]
+    def _get(self, path: str) -> dict[str, Any]:
+        import httpx
+
+        client = self._http or httpx.Client(timeout=20)
+        resp = client.get(f"https://api.stripe.com/v1/{path}", auth=(self._key, ""))
+        if resp.status_code >= 400:
+            raise StripeError(f"Stripe error {resp.status_code}")
+        return resp.json()
+
+    def create_portal_session(self, *, customer_id: str, return_url: str, configuration: str | None = None,
+                              flow_data: dict[str, Any] | None = None) -> str:
+        data: dict[str, Any] = {"customer": customer_id, "return_url": return_url}
+        if configuration:
+            data["configuration"] = configuration
+        if flow_data:
+            data["flow_data"] = flow_data
+        return self._post("billing_portal/sessions", data)["url"]
+
+    def subscription_item(self, subscription_id: str) -> tuple[str, str]:
+        """(item id, current price id) of a single-item subscription."""
+        items = self._get(f"subscriptions/{subscription_id}")["items"]["data"]
+        if len(items) != 1:
+            raise StripeError("subscription has more than one item")
+        return items[0]["id"], items[0]["price"]["id"]
+
+    def create_plan_change_configuration(self, price_ids: list[str]) -> str:
+        """A FaceFree-owned portal configuration with plan switching on (the account's default portal is left as it is)."""
+        products = [{"product": self._get(f"prices/{p}")["product"], "prices": [p]} for p in price_ids]
+        return self._post("billing_portal/configurations", {
+            "features": {"subscription_update": {"enabled": "true", "default_allowed_updates": ["price"], "proration_behavior": "always_invoice",
+                                                 "products": products},
+                         "payment_method_update": {"enabled": "true"}, "invoice_history": {"enabled": "true"}},
+            "metadata": {"facefree": "plan_change"}})["id"]
 
 
 def _flatten(data: dict[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -422,14 +453,43 @@ def start_checkout(s: Session, platform: Platform, *, workspace_id: str, email: 
     price = price_for_plan(platform, plan_key)
     sub = subscription_for(s, workspace_id)
     if sub.stripe_subscription_id and sub.status in MANAGED_STATUSES:
-        # never a second Stripe subscription for one workspace: upgrades, downgrades and cancellation go through the portal
-        raise HTTPException(status_code=409, detail={"code": "MANAGE_BILLING", "message": "You already have a subscription. Use Manage billing to change or cancel it."})
+        # never a second Stripe subscription for one workspace: a plan change goes to Stripe's confirm-and-pay page for the existing one
+        return plan_change_url(s, platform, sub, plan_key, price)
     if not sub.stripe_customer_id:
         sub.stripe_customer_id = platform.stripe.create_customer(email=email, workspace_id=workspace_id)
     base = platform.settings.public_base_url
     url = platform.stripe.create_checkout_session(customer_id=sub.stripe_customer_id, price_id=price, workspace_id=workspace_id,
                                                    success_url=f"{base}/app/settings/billing?checkout=success", cancel_url=f"{base}/app/settings/billing?checkout=cancel")
     audit(s, "billing.checkout_started", workspace_id=workspace_id, details={"plan": plan_key})
+    return url
+
+
+def plan_change_url(s: Session, platform: Platform, sub: Subscription, plan_key: str, price: str) -> str:
+    """Stripe portal deep link (subscription_update_confirm): shows the new plan, the prorated amount due now and the card, and charges
+    on confirm. The webhook then moves the workspace to the new plan as for any subscription update."""
+    if sub.plan_key == plan_key:
+        raise HTTPException(status_code=409, detail="You are already on this plan.")
+    try:
+        item_id, current = platform.stripe.subscription_item(sub.stripe_subscription_id)
+        if current == price:
+            raise HTTPException(status_code=409, detail="You are already on this plan.")
+        prices = sorted(platform.settings.stripe_prices.values())
+        key = "stripe_plan_change_configuration"
+        saved = platform.setting(s, key) or {}
+        if platform.settings.stripe_plan_change_configuration:
+            saved = {"id": platform.settings.stripe_plan_change_configuration}
+        elif saved.get("prices") != prices or not saved.get("id"):
+            saved = {"id": platform.stripe.create_plan_change_configuration(prices), "prices": prices}
+            platform.set_setting(s, key, saved, actor=None)
+        base = platform.settings.public_base_url
+        url = platform.stripe.create_portal_session(
+            customer_id=sub.stripe_customer_id, return_url=f"{base}/app/settings/billing", configuration=saved["id"],
+            flow_data={"type": "subscription_update_confirm",
+                       "subscription_update_confirm": {"subscription": sub.stripe_subscription_id, "items": [{"id": item_id, "price": price, "quantity": 1}]},
+                       "after_completion": {"type": "redirect", "redirect": {"return_url": f"{base}/app/settings/billing?checkout=success"}}})
+    except StripeError as exc:
+        raise HTTPException(status_code=502, detail="Stripe could not open the plan change page. Try again, or use Manage billing.") from exc
+    audit(s, "billing.plan_change_started", workspace_id=sub.workspace_id, details={"from": sub.plan_key, "to": plan_key})
     return url
 
 

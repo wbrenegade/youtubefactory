@@ -11,6 +11,8 @@ class FakeStripe:
         self.customers: list[dict[str, Any]] = []
         self.checkouts: list[dict[str, Any]] = []
         self.portals: list[dict[str, Any]] = []
+        self.configurations: list[list[str]] = []
+        self.subscription_prices: dict[str, str] = {}   # subscription id -> current price (plan changes)
 
     def create_customer(self, *, email: str, workspace_id: str) -> str:
         import uuid
@@ -25,9 +27,16 @@ class FakeStripe:
         self.checkouts.append({"id": sid, "customer": customer_id, "price": price_id, "workspace_id": workspace_id})
         return f"https://checkout.stripe.test/c/{sid}"
 
-    def create_portal_session(self, *, customer_id: str, return_url: str) -> str:
-        self.portals.append({"customer": customer_id, "return_url": return_url})
-        return f"https://billing.stripe.test/p/{customer_id}"
+    def create_portal_session(self, *, customer_id: str, return_url: str, configuration: str | None = None, flow_data: dict[str, Any] | None = None) -> str:
+        self.portals.append({"customer": customer_id, "return_url": return_url, "configuration": configuration, "flow_data": flow_data})
+        return f"https://billing.stripe.test/p/{customer_id}" + ("/confirm" if flow_data else "")
+
+    def subscription_item(self, subscription_id: str) -> tuple[str, str]:
+        return f"si_{subscription_id}", self.subscription_prices.get(subscription_id, "")
+
+    def create_plan_change_configuration(self, price_ids: list[str]) -> str:
+        self.configurations.append(list(price_ids))
+        return f"bpc_test_{len(self.configurations):04d}"
 
 
 class FakeGoogle:

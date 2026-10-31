@@ -473,16 +473,27 @@ class AnalyticsParityTests(unittest.TestCase):
 
 
 class StripeDuplicateTests(unittest.TestCase):
-    def test_second_checkout_routes_to_manage_billing(self) -> None:
+    def test_plan_change_opens_the_confirm_page_not_a_second_subscription(self) -> None:
         env = SaasEnv()
         try:
             c = env.signup("bill@example.com")
             ws = env.workspace_id(c)
             self.assertEqual(c.post("/api/billing/checkout", json={"plan": "creator"}).status_code, 200)
             env.set_plan(ws, "creator", stripe_customer_id="cus_test_0001", stripe_subscription_id="sub_test_1")
+            env.stripe.subscription_prices["sub_test_1"] = env.settings.stripe_prices["creator"]
             r = c.post("/api/billing/checkout", json={"plan": "pro"})
-            self.assertEqual((r.status_code, r.json()["detail"]["code"]), (409, "MANAGE_BILLING"))
-            self.assertEqual(len(env.stripe.checkouts), 1)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(r.json()["url"].endswith("/confirm"))
+            self.assertEqual(len(env.stripe.checkouts), 1)          # never a second subscription
+            flow = env.stripe.portals[-1]["flow_data"]
+            self.assertEqual(flow["type"], "subscription_update_confirm")
+            self.assertEqual(flow["subscription_update_confirm"]["subscription"], "sub_test_1")
+            self.assertEqual(flow["subscription_update_confirm"]["items"], [{"id": "si_sub_test_1", "price": env.settings.stripe_prices["pro"], "quantity": 1}])
+            self.assertTrue(flow["after_completion"]["redirect"]["return_url"].endswith("/app/settings/billing?checkout=success"))
+            self.assertEqual(env.stripe.portals[-1]["configuration"], "bpc_test_0001")
+            c.post("/api/billing/checkout", json={"plan": "starter"})
+            self.assertEqual(len(env.stripe.configurations), 1)     # the plan-change portal configuration is created once
+            self.assertEqual(c.post("/api/billing/checkout", json={"plan": "creator"}).status_code, 409)   # already on it
             self.assertEqual(c.post("/api/billing/portal").status_code, 200)
         finally:
             env.close()
