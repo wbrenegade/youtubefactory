@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, RefreshCw, Settings, ShieldCheck, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
@@ -164,6 +164,16 @@ function DownloadPanel({ id }: { id: string }) {
     <small className="muted">Links expire after a few minutes. Reload the page for fresh ones.</small></div>
 }
 
+/** Signed links change on every poll; swapping src would restart the player, so keep the first link until it fails (expired) and then resume on the newest one. */
+function StableVideo({ url, poster }: { url: string; poster?: string }) {
+  const [src, setSrc] = useState(url), [resumeAt, setResumeAt] = useState(0)
+  const base = (u: string) => u.split('?')[0]
+  useEffect(() => { if (base(url) !== base(src)) { setSrc(url); setResumeAt(0) } }, [url])
+  const onError = (e: SyntheticEvent<HTMLVideoElement>) => { if (url !== src) { setResumeAt(e.currentTarget.currentTime); setSrc(url) } }
+  return <video className="saas-video" controls src={src} poster={poster} onError={onError}
+    onLoadedMetadata={(e) => { if (resumeAt) { e.currentTarget.currentTime = resumeAt; void e.currentTarget.play().catch(() => {}) } }} />
+}
+
 function VideoPage() {
   const { id = '' } = useParams()
   const v = useData<AnyRecord>(`/api/videos/${id}`, 5000)
@@ -189,7 +199,7 @@ function VideoPage() {
   const cancel = async (a: AnyRecord) => { try { await api(`/api/publish-attempts/${a.id}/cancel`, { method: 'POST' }); void v.reload(); void attempts.reload() } catch (e) { setMsg((e as Error).message) } }
   const d = v.data
   return <div className="page-stack"><Link to="/app/videos" className="text-link">← Videos</Link><h1>{d.title}</h1>
-    <div className="ready-layout"><div className="panel">{d.videoUrl ? <video className="saas-video" controls src={d.videoUrl} poster={d.thumbnailUrl || undefined} /> : <p className="muted">The video is not ready yet ({d.status}).</p>}</div>
+    <div className="ready-layout"><div className="panel">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} /> : <p className="muted">The video is not ready yet ({d.status}).</p>}</div>
       <div className="panel"><h2>{d.status === 'published' ? 'Posted' : d.status === 'ready' ? 'Video ready' : d.status === 'publish_unknown' ? 'Upload uncertain' : d.status}</h2>
         {d.status === 'published' && <p>On YouTube as <code>{d.youtubeVideoId}</code>. <a href={`https://youtu.be/${d.youtubeVideoId}`} target="_blank" rel="noreferrer">View on YouTube</a></p>}
         {d.status === 'publish_unknown' && <div className="warn-box">YouTube did not confirm the last upload. Use <b>Reconcile</b> below before posting again — it is never retried automatically.</div>}
