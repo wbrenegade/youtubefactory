@@ -25,6 +25,7 @@ DEFAULT_FLAGS = {
     "youtube_connect": True,   # off = download-only mode: customers upload to YouTube themselves (no Google OAuth needed)
     "automation": False,       # BETA: off until explicitly enabled
     "ai_visuals": False,       # BETA: off until explicitly enabled
+    "ai_characters": False,    # BETA (Pro): recurring AI characters; off until explicitly enabled
 }
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

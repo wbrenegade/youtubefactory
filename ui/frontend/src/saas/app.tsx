@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, RefreshCw, Settings, ShieldCheck, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, RefreshCw, Settings, ShieldCheck, Smile, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { PlanCards, useConfig } from './root'
 
@@ -24,7 +24,7 @@ export function CustomerApp() {
   useEffect(() => { if (me.error && /log in|401/i.test(me.error)) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`) }, [me.error])
   if (!me.data) return <div className="saas-loading"><LoaderCircle className="spin" size={18} /> Loading…</div>
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined); navigate('/login') }
-  const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/automation', 'Automation', CalendarClock],
+  const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/characters', 'Characters', Smile], ['/app/automation', 'Automation', CalendarClock],
     ['/app/analytics', 'Analytics', BarChart3], ['/app/channels', 'Channels', Radio], ['/app/settings', 'Settings', Settings]] as [string, string, any][])
     .filter(([to]) => yt || !['/app/automation', '/app/analytics', '/app/channels'].includes(to))
   return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><span className="brand-name">Face<span>Free</span></span></Link>
@@ -36,7 +36,7 @@ export function CustomerApp() {
       {(me.data.workspace.status === 'suspended' || me.data.workspace.generationDisabled || me.data.workspace.publishingDisabled) && <div className="warn-box">Some features are paused for this workspace. Your data is safe. Contact support from Settings.</div>}
       <Routes>
         <Route index element={me.data.onboarded ? <HomePage /> : <Onboarding onDone={me.reload} />} />
-        <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage />} />
+        <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage />} /><Route path="characters" element={<CharactersPage />} />
         <Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
         <Route path="settings/*" element={<SettingsPage me={me.data} />} />{me.data.isAdmin && <Route path="admin" element={<AdminPage />} />}
       </Routes></main></div>
@@ -121,18 +121,55 @@ function Notifications() {
 
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
-  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [msg, setMsg] = useState('')
-  const submit = async (e: FormEvent) => { e.preventDefault(); try { await api('/api/topics', { body: { title, domain, notes } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } }
+  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [msg, setMsg] = useState('')
+  const chars = useData<AnyRecord>('/api/characters')
+  const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
+  const submit = async (e: FormEvent) => { e.preventDefault(); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic / video idea<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Profile<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+    {ready.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{ready.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     <label>Notes <span className="optional">Optional</span><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary">Save Topic</button>{msg && <small>{msg}</small>}</form>
 }
 
 function TopicsPage() {
-  const topics = useData<AnyRecord[]>('/api/topics')
+  const topics = useData<AnyRecord[]>('/api/topics'), chars = useData<AnyRecord>('/api/characters')
+  const names: Record<string, string> = Object.fromEntries((chars.data?.characters || []).map((c: AnyRecord) => [c.id, c.name]))
   const del = async (id: string) => { await api(`/api/topics/${id}`, { method: 'DELETE' }).catch((e) => alert((e as Error).message)); void topics.reload() }
   return <div className="page-stack"><h1>Topics</h1><div className="saas-grid"><div className="panel"><h2>New topic</h2><NewTopic onCreated={topics.reload} /></div>
-    <div className="panel span-2"><h2>Your topics</h2>{(topics.data || []).map((t) => <div key={t.id} className="row"><span>{t.title}</span><em>{t.status}</em>{t.status === 'ready' && <button className="icon-button" aria-label="Delete topic" onClick={() => void del(t.id)}><X size={14} /></button>}</div>)}</div></div></div>
+    <div className="panel span-2"><h2>Your topics</h2>{(topics.data || []).map((t) => <div key={t.id} className="row"><span>{t.title}{t.characterId && names[t.characterId] && <small className="muted"> · with {names[t.characterId]}</small>}</span><em>{t.status}</em>{t.status === 'ready' && <button className="icon-button" aria-label="Delete topic" onClick={() => void del(t.id)}><X size={14} /></button>}</div>)}</div></div></div>
+}
+
+// ---------------------------------------------------------------- characters (Pro)
+const STYLE_LABELS: Record<string, string> = { illustrated: 'Illustrated', cartoon: 'Cartoon', '3d': '3D animated', anime: 'Anime', realistic: 'Realistic' }
+
+function CharactersPage() {
+  const chars = useData<AnyRecord>('/api/characters', 4000)
+  const [name, setName] = useState(''), [description, setDescription] = useState(''), [style, setStyle] = useState('illustrated'), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  const d = chars.data
+  if (!d) return <p className="muted">{chars.error || 'Loading…'}</p>
+  const list: AnyRecord[] = d.characters || []
+  const create = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg('')
+    try { await api('/api/characters', { body: { name, description, style } }); setName(''); setDescription(''); setMsg('Drawing your character. This takes about a minute.'); void chars.reload() }
+    catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) }
+  }
+  const act = async (path: string, method: string) => { try { await api(path, { method }) } catch (e) { alert((e as Error).message) } void chars.reload() }
+  return <div className="page-stack"><h1>Characters</h1>
+    <p className="muted">Design a recurring host or mascot once. FaceFree draws it, then puts the same character into the AI scenes of every video you give it.</p>
+    {!d.allowed ? <div className="panel"><h2>Included in Pro</h2><p>{d.reason}</p><Link to="/app/settings" className="button primary">See plans</Link></div> : <div className="saas-grid">
+      <div className="panel"><h2>New character</h2>{list.length >= d.max ? <p className="muted">You have {d.max} characters, the most you can keep. Delete one to make another.</p> :
+        <form className="form-stack" onSubmit={create}><label>Name<input value={name} minLength={2} maxLength={60} placeholder="Professor Pixel" onChange={(e) => setName(e.target.value)} required /></label>
+          <label>Look and personality<textarea rows={4} value={description} minLength={10} maxLength={600} placeholder="A friendly robot teacher with a round teal body, big round glasses and a yellow bow tie" onChange={(e) => setDescription(e.target.value)} required /></label>
+          <label>Style<select value={style} onChange={(e) => setStyle(e.target.value)}>{(d.styles || []).map((st: string) => <option key={st} value={st}>{STYLE_LABELS[st] || st}</option>)}</select></label>
+          <small className="muted">Describe an original character, not a real person or an existing film or cartoon character. Drawing it uses one AI image from your plan’s AI budget.</small>
+          <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={14} /> : <Wand2 size={14} />} Draw character</button>{msg && <small>{msg}</small>}</form>}</div>
+      <div className="panel span-2"><h2>Your characters</h2>{!list.length && <p className="muted">No characters yet.</p>}
+        <div className="character-grid">{list.map((c) => <div key={c.id} className="character-card">
+          {c.imageUrl ? <img src={c.imageUrl} alt={c.name} /> : <div className="character-placeholder">{c.status === 'drawing' ? <><LoaderCircle className="spin" size={18} /> Drawing…</> : 'No image'}</div>}
+          <b>{c.name}</b><small className="muted">{STYLE_LABELS[c.style] || c.style}</small>{c.message && <small>{c.message}</small>}
+          <div className="character-actions">{c.status !== 'drawing' && <button className="button small" onClick={() => void act(`/api/characters/${c.id}/redraw`, 'POST')}><RefreshCw size={13} /> Redraw</button>}
+            <button className="button small" onClick={() => { if (confirm(`Delete ${c.name}? Topics that use it go back to no character.`)) void act(`/api/characters/${c.id}`, 'DELETE') }}><X size={13} /> Delete</button></div></div>)}</div>
+        <small className="muted">To use a character, pick it when you create a topic.</small></div></div>}</div>
 }
 
 // ---------------------------------------------------------------- videos

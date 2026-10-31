@@ -190,6 +190,24 @@ class Topic(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="ready")  # ready | in_production | used
     created_by: Mapped[str | None] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    character_id: Mapped[str | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"))   # revision 0004 (Pro)
+
+
+class Character(Base):
+    """A customer's recurring AI character (Pro): one reference image keeps its look the same in every scene and video (revision 0004)."""
+    __tablename__ = "characters"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    style: Mapped[str] = mapped_column(String(32), nullable=False, default="illustrated")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="drawing")   # drawing | ready | failed
+    reference_asset_id: Mapped[str | None] = mapped_column(String(36))
+    job_id: Mapped[str | None] = mapped_column(String(36))
+    message: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 class Video(Base):

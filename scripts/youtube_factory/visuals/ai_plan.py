@@ -229,7 +229,19 @@ def plan_for(settings: Any, project: Any, budget: float | None = None) -> dict[s
             "review_checklist": list(((profile or {}).get("visual_media") or {}).get("ai_review_checklist") or [])}
 
 
-def generate(settings: Any, project: Any, *, budget: float, allow_paid: bool, transport: Any = None, progress: Any = print) -> dict[str, Any]:
+# Scenes where a recurring character fits (people/places/actions); charts, diagrams and part close-ups stay character-free.
+NO_CHARACTER_PURPOSES = ("data/statistic", "physical_component", "mechanical_explanation", "comparison")
+
+
+def character_prompt(prompt: str, character: dict[str, Any]) -> str:
+    """Puts the customer's recurring character (shown in the reference image) into the scene, keeping the rest of the prompt."""
+    return (f"Keep the character from the reference image exactly the same (face, hair, outfit, colors, art style): {character['name']}, "
+            f"{character['description']}. Show {character['name']} in this scene: {prompt}")
+
+
+def generate(settings: Any, project: Any, *, budget: float, allow_paid: bool, transport: Any = None, progress: Any = print,
+             character: dict[str, Any] | None = None) -> dict[str, Any]:
+    """character: {"name", "description", "reference": Path} puts that character into every AI scene that suits one (Pro plan)."""
     from ..core import budget as B
     from . import licensing
     from .ai_fallback import AIGenerationRefused, AIImageProvider
@@ -270,8 +282,11 @@ def generate(settings: Any, project: Any, *, budget: float, allow_paid: bool, tr
         try:
             n_prev = len([i for i in spend["images"] if i["scene_id"] == sid])
             fname = f"{sid}.png" if not n_prev else f"{sid}_r{n_prev}.png"  # never overwrite a previous (rejected) image
-            c = ai.generate_image(row["prompt"], project=project, scene_id=sid, dest=vdir / "generated" / sid / fname,
-                                  used_images=len(spend["images"]), used_cost=float(spend["total_usd"]), run_budget=budget)
+            with_char = bool(character) and (row.get("purpose") or by_id[sid].get("purpose")) not in NO_CHARACTER_PURPOSES
+            prompt = character_prompt(row["prompt"], character) if with_char else row["prompt"]
+            c = ai.generate_image(prompt, project=project, scene_id=sid, dest=vdir / "generated" / sid / fname,
+                                  used_images=len(spend["images"]), used_cost=float(spend["total_usd"]), run_budget=budget,
+                                  reference_images=[Path(character["reference"])] if with_char else None)
         except AIGenerationRefused as exc:
             if exc.cost:  # the request may have been billed: record it (never retried), then stop
                 spend["total_usd"] = round(float(spend["total_usd"]) + exc.cost, 6)
@@ -300,7 +315,7 @@ def generate(settings: Any, project: Any, *, budget: float, allow_paid: bool, tr
         rec = {**c.to_json(), "rights": r, "score": None, "flags": ["AI_TECHNICAL_REVIEW_REQUIRED"], "review_checklist": checklist,
                "notes": ["AI-generated: check mechanical plausibility before approving (see review_checklist)"], "sha256": sha256_file(dest),
                "phash": perceptual_hashes(dest), "selected_path": str(dest), "motion": "push_in", "visual_review": "pending", "selected_at": now(),
-               "high_quality": False, "ai_prompt": row["prompt"]}
+               "high_quality": False, "ai_prompt": prompt, **({"character": character["name"]} if with_char else {})}
         sc = by_id[sid]
         if row.get("replacement"):
             rec["flags"].append("REPLACEMENT_FOR_REJECTED")

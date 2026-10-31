@@ -23,13 +23,14 @@ from . import account as AC
 from . import analytics_service as AS
 from . import auth as AU
 from . import billing as BL
+from . import characters as CH
 from . import email as EM
 from . import jobs as JB
 from . import observability as OB
 from . import publishing as PB
 from . import quota as Q
 from . import youtube as YT
-from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, Channel, GenerationJob, Invite, JobEvent, Notification, PublishAttempt, Subscription,
+from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, Channel, Character, GenerationJob, Invite, JobEvent, Notification, PublishAttempt, Subscription,
                      SupportRequest, Topic, UsageLedger, User, Video, WorkerHeartbeat, Workspace, WorkspaceMembership, AnalyticsDaily, AnalyticsConnection,
                      EmailOutbox)
 from .platform import Platform, audit
@@ -330,9 +331,20 @@ def create_app(platform: Platform) -> FastAPI:
         title: str = Field(min_length=8, max_length=240)
         domain: str = Field(default="general_education", max_length=40)
         notes: str = Field(default="", max_length=2000)
+        characterId: str | None = Field(default=None, max_length=40)
 
     def topic_json(t: Topic) -> dict[str, Any]:
-        return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at}
+        return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
+                "characterId": t.character_id}
+
+    def owned_character_id(s: Session, ctx: TenantContext, character_id: str | None) -> str | None:
+        if not character_id:
+            return None
+        BL.can_use_characters(s, platform, ctx.workspace_id).raise_if_denied()
+        c = get_owned(s, Character, character_id, ctx)
+        if c.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Not found.")
+        return c.id
 
     @r.get("/topics")
     def topics(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
@@ -343,10 +355,49 @@ def create_app(platform: Platform) -> FastAPI:
         domains = {p.stem for p in (Path(__file__).resolve().parents[1] / "profiles").glob("*.json")}
         if body.domain not in domains:
             raise HTTPException(status_code=422, detail="Choose a supported topic profile.")
-        t = Topic(workspace_id=ctx.workspace_id, title=" ".join(body.title.split()), domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id)
+        t = Topic(workspace_id=ctx.workspace_id, title=" ".join(body.title.split()), domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
+                  character_id=owned_character_id(s, ctx, body.characterId))
         s.add(t)
         s.flush()
         return topic_json(t)
+
+    class TopicCharacterIn(BaseModel):
+        characterId: str | None = Field(default=None, max_length=40)
+
+    @r.put("/topics/{topic_id}/character")
+    def set_topic_character(topic_id: str, body: TopicCharacterIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.character_id = owned_character_id(s, ctx, body.characterId)
+        return topic_json(t)
+
+    # ---------------------------------------------------------------- characters (Pro)
+    class CharacterIn(BaseModel):
+        name: str = Field(min_length=2, max_length=60)
+        description: str = Field(min_length=10, max_length=600)
+        style: str = Field(default="illustrated", max_length=32)
+
+    @r.get("/characters")
+    def characters(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        allowed = BL.can_use_characters(s, platform, ctx.workspace_id)
+        return {"allowed": allowed.ok, "reason": allowed.reason, "styles": list(CH.STYLES), "max": CH.MAX_CHARACTERS,
+                "characters": CH.list_characters(s, platform, ctx)}
+
+    @r.post("/characters", status_code=201)
+    def create_character(body: CharacterIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("character", ctx.workspace_id)
+        return CH.public_character(s, platform, CH.create_character(s, platform, ctx, name=body.name, description=body.description, style=body.style))
+
+    @r.post("/characters/{character_id}/redraw")
+    def redraw_character(character_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("character", ctx.workspace_id)
+        return CH.public_character(s, platform, CH.redraw_character(s, platform, ctx, character_id))
+
+    @r.delete("/characters/{character_id}")
+    def delete_character(character_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        CH.delete_character(s, platform, ctx, character_id)
+        return {"deleted": True}
 
     @r.delete("/topics/{topic_id}")
     def delete_topic(topic_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:

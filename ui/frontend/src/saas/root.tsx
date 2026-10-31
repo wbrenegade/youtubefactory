@@ -51,7 +51,8 @@ export function PlanCards({ onChoose, current }: { onChoose?: (key: string) => v
   const plans = (cfg?.plans || []).filter((p: AnyRecord) => p.purchasable)
   return <div className="plan-grid">{plans.map((p: AnyRecord) => <div key={p.key} className={`plan-card ${current === p.key ? 'current' : ''}`}>
     <span className="eyebrow">{p.name.toUpperCase()}</span><b className="plan-price">{p.displayPrice}</b><p>{p.tagline}</p>
-    <ul><li><Check size={13} /> {p.limits.videos_per_month} videos / month</li><li><Check size={13} /> {p.limits.connected_channels} channel{p.limits.connected_channels === 1 ? '' : 's'}</li>
+    <ul><li><Check size={13} /> {p.limits.videos_per_month} videos / month</li>
+      <li><Check size={13} /> {p.features.ai_characters ? 'Stock + AI images + your own AI characters' : p.features.ai_visuals_allowed ? 'Stock photos & clips + AI-generated images' : 'Stock photos & video clips'}</li><li><Check size={13} /> {p.limits.connected_channels} channel{p.limits.connected_channels === 1 ? '' : 's'}</li>
       <li><Check size={13} /> {p.features.automation_enabled ? `Automation (beta), ${p.limits.automation_profiles} schedule${p.limits.automation_profiles === 1 ? '' : 's'}` : 'Manual generation (no automation)'}</li>
       <li><Check size={13} /> {p.features.advanced_analytics ? 'Advanced analytics' : 'Analytics'}</li><li><Check size={13} /> {p.limits.concurrent_jobs} video{p.limits.concurrent_jobs === 1 ? '' : 's'} generating at once</li></ul>
     {onChoose && <button className="button primary" disabled={current === p.key || !p.checkoutAvailable} onClick={() => onChoose(p.key)}>{current === p.key ? 'Current plan' : p.checkoutAvailable ? 'Choose' : 'Not available yet'}</button>}

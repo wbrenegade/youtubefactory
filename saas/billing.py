@@ -286,6 +286,16 @@ def can_use_ai_visuals(s: Session, platform: Platform, workspace_id: str) -> Dec
     return Decision(True)
 
 
+def can_use_characters(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """Recurring AI characters (Pro). They are drawn by the AI image model, so AI visuals must be available too."""
+    sub = subscription_for(s, workspace_id)
+    if not platform.flag(s, "ai_characters"):
+        return Decision(False, "AI characters are in private beta.", "FEATURE_OFF")
+    if not entitlements(platform, sub).features.get("ai_characters"):
+        return Decision(False, "AI characters are included in the Pro plan.", "PLAN")
+    return can_use_ai_visuals(s, platform, workspace_id)
+
+
 # ---------------------------------------------------------------- usage ledger (append-only)
 
 def ledger(s: Session, platform: Platform, *, workspace_id: str, event_type: str, idempotency_key: str, job_id: str | None = None,

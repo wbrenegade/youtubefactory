@@ -93,7 +93,7 @@ def purge_due_workspaces(platform: Platform) -> list[str]:
 
 # ---------------------------------------------------------------- rate limiting (fixed window, stored in the DB so it holds across processes)
 
-LIMITS = {"login": (10, 60), "signup": (5, 3600), "password_reset": (5, 3600), "oauth_start": (10, 600), "generate": (30, 3600),
+LIMITS = {"login": (10, 60), "signup": (5, 3600), "password_reset": (5, 3600), "oauth_start": (10, 600), "generate": (30, 3600), "character": (10, 3600),
           "upload": (30, 3600), "webhook": (600, 60), "analytics_sync": (10, 3600), "publish": (20, 3600), "support": (10, 3600),
           "export": (5, 3600), "reconcile": (30, 3600), "verify_resend": (5, 3600)}
 

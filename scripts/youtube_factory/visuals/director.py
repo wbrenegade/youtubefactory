@@ -1,0 +1,107 @@
+"""Model-written visual directions for scenes the deterministic planner cannot name (generic profiles: no visual-vocabulary hit, so the
+planner falls back to narration word pairs like "pairs provide", which stock sites answer with camels and dogs).
+
+One paid call per project (the research model) turns each such scene into a concrete, photographable subject, 2-3 short stock-search
+queries and a one-sentence still-image idea. Directions only choose what to SHOW: they never add a claim to the approved script, and
+the stock selector still scores every candidate against them. Profile-vocabulary scenes (automotive) are left exactly as planned.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import replace
+from typing import Any
+
+from .models import now, visuals_dir, write_json
+from .planner import _ai_prompt, profile_visuals, DEFAULT_STYLE
+
+DIRECTED_SOURCE = "visual director (model)"
+MAX_COST_USD = 0.10
+
+SYSTEM = """You are the visual director for a narrated explainer video. For each scene, choose ONE concrete thing a camera could film or a
+stock photo site would have, that fits what the narrator is saying. Prefer real, photographable subjects (people working, devices,
+places, objects, nature) over abstract words. Never invent facts, statistics, brands, logos, real named people or on-screen text.
+Return JSON only."""
+
+PROMPT = """Topic: {topic}
+
+For every scene below return an entry with:
+- "scene_id": as given
+- "subject": a concrete visual subject, 1-4 words (e.g. "data center servers", "person typing on laptop")
+- "queries": 2-3 stock photo/video search queries, each 1-4 plain words, most specific first
+- "image_idea": one sentence describing a still image for this scene (no text, logos or real people's faces)
+
+Scenes:
+{scenes}
+
+Return {{"scenes": [...]}} with one entry per scene, in order."""
+
+
+def needs_direction(scene: dict[str, Any]) -> bool:
+    return scene.get("subject_source") != "scene narration" and not scene.get("allow_text_only")
+
+
+def _words(q: str) -> str:
+    return " ".join(re.findall(r"[A-Za-z0-9][A-Za-z0-9'-]*", q)[:4]).lower()
+
+
+def validate(data: Any, ids: list[str]) -> list[str]:
+    if not isinstance(data, dict) or not isinstance(data.get("scenes"), list):
+        return ['top level must be {"scenes": [...]}']
+    errors, got = [], {}
+    for e in data["scenes"]:
+        if not isinstance(e, dict) or e.get("scene_id") not in ids:
+            errors.append(f"unknown scene entry {str(e)[:60]}")
+            continue
+        if not _words(str(e.get("subject", ""))):
+            errors.append(f"{e['scene_id']}: subject is empty")
+        if not [q for q in e.get("queries") or [] if _words(str(q))]:
+            errors.append(f"{e['scene_id']}: no queries")
+        got[e["scene_id"]] = e
+    errors += [f"{i}: missing" for i in ids if i not in got]
+    return errors
+
+
+def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = None) -> dict[str, Any]:
+    """Rewrite subjects/queries/AI prompts for the scenes that need it, in place; writes visual_plan.json. Returns a summary."""
+    from ..core import budget as B
+    from ..core.profiles import load_profile
+    from ..phase3.llm import LLMClient, RunBudget
+
+    todo = [s for s in plan["scenes"] if needs_direction(s)]
+    if not todo:
+        return {"directed": [], "usd": 0.0}
+    topic = project.read("topic.json") or {}
+    profile = load_profile(settings.root, topic["domain"]) if topic.get("domain") else None
+    style = profile_visuals(profile).get("style", DEFAULT_STYLE)
+    run_budget = RunBudget(cap_usd=MAX_COST_USD)
+    llm = client
+    if llm is None:
+        if settings.llm_provider in ("", "none") and settings.script_provider == "openai_compatible":   # SaaS: only the script model is set
+            settings = replace(settings, llm_provider="openai_compatible", llm_model=settings.research_model)
+        llm = LLMClient(settings, audit_dir=project.dir / "logs", allow_paid=True, run_budget=run_budget)
+    ids = [s["scene_id"] for s in todo]
+    scenes = "\n".join(f"{s['scene_id']}: {s['narration'][:400]}" for s in todo)
+    data = llm.generate_json(SYSTEM, PROMPT.format(topic=topic.get("idea") or topic.get("question", ""), scenes=scenes), purpose="visual_director",
+                             max_tokens=6000, validator=lambda d: validate(d, ids))
+    usd = round(float(run_budget.spent_usd), 6)
+    if usd:
+        B.record(project, "visual_director", usd, f"visual directions for {len(todo)} scene(s)")
+    by_id = {e["scene_id"]: e for e in data["scenes"]}
+    for s in todo:
+        e = by_id[s["scene_id"]]
+        subject = _words(e["subject"])
+        queries = list(dict.fromkeys(q for q in (_words(str(x)) for x in e["queries"]) if q))[:3]
+        s.update(subjects=[subject], subject_source=DIRECTED_SOURCE, subject_kinds={subject: "subject"},
+                 subject_aliases={subject: list(dict.fromkeys([subject, *queries]))}, search_queries=queries,
+                 visual_concepts=[f"{subject} ({s['purpose'].replace('_', ' ')})"], image_idea=str(e.get("image_idea") or "")[:300],
+                 ai_prompt=_ai_prompt(str(e.get("image_idea") or subject).rstrip("."), s["purpose"], style,
+                                      [a for a in s.get("must_not_show", []) if " " not in a], s.get("evidence_sensitive", False)))
+    plan["director"] = {"at": now(), "scenes": ids, "usd": usd, "model": getattr(getattr(llm, "s", None), "llm_model", None)}
+    write_json(visuals_dir(project) / "visual_plan.json", plan)
+    return {"directed": ids, "usd": usd}
+
+
+def summary(plan: dict[str, Any]) -> str:
+    return json.dumps({s["scene_id"]: s["search_queries"] for s in plan["scenes"] if s.get("subject_source") == DIRECTED_SOURCE}, indent=1)

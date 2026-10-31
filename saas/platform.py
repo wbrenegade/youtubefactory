@@ -33,6 +33,7 @@ class Platform:
     plans: dict[str, dict[str, Any]] = field(default_factory=load_plans)
     clock: Callable[[], datetime] = utcnow
     email_provider: Any = None          # None: built from settings (saas/email.py); tests inject a fake transport
+    image_transport: Any = None         # None: real OpenAI image requests (characters); tests inject a fake transport
 
     def __post_init__(self) -> None:
         from .quota import MeteredGoogle

@@ -107,7 +107,9 @@ class AIImageProvider:
         SpendLedger(self.settings.spend_ledger).record("openai", self.cfg["model"], f"visuals:ai_image:{project.slug}:{scene_id}",
                                                        int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0), usd, cost_basis=basis)
 
-    def generate_image(self, prompt: str, *, project: Any, scene_id: str, dest: Path, used_images: int, used_cost: float, run_budget: float) -> Candidate:
+    def generate_image(self, prompt: str, *, project: Any, scene_id: str, dest: Path, used_images: int, used_cost: float, run_budget: float,
+                       reference_images: list[Path] | None = None) -> Candidate:
+        """reference_images: a consistent character's reference sheet(s); the request goes to the image EDITS endpoint with them as input."""
         ok, why = self.available()
         if not ok:
             raise AIGenerationRefused(why)
@@ -119,8 +121,15 @@ class AIImageProvider:
             transport = http_request
         size, quality = self.cfg["size"], self.cfg["quality"]
         payload = {"model": self.cfg["model"], "prompt": prompt, "size": size, "quality": quality, "n": 1}
+        auth = {"Authorization": f"Bearer {os.environ[self.cfg.get('api_key_env', 'OPENAI_API_KEY')]}"}
+        if reference_images:
+            url = "https://api.openai.com/v1/images/edits"
+            body_bytes, ctype = multipart(payload, [("image[]", Path(p)) for p in reference_images])
+        else:
+            url, body_bytes, ctype = "https://api.openai.com/v1/images/generations", json.dumps(payload).encode("utf-8"), "application/json"
         prov = {"provider": self.cfg.get("provider"), "model": self.cfg["model"], "prompt": prompt, "size": size, "quality": quality,
-                "project": project.slug, "scene": scene_id, "requested_at": now(), "reserved_usd": reserved}
+                "project": project.slug, "scene": scene_id, "requested_at": now(), "reserved_usd": reserved,
+                "reference_images": [hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in reference_images or []]}
 
         def uncertain(reason: str, usd: float, usage: dict[str, Any], basis: str) -> AIGenerationUncertain:
             self._ledger(project, scene_id, usd, usage, basis)
@@ -128,9 +137,8 @@ class AIImageProvider:
                                          "stopping the batch (no retry)", cost=usd, provenance={**prov, "usage": usage, "cost_usd": usd, "cost_basis": basis})
 
         try:
-            status, _h, body = transport("https://api.openai.com/v1/images/generations", data=json.dumps(payload).encode("utf-8"),
-                                         headers={"Authorization": f"Bearer {os.environ[self.cfg.get('api_key_env', 'OPENAI_API_KEY')]}",
-                                                  "Content-Type": "application/json"}, timeout=300.0, retries=0)  # never retried: a retry may bill twice
+            status, _h, body = transport(url, data=body_bytes, headers={**auth, "Content-Type": ctype},
+                                         timeout=300.0, retries=0)  # never retried: a retry may bill twice
         except Exception as exc:  # noqa: BLE001
             msg = str(exc)[:300]
             if msg.startswith("HTTP 4"):  # rejected request (bad parameter, auth): not billed
@@ -171,6 +179,19 @@ class AIImageProvider:
                          raw_metadata={**prov, "generated_at": now(), "usage": usage, "cost_usd": cost, "cost_basis": basis,
                                        "over_reservation": bool(cost > reserved + 1e-9), "revised_prompt": item.get("revised_prompt"),
                                        "license_declaration": decl.get("declaration_text"), "sha256": hashlib.sha256(raw).hexdigest()})
+
+
+def multipart(fields: dict[str, Any], files: list[tuple[str, Path]]) -> tuple[bytes, str]:
+    """multipart/form-data body for the image edits endpoint (PNG reference files)."""
+    boundary = "ytf" + hashlib.sha256(os.urandom(16)).hexdigest()[:24]
+    parts: list[bytes] = []
+    for k, v in fields.items():
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8"))
+    for name, path in files:
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{path.name}"\r\nContent-Type: image/png\r\n\r\n'.encode("utf-8")
+                     + path.read_bytes() + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
 def generation_status(cfg: dict[str, Any]) -> list[str]:

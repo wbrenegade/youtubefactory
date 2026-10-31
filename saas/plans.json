@@ -3,15 +3,15 @@
   "plans": [
     {"key": "free_trial", "name": "Free Trial", "tagline": "Try your first video free", "purchasable": false, "display_price": "Free",
      "limits": {"videos_per_month": 1, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 2, "max_spend_usd_per_month": 3},
-     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false}},
+     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false}},
     {"key": "starter", "name": "Starter", "tagline": "For trying the platform", "purchasable": true, "display_price": "$19/mo",
      "limits": {"videos_per_month": 4, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 10, "max_spend_usd_per_month": 10},
-     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false}},
+     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false}},
     {"key": "creator", "name": "Creator", "tagline": "For consistent creators", "purchasable": true, "display_price": "$49/mo",
      "limits": {"videos_per_month": 12, "connected_channels": 2, "automation_profiles": 2, "concurrent_jobs": 2, "storage_gb": 50, "max_spend_usd_per_month": 30},
-     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": false, "ai_visuals_allowed": true}},
+     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": false, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": false}},
     {"key": "pro", "name": "Pro", "tagline": "For multi-channel creators", "purchasable": true, "display_price": "$129/mo",
      "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200, "max_spend_usd_per_month": 75},
-     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true}}
+     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": true}}
   ]
 }

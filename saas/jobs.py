@@ -87,9 +87,9 @@ def enqueue_generation(s: Session, platform: Platform, ctx: TenantContext, *, to
     sub = BL.subscription_for(s, ctx.workspace_id)
     ent = BL.entitlements(platform, sub)
     open_jobs = s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.workspace_id == ctx.workspace_id,
-                                                                              GenerationJob.state.in_(BL.OPEN_JOB_STATES))) or 0
+                                                                              GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.kind != "character")) or 0
     unreserved_open = s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.workspace_id == ctx.workspace_id,
-                               GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.credit_state == "none")) or 0
+                               GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.credit_state == "none", GenerationJob.kind == "generate")) or 0
     if BL.credits_used(s, ctx.workspace_id, BL.period_key(sub, platform.now())) + unreserved_open >= int(ent.limits["videos_per_month"]):
         raise HTTPException(status_code=403, detail={"code": "CREDITS", "message": "Your remaining video credits are already committed to queued videos."})
     if open_jobs >= BL.queued_limit(platform, sub):
@@ -184,6 +184,9 @@ class JobRun:
             self.meta: dict[str, Any] = dict((job.cost_estimate or {}).get("meta") or {})
             self.completed = set(job.completed_stages or [])
             self.ai_visuals_allowed = BL.can_use_ai_visuals(s, platform, job.workspace_id).ok
+            from .characters import character_for_job
+
+            self.character = character_for_job(platform, s, job.workspace_id, topic.character_id if topic else None) if self.ai_visuals_allowed else None
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -192,6 +195,14 @@ class JobRun:
         if job is None or job.attempt_id != self.attempt_id or job.lease_owner != self.worker_id:
             raise LostLease("this worker no longer owns the job")
         return job
+
+    def character_for(self, root: Path) -> dict[str, Any] | None:
+        """The topic's recurring character with its reference image copied into the tenant work dir (Pro), or None."""
+        if not self.character:
+            return None
+        from .characters import fetch_reference
+
+        return {**self.character, "reference": fetch_reference(self.platform, self.character, root / "characters")}
 
     def log(self, line: str) -> None:
         self.logs.append(str(redact(str(line)))[:500])
@@ -362,6 +373,12 @@ class Worker:
                         if att is not None and att.state == "VALIDATING":
                             att.state = "QUEUED"
                     continue
+                if job.kind == "character":   # never redrawn automatically: the image request may already have been billed
+                    from .characters import mark_failed
+
+                    _finish(s, p, job, "FAILED", "Drawing the character was interrupted. You can try again.", "worker lease expired")
+                    mark_failed(s, job, "Drawing was interrupted. Try again.")
+                    continue
                 if job.paid_stage_in_flight:
                     _finish(s, p, job, "NEEDS_ATTENTION", "The video stopped during a paid step. It was not restarted automatically so nothing is charged twice. "
                             "You can try again.", f"lease expired during paid stage {job.paid_stage_in_flight}")
@@ -391,6 +408,10 @@ class Worker:
                     from .publishing import execute_publish
 
                     execute_publish(self.platform, job_id, attempt_id, self.worker_id)
+                elif kind == "character":
+                    from .characters import execute_character_job
+
+                    execute_character_job(self.platform, job_id, attempt_id, self.worker_id)
                 else:
                     self.execute(job_id, attempt_id)
         finally:
@@ -595,7 +616,11 @@ class FactoryPipelineEngine:
         pol = root / "data" / "visual_policy.json"
         if pol.is_file():
             data = json.loads(pol.read_text(encoding="utf-8"))
-            data.setdefault("providers", {}).setdefault("ai_image", {})["enabled"] = bool(ai_visuals and (data["providers"]["ai_image"].get("enabled")))
+            ai = data.setdefault("providers", {}).setdefault("ai_image", {})
+            ai["enabled"] = bool(ai_visuals and ai.get("enabled"))
+            if ai_visuals:   # room for max_images at the budget reservation; actual spend is reconciled per image
+                ai["max_cost_per_project"] = SAAS_AI_VISUAL_BUDGET
+                data.setdefault("ai_visual_plan", {})["project_hard_budget"] = SAAS_AI_VISUAL_BUDGET
             pol.write_text(json.dumps(data, indent=2), encoding="utf-8")
         for d in ("projects", "queue", "logs"):
             (root / d).mkdir(parents=True, exist_ok=True)
@@ -607,7 +632,7 @@ class FactoryPipelineEngine:
         from scripts.youtube_factory.core import budget as Bud
         from scripts.youtube_factory.core import state as S
         from scripts.youtube_factory.core.ideas import new_idea
-        from scripts.youtube_factory.core.pipeline import run_pipeline
+        from scripts.youtube_factory.core.pipeline import Stages, run_pipeline
         from scripts.youtube_factory.phase3.config import load_settings
         from scripts.youtube_factory.phase3.llm import SpendLedger
         from scripts.youtube_factory.phase3.project import Project
@@ -626,18 +651,28 @@ class FactoryPipelineEngine:
         project = Project(root, slug)
         events = _EventSink(run.log)
         policy = {"id": "saas-standard", "mode": "FULL_AUTOMATION", "domain": run.domain,
-                  "gates": {"auto_script_approval": True, "stop_on_warning": True, "auto_visual_approval": True, "auto_ai_visual_approval": False,
+                  "gates": {"auto_script_approval": True, "stop_on_warning": True, "auto_visual_approval": True, "auto_ai_visual_approval": run.ai_visuals_allowed,
                             "auto_render_acceptance": False, "auto_publish": False},
                   "visual_permissions": {"allow_web_visuals": True, "allow_ai_visuals": run.ai_visuals_allowed}}
         ledger = SpendLedger(settings.spend_ledger)
         spent_before = float(ledger.total())
+
+        def render_with_visuals(settings_: Any, project_: Any, progress: Callable[[str], None]) -> dict[str, Any]:
+            vdir = project_.dir / "visuals"
+            if not (vdir / "visual_approval.json").is_file() and not vdir.with_name("visuals_unused").exists():
+                with run.stage("VISUALS", paid=run.ai_visuals_allowed, repeatable=True):
+                    produce_visuals(settings_, project_, policy, events, ai_budget=SAAS_AI_VISUAL_BUDGET if run.ai_visuals_allowed else 0.0,
+                                    approve=evaluate_auto_visual_approval, progress=progress, character=run.character_for(root))
+            return Stages().render(settings_, project_, progress)
+
+        stages = Stages(render=render_with_visuals)
         for _ in range(8):
             cur = S.resume_point(project)
             stage = STATE_TO_STAGE.get(cur, "RENDERING")
             if cur == "ready_to_upload":
                 break
             with run.stage(stage, paid=cur in PAID_STATES, repeatable=True):
-                result = run_pipeline(settings, project, allow_paid=True, progress=run.log)
+                result = run_pipeline(settings, project, allow_paid=True, progress=run.log, stages=stages)
             cur = S.resume_point(project)
             if result.state == "failed" or (S.pipeline(project) or {}).get("state") == "failed":
                 raise NeedsAttention("A production step stopped", "The factory could not finish a step for this topic.", [result.stopped])
@@ -651,18 +686,80 @@ class FactoryPipelineEngine:
                     gate = evaluate_auto_script_approval(root, slug, policy, events, reviewer="YouTubeFactory Standard Generation", approval_mode="saas_standard")
                     if not gate.get("approved"):
                         raise NeedsAttention("Script needs your review", "The script did not pass every automatic check.", [gate.get("reason", "")])
-            vdir = project.dir / "visuals"
-            if (vdir / "selection_report.json").is_file() and not (vdir / "visual_approval.json").is_file():
-                vg = evaluate_auto_visual_approval(root, slug, policy, events, reviewer="YouTubeFactory Standard Generation", approval_mode="saas_standard")
-                if not vg.get("approved"):
-                    raise NeedsAttention("Visual asset requires technical review", "Some visuals need a human check before rendering.", vg.get("reasons") or [])
         else:
             raise NeedsAttention("Generation stopped", "The factory needed more steps than expected.")
-        run.record_cost("providers", round(float(ledger.total()) - spent_before, 6))
+        ai_spend = sum(float((json.loads(f.read_text(encoding="utf-8")) or {}).get("total_usd") or 0)
+                       for f in (project.dir / d / "ai_spend.json" for d in ("visuals", "visuals_unused")) if f.is_file())
+        run.record_cost("ai_image", round(ai_spend, 6))   # its own line: the platform's daily AI-image guard reads it
+        run.record_cost("providers", round(float(ledger.total()) - spent_before - ai_spend, 6))
         rfr = project.path("ready_for_review")
         report = project.read("render_report.json") or {}
         return EngineOutput(rfr / "video.mp4", rfr / "thumbnail.png" if (rfr / "thumbnail.png").is_file() else None, report.get("duration_seconds"),
                             title=(project.read("topic.json") or {}).get("question"), metadata_path=rfr / "metadata.json")
+
+
+# Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).
+SAAS_AI_VISUAL_BUDGET = 1.40
+VISUALS_REVIEWER = "FaceFree Standard Generation"
+
+
+def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events: Any, *, ai_budget: float, approve: Callable[..., dict[str, Any]],
+                    progress: Callable[[str], None], transport: Any = None, ai_transport: Any = None, character: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Stock images/clips for every scene (Pixabay, Wikimedia), then AI stills for the gaps when ai_budget > 0 (with the customer's
+    recurring character in the scenes that suit one, when `character` is given), then the automatic
+    visual gate. A scene whose asset the gate will not pass falls back to its text card instead of stopping the video; if the package
+    still cannot be approved, the video renders without media."""
+    import shutil
+
+    from scripts.youtube_factory.visuals.ai_plan import generate
+    from scripts.youtube_factory.visuals.director import direct
+    from scripts.youtube_factory.visuals.planner import write_plan
+    from scripts.youtube_factory.visuals.manifest import write_manifest
+    from scripts.youtube_factory.visuals.models import read_json as vread, visuals_dir, write_json as vwrite
+    from scripts.youtube_factory.visuals.search import gather
+
+    vdir = visuals_dir(project)
+
+    def give_up(why: str) -> dict[str, Any]:
+        progress(f"{why}; rendering with text cards only")
+        if vdir.exists():
+            shutil.move(str(vdir), str(vdir.with_name("visuals_unused")))
+        else:
+            vdir.with_name("visuals_unused").mkdir(parents=True, exist_ok=True)
+        return {"approved": False, "dropped": dropped}
+
+    dropped: list[str] = []
+    try:
+        plan = write_plan(settings.root, project)
+        directed = direct(settings, project, plan)
+        progress(f"visual director: {len(directed['directed'])} scene(s) given search terms (${directed['usd']:.4f})")
+    except Exception as exc:  # noqa: BLE001 - the deterministic plan still works, just with weaker queries
+        progress(f"visual director skipped ({type(exc).__name__}: {exc})")
+    try:
+        gather(settings, project, images=True, videos=True, web=True, local=False, pixabay=True, transport=transport, progress=progress)
+    except Exception as exc:  # noqa: BLE001 - a stock search outage never stops the video
+        return give_up(f"stock visuals unavailable ({type(exc).__name__}: {exc})")
+    if ai_budget > 0:
+        try:
+            generate(settings, project, budget=ai_budget, allow_paid=True, transport=ai_transport, progress=progress, character=character)
+        except Exception as exc:  # noqa: BLE001 - refused or failed AI images leave those scenes on stock/text (spend is recorded by generate)
+            progress(f"AI images skipped: {type(exc).__name__}: {exc}")
+    for _ in range(2):
+        gate = approve(settings.root, project.slug, policy, events, reviewer=VISUALS_REVIEWER, approval_mode="saas_standard")
+        if gate.get("approved"):
+            return {"approved": True, "dropped": dropped}
+        selection = vread(vdir / "selection_report.json") or {"scenes": []}
+        by_id = {s["scene_id"]: s for s in selection["scenes"]}
+        blocked = {r.split(":", 1)[0]: r.split(":", 1)[1].strip() for r in gate.get("reasons") or [] if r.split(":", 1)[0] in by_id}
+        if not blocked:
+            break
+        for sid, why in blocked.items():
+            by_id[sid].update(selected=None, fallback=f"text fallback ({VISUALS_REVIEWER}: {why})")
+            by_id[sid].pop("state", None)
+            dropped.append(sid)
+        vwrite(vdir / "selection_report.json", selection)
+        write_manifest(project, selection)
+    return give_up(f"visuals not approved ({gate.get('reason', '')})")
 
 
 # Script notes that never stop Standard Generation: the customer still watches and approves the finished video before download.
