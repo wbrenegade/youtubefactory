@@ -300,6 +300,13 @@ class CharacterApiTests(unittest.TestCase):
             self.assertEqual(self.c.post("/api/characters", json={"name": f"Pip {i}", "description": "a small green robot teacher"}).status_code, 201)
         self.assertEqual(self.c.post("/api/characters", json={"name": "One more", "description": "a small green robot teacher"}).status_code, 409)
 
+    def test_saving_the_same_topic_twice_keeps_one(self) -> None:
+        body = {"title": "How do  solar panels work", "domain": "general_education", "notes": ""}
+        first = self.c.post("/api/topics", json=body).json()
+        second = self.c.post("/api/topics", json={**body, "title": "How do solar panels work"}).json()
+        self.assertEqual(first["id"], second["id"])
+        self.assertEqual(len([t for t in self.c.get("/api/topics").json() if t["title"] == "How do solar panels work"]), 1)
+
     def test_pictures_from_the_files_host_are_allowed(self) -> None:
         from dataclasses import replace
 

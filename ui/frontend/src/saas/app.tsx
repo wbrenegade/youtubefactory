@@ -121,14 +121,14 @@ function Notifications() {
 
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
-  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [msg, setMsg] = useState('')
+  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
-  const submit = async (e: FormEvent) => { e.preventDefault(); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } }
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic / video idea<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Profile<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
     {ready.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{ready.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-    <label>Notes <span className="optional">Optional</span><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary">Save Topic</button>{msg && <small>{msg}</small>}</form>
+    <label>Notes <span className="optional">Optional</span><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save Topic</button>{msg && <small>{msg}</small>}</form>
 }
 
 function TopicsPage() {

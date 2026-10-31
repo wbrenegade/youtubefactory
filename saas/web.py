@@ -358,8 +358,14 @@ def create_app(platform: Platform) -> FastAPI:
         domains = {p.stem for p in (Path(__file__).resolve().parents[1] / "profiles").glob("*.json")}
         if body.domain not in domains:
             raise HTTPException(status_code=422, detail="Choose a supported topic profile.")
-        t = Topic(workspace_id=ctx.workspace_id, title=" ".join(body.title.split()), domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=owned_character_id(s, ctx, body.characterId))
+        title, character_id = " ".join(body.title.split()), owned_character_id(s, ctx, body.characterId)
+        same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
+                                            Topic.status == "ready").limit(1))
+        if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
+            same.character_id, same.notes = character_id, body.notes.strip() or same.notes
+            return topic_json(same)
+        t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
+                  character_id=character_id)
         s.add(t)
         s.flush()
         return topic_json(t)
