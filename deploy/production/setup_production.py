@@ -70,7 +70,7 @@ def main() -> int:
         "EMAIL_FROM": old.get("EMAIL_FROM", f"FaceFree <no-reply@mail.{a.domain}>"),
         # download-only beta: no Google sign-in, no YouTube API quota or review needed
         "FEATURE_YOUTUBE_CONNECT": "false", "FEATURE_PUBLISHING": "false", "FEATURE_ANALYTICS": "false", "FEATURE_AUTOMATION": "false",
-        "FEATURE_AI_VISUALS": "false", "YOUTUBE_MODE": "mock", "YOUTUBE_BLOCKED_CHANNEL_IDS": LOCAL_PRODUCTION_CHANNEL,
+        "FEATURE_AI_VISUALS": old.get("FEATURE_AI_VISUALS", "false"), "FEATURE_AI_CHARACTERS": old.get("FEATURE_AI_CHARACTERS", "false"), "YOUTUBE_MODE": "mock", "YOUTUBE_BLOCKED_CHANNEL_IDS": LOCAL_PRODUCTION_CHANNEL,
         "STRIPE_SECRET_KEY": fill("STRIPE_SECRET_KEY"), "STRIPE_WEBHOOK_SECRET": fill("STRIPE_WEBHOOK_SECRET"), "STRIPE_ALLOW_LIVE": "false",
         "YTF_STRIPE_PRICE_STARTER": old.get("YTF_STRIPE_PRICE_STARTER", ""), "YTF_STRIPE_PRICE_CREATOR": old.get("YTF_STRIPE_PRICE_CREATOR", ""),
         "YTF_STRIPE_PRICE_PRO": old.get("YTF_STRIPE_PRICE_PRO", ""),
@@ -80,6 +80,7 @@ def main() -> int:
         # spending guards (fail closed). A video costs about $1.20-2.00 in provider fees.
         "PLATFORM_MAX_COST_PER_VIDEO_USD": old.get("PLATFORM_MAX_COST_PER_VIDEO_USD", "2.50"),
         "PLATFORM_MAX_DAILY_SPEND_USD": old.get("PLATFORM_MAX_DAILY_SPEND_USD", "20"),
+        "PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD": old.get("PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD", "20"),   # ~14 AI-image videos at $1.40
         "PLATFORM_MAX_TOTAL_SPEND_USD": old.get("PLATFORM_MAX_TOTAL_SPEND_USD", "100"),
         "PLATFORM_MAX_PAID_GENERATIONS_PER_DAY": old.get("PLATFORM_MAX_PAID_GENERATIONS_PER_DAY", "10"),
         "BETA_MAX_USERS": old.get("BETA_MAX_USERS", "50"), "BETA_MAX_CONCURRENT_JOBS": "1", "BETA_MAX_DAILY_GENERATIONS": old.get("BETA_MAX_DAILY_GENERATIONS", "10"),
