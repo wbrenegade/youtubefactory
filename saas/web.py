@@ -426,25 +426,36 @@ def create_app(platform: Platform) -> FastAPI:
     def generate(body: GenerateIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         rate("generate", ctx.workspace_id)
         job = JB.enqueue_generation(s, platform, ctx, topic_id=body.topicId, channel_id=body.channelId, idempotency_key=body.requestId)
-        return JB.public_job(job)
+        return job_json(s, ctx, job)
+
+    def topic_titles(s: Session, ctx: TenantContext, jobs_: list[GenerationJob]) -> dict[str, str]:
+        ids = {j.topic_id for j in jobs_ if j.topic_id}
+        if not ids:
+            return {}
+        return dict(s.execute(select(Topic.id, Topic.title).where(Topic.workspace_id == ctx.workspace_id, Topic.id.in_(ids))).all())
+
+    def job_json(s: Session, ctx: TenantContext, j: GenerationJob) -> dict[str, Any]:
+        return JB.public_job(j, topic_titles(s, ctx, [j]).get(j.topic_id or ""))
 
     @r.get("/jobs")
     def jobs(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
-        return [JB.public_job(j) for j in list_owned(s, GenerationJob, ctx, order_by=GenerationJob.queued_at.desc(), limit=100)]
+        js = list(list_owned(s, GenerationJob, ctx, order_by=GenerationJob.queued_at.desc(), limit=100))
+        titles = topic_titles(s, ctx, js)
+        return [JB.public_job(j, titles.get(j.topic_id or "")) for j in js]
 
     @r.get("/jobs/{job_id}")
     def job(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         j = get_owned(s, GenerationJob, job_id, ctx)
         ev = s.scalars(select(JobEvent).where(JobEvent.job_id == j.id, JobEvent.workspace_id == ctx.workspace_id).order_by(JobEvent.id)).all()
-        return {**JB.public_job(j), "events": [{"at": e.at, "state": e.state, "message": e.message} for e in ev]}
+        return {**job_json(s, ctx, j), "events": [{"at": e.at, "state": e.state, "message": e.message} for e in ev]}
 
     @r.post("/jobs/{job_id}/cancel")
     def cancel(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
-        return JB.public_job(JB.cancel_job(s, platform, ctx, job_id))
+        return job_json(s, ctx, JB.cancel_job(s, platform, ctx, job_id))
 
     @r.post("/jobs/{job_id}/retry")
     def retry(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
-        return JB.public_job(JB.retry_job(s, platform, ctx, job_id))
+        return job_json(s, ctx, JB.retry_job(s, platform, ctx, job_id))
 
     # ---------------------------------------------------------------- videos + files
     def video_json(s: Session, v: Video) -> dict[str, Any]:

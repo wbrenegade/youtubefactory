@@ -142,10 +142,11 @@ def retry_job(s: Session, platform: Platform, ctx: TenantContext, job_id: str) -
     return job
 
 
-def public_job(job: GenerationJob) -> dict[str, Any]:
+def public_job(job: GenerationJob, title: str | None = None) -> dict[str, Any]:
+    """`title` is the topic's title, so the customer can tell their jobs apart (None when the topic was deleted)."""
     stages = list(STAGES[1:])
     done = set(job.completed_stages or [])
-    return {"id": job.id, "kind": job.kind, "state": job.state, "label": FRIENDLY.get(job.state, job.state.title()), "videoId": job.video_id,
+    return {"id": job.id, "kind": job.kind, "state": job.state, "label": FRIENDLY.get(job.state, job.state.title()), "title": title, "videoId": job.video_id,
             "topicId": job.topic_id, "channelId": job.channel_id, "source": job.source, "queuedAt": job.queued_at, "startedAt": job.started_at,
             "finishedAt": job.finished_at, "message": job.public_message, "cancelRequested": job.cancel_requested,
             "steps": [{"key": st, "label": FRIENDLY[st], "state": "done" if st in done else ("active" if st == job.state else "pending")} for st in stages]}

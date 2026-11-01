@@ -74,6 +74,10 @@ class QueueTests(JobBase):
         r2 = self.c.post("/api/generate", json={"topicId": t, "requestId": "same-request-1"}).json()
         self.assertEqual(r1["id"], r2["id"])
         self.assertEqual(len(self.c.get("/api/jobs").json()), 1)
+        # every job carries its topic's title, so the customer can tell which video a card (and its Try again) belongs to
+        self.assertEqual(r1["title"], "Why do cats purr when happy?")
+        self.assertEqual(self.c.get("/api/jobs").json()[0]["title"], "Why do cats purr when happy?")
+        self.assertEqual(self.c.get(f"/api/jobs/{r1['id']}").json()["title"], "Why do cats purr when happy?")
 
     def test_two_workers_never_claim_the_same_job(self) -> None:
         job = self.enqueue()

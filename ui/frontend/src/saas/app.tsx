@@ -108,9 +108,10 @@ function JobProgress({ job, onChange }: { job: AnyRecord; onChange: () => void }
   const [retryMsg, setRetryMsg] = useState('')
   const retry = async () => { setRetryMsg(''); try { await api(`/api/jobs/${job.id}/retry`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const isStopped = ['FAILED', 'NEEDS_ATTENTION'].includes(job.state)
-  if (isStopped) return <div className="job-card"><b>{job.label}</b>{job.message && <small className="muted">{job.message}</small>}
+  const heading = <>{job.title ? <><b className="job-title">{job.title}</b><span className="eyebrow">{job.label}</span></> : <b>{job.label}</b>}</>
+  if (isStopped) return <div className="job-card">{heading}{job.message && <small className="muted">{job.message}</small>}
     <button className="button small" onClick={() => void retry()}><RefreshCw size={13} /> Try again</button>{retryMsg && <small>{retryMsg}</small>}</div>
-  return <div className="job-card"><b>{job.label}</b><ol className="gen-steps">{(job.steps || []).map((s: AnyRecord, i: number) => <li key={s.key} className={`gen-step ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`}><span className="gen-dot">{s.state === 'done' ? <Check size={12} /> : s.state === 'active' ? <LoaderCircle className="spin" size={12} /> : null}</span><span>{FRIENDLY_STEPS[i] || s.label}</span></li>)}</ol>
+  return <div className="job-card">{heading}<ol className="gen-steps">{(job.steps || []).map((s: AnyRecord, i: number) => <li key={s.key} className={`gen-step ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`}><span className="gen-dot">{s.state === 'done' ? <Check size={12} /> : s.state === 'active' ? <LoaderCircle className="spin" size={12} /> : null}</span><span>{FRIENDLY_STEPS[i] || s.label}</span></li>)}</ol>
     {job.message && <small className="muted">{job.message}</small>}{!job.cancelRequested && <button className="button small" onClick={() => void cancel()}><X size={13} /> Cancel</button>}</div>
 }
 
