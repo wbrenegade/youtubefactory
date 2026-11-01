@@ -31,3 +31,8 @@ files.{$DOMAIN} {
 	}
 	respond 405
 }
+
+# Other sites hosted on this server. Only this container can hold ports 80/443, so their site blocks live in /opt/caddy-sites/*.caddy on the
+# host (outside /opt/facefree, so FaceFree deploys never overwrite them). Their containers join ONLY the facefree-prod_edge network, never
+# `internal`. Apply a change with: docker restart facefree-prod-edge-1
+import /etc/caddy/sites/*.caddy

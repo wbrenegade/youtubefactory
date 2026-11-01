@@ -131,7 +131,7 @@ services:
     image: caddy:2.8.4-alpine
     command: [ "caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile" ]
     environment: { DOMAIN: "${DOMAIN}", XDG_DATA_HOME: /data, XDG_CONFIG_HOME: /config }
-    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro", "prod-caddy-data:/data", "prod-caddy-config:/config" ]
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro", "/opt/caddy-sites:/etc/caddy/sites:ro", "prod-caddy-data:/data", "prod-caddy-config:/config" ]
     ports: [ "80:80", "443:443", "443:443/udp" ]
     networks:
       internal: { ipv4_address: 172.31.0.10 }      # the ONLY address the app trusts for X-Forwarded-For
