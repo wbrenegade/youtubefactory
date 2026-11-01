@@ -673,7 +673,8 @@ class FactoryPipelineEngine:
             return Stages().render(settings_, project_, progress)
 
         stages = Stages(render=render_with_visuals)
-        repaired: set[str] = set()   # each automatic repair runs at most once per video
+        repaired: set[str] = set()   # the script repair runs at most once per video
+        conflict_rounds = 0          # research reruns can turn up new conflicts; each round only leaves out pairs not yet resolved
         for _ in range(10):
             cur = S.resume_point(project)
             stage = STATE_TO_STAGE.get(cur, "RENDERING")
@@ -684,8 +685,8 @@ class FactoryPipelineEngine:
             cur = S.resume_point(project)
             if result.state == "failed" or (S.pipeline(project) or {}).get("state") == "failed":
                 raise NeedsAttention("A production step stopped", "The factory could not finish a step for this topic.", [result.stopped])
-            if result.stopped.startswith("coverage gate not met") and "conflicting claim" in result.stopped and "conflicts" not in repaired:
-                repaired.add("conflicts")
+            if result.stopped.startswith("coverage gate not met") and "conflicting claim" in result.stopped and conflict_rounds < MAX_CONFLICT_ROUNDS:
+                conflict_rounds += 1
                 if exclude_research_conflicts(settings, project, run.log):
                     continue
             if "blocking flag" in result.stopped and "script" not in repaired:
@@ -721,6 +722,7 @@ class FactoryPipelineEngine:
 
 # Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).
 SAAS_AI_VISUAL_BUDGET = 1.40
+MAX_CONFLICT_ROUNDS = 3
 SAAS_SCRIPT_REPAIR_BUDGET = 0.40   # one revision pass over the flagged sentences (a full script costs ~$0.35-0.50)
 VISUALS_REVIEWER = "FaceFree Standard Generation"
 

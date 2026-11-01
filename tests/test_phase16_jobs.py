@@ -321,12 +321,16 @@ class FactoryEngineTests(unittest.TestCase):
         row, calls = self._run_with_stops([("scripted", "2 blocking flag(s): fix them")], repair_findings=0)   # nothing the repair can target
         self.assertEqual((row.state, calls["repair"]), ("NEEDS_ATTENTION", 1))
 
-    def test_research_conflicts_are_excluded_once_then_research_rechecked(self) -> None:
+    def test_research_conflicts_are_excluded_then_research_rechecked(self) -> None:
         stop = ("researching", "coverage gate not met: varies_by_context has 1 unresolved conflicting claim(s)")
         row, calls = self._run_with_stops([stop])
         self.assertEqual((row.state, calls["conflicts"]), ("READY", 1), row.internal_error)
-        row, calls = self._run_with_stops([stop, stop])
-        self.assertEqual((row.state, calls["conflicts"], row.credit_state), ("NEEDS_ATTENTION", 1, "released"))
+        row, calls = self._run_with_stops([stop, stop])   # the research rerun turned up a new conflict
+        self.assertEqual((row.state, calls["conflicts"]), ("READY", 2), row.internal_error)
+        row, calls = self._run_with_stops([stop] * 4)
+        self.assertEqual((row.state, calls["conflicts"], row.credit_state), ("NEEDS_ATTENTION", 3, "released"))
+        row, calls = self._run_with_stops([stop], conflicts_resolved=False)   # nothing left to exclude
+        self.assertEqual((row.state, calls["conflicts"]), ("NEEDS_ATTENTION", 1))
 
 
 if __name__ == "__main__":
