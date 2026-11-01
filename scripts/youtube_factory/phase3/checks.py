@@ -148,6 +148,22 @@ def _domain_rules(script: dict[str, Any], root: Path) -> dict[str, Any]:
 LEGACY_WRITER_MODES = (None, "legacy_battery", "legacy_automotive")  # scripts written before Phase 9.1.4 have no writer_mode
 
 
+def _display_roundings(numbers: set[tuple[str, str]]) -> set[tuple[str, str]]:
+    """Whole-number forms of decimal evidence values a card may show ("316 mph" for a cited 316.11 mph). Only when the rounding moves
+    the value by under 0.5%, so a diagnostic reading like 12.6 V can never be shown as 13 V."""
+    out = set()
+    for value, unit in numbers:
+        try:
+            v = float(value)
+        except ValueError:
+            continue
+        if "." in value and v:
+            for whole in {int(v), round(v)}:
+                if abs(whole - v) / abs(v) < 0.005:
+                    out.add((str(whole), unit))
+    return out
+
+
 def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_range: tuple[int, int] | None = None) -> list[Flag]:
     flags: list[Flag] = []
     domain_rules = _domain_rules(script, root)
@@ -377,7 +393,7 @@ def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automo
         vis = scene.get("visual", {})
         onscreen += visual_strings(vis)
         screen = " | ".join(t for t in onscreen if t)
-        for num in sorted(_numbers(screen) - ev_numbers):
+        for num in sorted(_numbers(screen) - ev_numbers - _display_roundings(ev_numbers)):
             add("block", "onscreen_number", where, f"on-screen text shows '{num[0]} {num[1]}' not found in the scene's cited evidence")
         if vis.get("type") == "image_placeholder":
             add("block", "placeholder_visual", where, "image/footage placeholder must be replaced with a licensed asset or a diagram before rendering")

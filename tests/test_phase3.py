@@ -209,6 +209,10 @@ class NumberMatchTests(unittest.TestCase):
         self.assertEqual(evidence._numbers("once a year"), set())   # narration side: no new number to cite
         self.assertEqual(evidence._numbers("10-20 volts"), {("20", "V")})   # a range keeps its old reading
 
+    def test_cards_may_round_a_cited_value_only_slightly(self):
+        self.assertEqual(checks._display_roundings({("316.11", "mph"), ("267.86", "mph")}), {("316", "mph"), ("267", "mph"), ("268", "mph")})
+        self.assertEqual(checks._display_roundings({("12.6", "V"), ("0.5", "V"), ("300", "mph")}), set())   # 12.6 V never shows as 13 V
+
 
 class RepairFindingTests(unittest.TestCase):
     def test_blocking_flags_map_to_draft_sentences(self):
