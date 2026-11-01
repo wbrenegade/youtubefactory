@@ -141,6 +141,8 @@ def writer_setup(root: Path, project: Any, topic_data: dict[str, Any] | None = N
         ctx = automotive_diagnostic_context(profile, research_questions_block(project))
     else:
         ctx = context_for_profile(profile)
+    if topic_data.get("no_meta_narration") and not ctx.no_meta:   # set by FaceFree (SaaS) projects; local automotive runs stay frozen
+        ctx = dataclasses.replace(ctx, no_meta=True)
     guidance = script_guidance(project.dir)
     ctx = apply_guidance(ctx, guidance)
     return {"mode": mode, "ctx": ctx, "guidance": guidance, "legacy_battery_prompt": ctx.system.startswith(SYSTEM), "profile": profile}

@@ -55,6 +55,14 @@ class ModeSelectionTests(unittest.TestCase):
         self.assertEqual(writer_setup(ROOT, Project(ROOT, BRAKE))["mode"], "automotive_diagnostic")
         self.assertEqual(writer_setup(ROOT, Project(ROOT, "why_does_wi_fi_get_slower_at_night"))["mode"], "generic_profile")
 
+    def test_saas_projects_forbid_meta_narration_in_every_mode(self):
+        p = Project(ROOT, BRAKE)
+        topic = p.read("topic.json")
+        self.assertFalse(writer_setup(ROOT, p, topic)["ctx"].no_meta)   # local automotive run: unchanged
+        saas = writer_setup(ROOT, p, {**topic, "no_meta_narration": True})
+        self.assertEqual(saas["mode"], "automotive_diagnostic")
+        self.assertTrue(saas["ctx"].no_meta)
+
 
 class LegacyByteIdentityTests(unittest.TestCase):
     def test_battery_and_p0420_writer_context_and_plan_prompt_unchanged(self):

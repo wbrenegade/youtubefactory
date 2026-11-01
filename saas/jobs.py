@@ -650,6 +650,8 @@ class FactoryPipelineEngine:
             if not slug:
                 project = new_idea(root, run.topic_title, domain=run.domain, allow_duplicate=f"saas job {run.job_id}")
                 slug = project.slug
+                # customers can't clear script flags: every profile's writer must avoid narration about "the evidence"
+                project.write("topic.json", {**project.read("topic.json"), "no_meta_narration": True})
                 Bud.set_budget(project, budget)
                 run.save_meta(project=slug)
         project = Project(root, slug)
