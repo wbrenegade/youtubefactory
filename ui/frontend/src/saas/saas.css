@@ -55,3 +55,5 @@
 .character-card img,.character-placeholder{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#15171a}
 .character-placeholder{display:flex;align-items:center;justify-content:center;gap:6px;color:#8a8f98;font-size:13px}
 .character-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.brand-logo{width:34px;height:34px;object-fit:contain;flex:none}
+.saas-side .brand-name span,.pub-nav .brand-name span{background:linear-gradient(90deg,#22b8ff,#7b4dff);-webkit-background-clip:text;background-clip:text;color:transparent}

@@ -27,7 +27,7 @@ export function CustomerApp() {
   const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/characters', 'Characters', Smile], ['/app/automation', 'Automation', CalendarClock],
     ['/app/analytics', 'Analytics', BarChart3], ['/app/channels', 'Channels', Radio], ['/app/settings', 'Settings', Settings]] as [string, string, any][])
     .filter(([to]) => yt || !['/app/automation', '/app/analytics', '/app/channels'].includes(to))
-  return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><span className="brand-name">Face<span>Free</span></span></Link>
+  return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><img className="brand-logo" src="/assets/brand/icon-128.png" alt="" /><span className="brand-name">Face<span>Free</span></span></Link>
     <nav>{nav.map(([to, label, Icon]) => <NavLink key={to} end={to === '/app'} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} /><span>{label}</span></NavLink>)}
       {me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={17} /><span>Admin</span></NavLink>}</nav>
     <div className="saas-side-foot"><small>{me.data.workspace.name}</small><small>{me.data.email}</small><button className="button small" onClick={() => void logout()}><LogOut size={13} /> Log out</button></div></aside>

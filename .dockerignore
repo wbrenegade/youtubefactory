@@ -25,6 +25,7 @@
 !ui/frontend/vite.config.ts
 !ui/frontend/tsconfig*.json
 !ui/frontend/src/
+!ui/frontend/public/
 !deploy/bin/
 !deploy/healthcheck.py
 !deploy/egress_proxy/

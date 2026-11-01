@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, Clapperboard, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { Check, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { api, type AnyRecord } from './api'
 import { CustomerApp } from './app'
 
@@ -37,7 +37,7 @@ export function SaasRoot() {
 }
 
 function PublicNav() {
-  return <header className="pub-nav"><Link to="/" className="brand"><span className="brand-mark"><Clapperboard size={18} /></span><span className="brand-name">Face<span>Free</span></span></Link>
+  return <header className="pub-nav"><Link to="/" className="brand"><img className="brand-logo" src="/assets/brand/icon-128.png" alt="" /><span className="brand-name">Face<span>Free</span></span></Link>
     <nav><a href="/#how">How it works</a><a href="/#features">Features</a><Link to="/pricing">Plans</Link><a href="/#faq">FAQ</a><Link to="/login">Log in</Link><Link className="button primary" to="/signup">Sign up</Link></nav></header>
 }
 
