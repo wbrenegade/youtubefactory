@@ -113,6 +113,9 @@ def run_pipeline_v2(*, project_root: Path, content_path: Path, workers: int | No
     else:
         thumb_qc = render_thumbnail_v2(spec, thumbnail_path)
     check_thumbnail(report, thumb_qc)
+    if report.errors:  # fail before the frame render (over an hour on a small server), not in final QC after it
+        write_report(report, qc_path)
+        raise PipelineError("QC failed before rendering:\n  " + "\n  ".join(report.errors[:25]) + f"\nFull report: {qc_path}")
 
     print(f"[4/5] Rendering {renderer.frame_count} frames at {fps} fps ({renderer.total:.2f}s)")
     encode_video(job=job, ffmpeg=ffmpeg, audio_path=narration_path, output_path=video_path, log_path=build_dir / "ffmpeg_encode.log", workers=workers)

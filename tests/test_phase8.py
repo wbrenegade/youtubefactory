@@ -96,6 +96,13 @@ class ThumbnailTests(unittest.TestCase):
             self.assertEqual(Image.open(out).size, (1280, 720))
             shutil.rmtree(out.parent, ignore_errors=True)
 
+    def test_a_long_headline_alone_may_use_a_fourth_line(self):
+        res, out = self.render({"engine": "generic", "style": "subject_headline", "headline": "What Is the Fastest Production Supercar"})
+        self.assertEqual((res["errors"], res["text"][0]["lines"]), ([], 4))
+        res, out = self.render({"engine": "generic", "style": "subject_headline", "headline": "Why Is the Sky Blue?"})
+        self.assertLessEqual(res["text"][0]["lines"], 3)   # headlines that fit keep their layout
+        shutil.rmtree(out.parent, ignore_errors=True)
+
     def test_rules_are_enforced(self):
         res, out = self.render({"style": "statistic_focal", "headline": "Credit Utilization", "subtext": "Explained", "value": "30%"})
         self.assertTrue(any("text ideas" in e for e in res["errors"]))

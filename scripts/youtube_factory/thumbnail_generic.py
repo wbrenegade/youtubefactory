@@ -125,6 +125,9 @@ def render_thumbnail_generic(video_spec: dict[str, Any], output_path: Path) -> d
 
     plan: list[tuple[str, Any, tuple[int, int, int], tuple[float, float], Rect]] = []
     head = fit_text(headline, family="display", max_width=TEXT_ZONE.w, max_height=TEXT_ZONE.h * (0.66 if subtext else 0.9), max_size=128, min_size=MIN_HEADLINE_PX, max_lines=3, variation="Bold SemiCondensed")
+    if not head.fits and not subtext:  # wider server fonts (Liberation Sans, not Bahnschrift) can need a 4th line for a 5-word headline
+        four = fit_text(headline, family="display", max_width=TEXT_ZONE.w, max_height=TEXT_ZONE.h * 0.9, max_size=128, min_size=MIN_HEADLINE_PX, max_lines=4, variation="Bold SemiCondensed")
+        head = four if four.fits else head
     sub = fit_text(subtext, family="display", max_width=TEXT_ZONE.w, max_height=TEXT_ZONE.h * 0.26, max_size=60, min_size=MIN_SECOND_PX, max_lines=2, variation="SemiBold") if subtext else None
     block = head.height + ((30 + sub.height) if sub else 0)
     y = TEXT_ZONE.y0 + max(0.0, (TEXT_ZONE.h - block) / 2)
