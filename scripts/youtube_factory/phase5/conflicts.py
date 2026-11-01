@@ -210,6 +210,32 @@ def resolved_pair(project_dir: Path | None, a: str, b: str) -> dict[str, Any] | 
     return _resolved(load_resolutions(project_dir), a, b)
 
 
+CONFLICT_NOTE_RE = re.compile(r"^(?:possible )?conflict with (C\d+)\b")
+
+
+def exclude_conflicting_pairs(project_dir: Path, *, reviewer: str, reason: str, decided_at: str, extra: dict[str, Any] | None = None) -> list[tuple[str, str]]:
+    """Record every unresolved conflicting claim pair (claims.json) as 'resolved_excluded' for BOTH claims, so neither value reaches the
+    script. Claim text and quotes are never edited; the next evidence rebuild or research rerun applies the resolutions. Returns the pairs."""
+    path = project_dir / "claims.json"
+    claims = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    pairs: list[tuple[str, str]] = []
+    for rec in claims.get("conflicting") or []:
+        cid = rec.get("claim_id")
+        for note in rec.get("notes") or []:
+            m = CONFLICT_NOTE_RE.match(note)
+            if cid and m and m.group(1) != cid:
+                pair = tuple(sorted((cid, m.group(1)), key=lambda x: int(x[1:])))
+                if pair not in pairs and not resolved_pair(project_dir, *pair):
+                    pairs.append(pair)
+    if pairs:
+        resolutions = load_resolutions(project_dir)
+        for a, b in pairs:
+            resolutions.append({"a": a, "b": b, "status": "resolved_excluded", "exclude": [a, b], "reason": reason, "reviewer": reviewer,
+                                "decided_at": decided_at, "auto": True, **(extra or {})})
+        (project_dir / "conflict_resolutions.json").write_text(json.dumps({"resolutions": resolutions}, indent=2, ensure_ascii=False), encoding="utf-8")
+    return pairs
+
+
 def apply_exclusions(pack: Any, project_dir: Path | None) -> list[str]:
     """Phase 9.1.2: a 'resolved_excluded' human resolution keeps the named claim(s) OUT of the verified set (held, so the writer,
     which only uses verified claims, never sees them). Claim text and quote are never edited; re-applied on every run."""

@@ -640,6 +640,7 @@ class FactoryPipelineEngine:
         from scripts.youtube_factory.phase3.config import load_settings
         from scripts.youtube_factory.phase3.llm import SpendLedger
         from scripts.youtube_factory.phase3.project import Project
+        from scripts.youtube_factory.phase3.workflow import repair_blocking_flags
         from ui.backend.automation import evaluate_auto_script_approval, evaluate_auto_visual_approval
 
         root = self.workspace_root(run.workspace_id, ai_visuals=run.ai_visuals_allowed)
@@ -672,7 +673,8 @@ class FactoryPipelineEngine:
             return Stages().render(settings_, project_, progress)
 
         stages = Stages(render=render_with_visuals)
-        for _ in range(8):
+        repaired: set[str] = set()   # each automatic repair runs at most once per video
+        for _ in range(10):
             cur = S.resume_point(project)
             stage = STATE_TO_STAGE.get(cur, "RENDERING")
             if cur == "ready_to_upload":
@@ -682,6 +684,16 @@ class FactoryPipelineEngine:
             cur = S.resume_point(project)
             if result.state == "failed" or (S.pipeline(project) or {}).get("state") == "failed":
                 raise NeedsAttention("A production step stopped", "The factory could not finish a step for this topic.", [result.stopped])
+            if result.stopped.startswith("coverage gate not met") and "conflicting claim" in result.stopped and "conflicts" not in repaired:
+                repaired.add("conflicts")
+                if exclude_research_conflicts(settings, project, run.log):
+                    continue
+            if "blocking flag" in result.stopped and "script" not in repaired:
+                repaired.add("script")
+                with run.stage("SCRIPTING", paid=True, repeatable=True):
+                    fix = repair_blocking_flags(settings, project, allow_paid=True, run_cap=SAAS_SCRIPT_REPAIR_BUDGET, progress=run.log)
+                if fix["findings"]:
+                    continue
             if result.stopped.startswith("coverage gate not met"):
                 raise NeedsAttention("Not enough verified facts", "Research couldn't verify enough facts for this topic, so no script was written and "
                                      "your credit was returned. Try again to search once more, or rephrase the topic.", [result.stopped], return_credit=True)
@@ -709,6 +721,7 @@ class FactoryPipelineEngine:
 
 # Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).
 SAAS_AI_VISUAL_BUDGET = 1.40
+SAAS_SCRIPT_REPAIR_BUDGET = 0.40   # one revision pass over the flagged sentences (a full script costs ~$0.35-0.50)
 VISUALS_REVIEWER = "FaceFree Standard Generation"
 
 
@@ -774,6 +787,22 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
 # Script notes that never stop Standard Generation: the customer still watches and approves the finished video before download.
 # Blocking flags cannot be waived (Project.resolve refuses), and every other kind (conflicts, safety, hidden facts...) still stops.
 ADVISORY_FLAG_KINDS = ("coverage", "repetition", "missing_evidence")
+
+
+def exclude_research_conflicts(settings: Any, project: Any, log: Callable[[str], None]) -> bool:
+    """Customers can't settle conflicting facts: leave BOTH claims of every conflicting pair out of the script (the factory's
+    Auto-Resolve Research Conflicts rule), then rebuild the evidence and coverage gate locally ($0). False when there was nothing to resolve."""
+    from scripts.youtube_factory.phase3.project import now
+    from scripts.youtube_factory.phase5.conflicts import exclude_conflicting_pairs
+    from scripts.youtube_factory.phase5.gaps import rebuild_local
+
+    pairs = exclude_conflicting_pairs(project.dir, reviewer=VISUALS_REVIEWER, decided_at=now(),
+                                      reason="FaceFree Standard Generation: conflicting facts are left out of the script (no human review)")
+    if not pairs:
+        return False
+    log(f"Left {len(pairs)} conflicting fact pair(s) out of the script: " + ", ".join(f"{a} vs {b}" for a, b in pairs))
+    rebuild_local(settings, project, progress=log)
+    return True
 
 
 def waive_advisory_flags(project: Any) -> list[str]:

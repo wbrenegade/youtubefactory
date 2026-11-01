@@ -210,6 +210,28 @@ class NumberMatchTests(unittest.TestCase):
         self.assertEqual(evidence._numbers("10-20 volts"), {("20", "V")})   # a range keeps its old reading
 
 
+class RepairFindingTests(unittest.TestCase):
+    def test_blocking_flags_map_to_draft_sentences(self):
+        from scripts.youtube_factory.phase3.workflow import blocking_findings
+
+        Flag = checks.Flag
+        draft = {"sections": [
+            {"id": "s1", "sentences": [{"text": "A reported average exceeds 300 mph, and the question seems settled."},
+                                       {"text": "The SSC Tuatara claimed a record."}]},
+            {"id": "s2", "sentences": [{"text": "But the available evidence does not establish one identical sequence."}]}]}
+        flags = [
+            Flag("F1", "block", "unverified_number", "s1/scene1", "states '300 mph' but no cited claim contains that value"),
+            Flag("F2", "block", "unsupported_number", "s1/scene1/s1", "'300 mph' is not in this sentence's cited evidence: 'A reported average exceeds 300 mph, and the question'"),
+            Flag("F3", "block", "meta_narration", "s2/scene1/s1", "narration talks about the evidence/sources instead of the topic (viewers would hear this): 'But the available evidence does not establish one identical sequence.'"),
+            Flag("F4", "review", "repetition", "s1/scene1", "repeats wording from s1/scene1: 'the question seems settled'"),
+            Flag("F5", "block", "layout", "s1", "renderer layout QC would fail: s1: too long"),
+        ]
+        found = blocking_findings(flags, draft)
+        self.assertEqual([f["sentence"] for f in found], [draft["sections"][0]["sentences"][0]["text"], draft["sections"][1]["sentences"][0]["text"]])
+        self.assertEqual(len(found[0]["explanation"].split("; ")), 2)   # both number flags on the one sentence
+        self.assertEqual([f["id"] for f in found], ["A1", "A2"])
+
+
 class LLMTests(unittest.TestCase):
     def test_extract_json(self):
         self.assertEqual(llm.extract_json('```json\n{"a": 1}\n```'), {"a": 1})

@@ -1209,9 +1209,6 @@ def select_topic_for_slot(
     return {"ok": True, "source": "auto_discovery", "queue_item": rec, "candidate": chosen_cand, "reason": reason}
 
 
-CONFLICT_NOTE_RE = re.compile(r"^(?:possible )?conflict with (C\d+)\b")
-
-
 def auto_resolve_research_conflicts(
     root: Path,
     slug: str,
@@ -1224,35 +1221,18 @@ def auto_resolve_research_conflicts(
     reaches the script (the writer only uses verified claims). Claim text and quotes are never edited; the next research rerun applies
     the resolutions and recomputes the coverage gate. With the setting off nothing is written and the project waits for a human."""
     from scripts.youtube_factory.phase3.project import Project
-    from scripts.youtube_factory.phase5.conflicts import load_resolutions, resolved_pair
+    from scripts.youtube_factory.phase5.conflicts import exclude_conflicting_pairs
 
     gates = profile.get("gates") or {}
     if profile.get("mode") == "MANUAL" or not gates.get("auto_resolve_research_conflicts"):
         return {"resolved": [], "reason": "Research conflicts wait for human review (Auto-Resolve Research Conflicts is off)."}
 
     project = Project(root, slug)
-    claims = project.read("claims.json", None) or {}
-    pairs: list[tuple[str, str]] = []
-    for rec in claims.get("conflicting") or []:
-        cid = rec.get("claim_id")
-        for note in rec.get("notes") or []:
-            m = CONFLICT_NOTE_RE.match(note)
-            if cid and m and m.group(1) != cid:
-                pair = tuple(sorted((cid, m.group(1)), key=lambda x: int(x[1:])))
-                if pair not in pairs and not resolved_pair(project.dir, *pair):
-                    pairs.append(pair)
+    pairs = exclude_conflicting_pairs(
+        project.dir, reviewer=AUTOMATION_REVIEWER, decided_at=iso_utc(), extra={"profile_id": profile.get("id")},
+        reason="auto-resolved by profile setting Auto-Resolve Research Conflicts (no human review): both claims kept out of the script")
     if not pairs:
         return {"resolved": [], "reason": "No unresolved research conflicts."}
-
-    resolutions = load_resolutions(project.dir)
-    decided_at = iso_utc()
-    for a, b in pairs:
-        resolutions.append({
-            "a": a, "b": b, "status": "resolved_excluded", "exclude": [a, b],
-            "reason": "auto-resolved by profile setting Auto-Resolve Research Conflicts (no human review): both claims kept out of the script",
-            "reviewer": AUTOMATION_REVIEWER, "decided_at": decided_at, "profile_id": profile.get("id"), "auto": True,
-        })
-    project.write("conflict_resolutions.json", {"resolutions": resolutions})
     names = ", ".join(f"{a} vs {b}" for a, b in pairs)
     msg = f"Auto-resolved {len(pairs)} research conflict(s) by excluding both claims ({names}); research will be rechecked."
     store.log_event("research_conflicts_auto_resolved", msg, status="completed", profile_id=profile.get("id"), slot_id=slot_id,

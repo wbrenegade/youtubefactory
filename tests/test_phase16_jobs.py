@@ -274,6 +274,60 @@ class FactoryEngineTests(unittest.TestCase):
         finally:
             env.close()
 
+    def _run_with_stops(self, stops: list[Any], *, repair_findings: int = 1, conflicts_resolved: bool = True) -> tuple[Any, dict[str, int]]:
+        """Factory engine run whose first pipeline calls stop with the given RunResults, then finish normally."""
+        env = SaasEnv()
+        self.addCleanup(env.close)
+        env.platform.engine_factory = lambda: FactoryPipelineEngine(env.platform)
+        c = env.signup("r@example.com", workspace="R")
+        env.set_plan(env.workspace_id(c), "creator")
+        from scripts.youtube_factory.core.pipeline import RunResult
+        from tests.test_phase13_automation import _create_ready_project, _mark_rendered
+
+        calls = {"repair": 0, "conflicts": 0}
+        queue = list(stops)
+
+        def fake_run(settings, project, *, allow_paid, progress=print, stages=None, max_steps=20):
+            if queue:
+                state, stopped = queue.pop(0)
+                return RunResult(project.slug, state, stopped, [])
+            if not project.path("approval.json").exists():
+                _create_ready_project(settings.root, project.slug, state="review")
+                return RunResult(project.slug, "review", "HUMAN GATE", ["script"])
+            _mark_rendered(project)
+            return RunResult(project.slug, "ready_to_upload", "HUMAN GATE: accept", ["render"])
+
+        def fake_repair(settings, project, **kw):
+            calls["repair"] += 1
+            return {"findings": repair_findings, "cost_usd": 0.0}
+
+        def fake_conflicts(settings, project, log):
+            calls["conflicts"] += 1
+            return conflicts_resolved
+
+        t = c.post("/api/topics", json={"title": "How do hybrid cars switch between engine and motor?", "domain": "automotive"}).json()["id"]
+        job = c.post("/api/generate", json={"topicId": t, "requestId": "repair-req"}).json()
+        with patch("scripts.youtube_factory.core.pipeline.run_pipeline", fake_run), \
+                patch("scripts.youtube_factory.phase3.workflow.repair_blocking_flags", fake_repair), \
+                patch("saas.jobs.exclude_research_conflicts", fake_conflicts):
+            Worker(env.platform, "w").run_once()
+        return job_row(env, job["id"]), calls
+
+    def test_blocking_script_flags_get_one_automatic_repair(self) -> None:
+        row, calls = self._run_with_stops([("scripted", "1 blocking flag(s): fix them (review.md), then resume")])
+        self.assertEqual((row.state, calls["repair"]), ("READY", 1), row.internal_error)
+        row, calls = self._run_with_stops([("scripted", "1 blocking flag(s): fix them")] * 2)   # still blocked after the repair
+        self.assertEqual((row.state, calls["repair"]), ("NEEDS_ATTENTION", 1))
+        row, calls = self._run_with_stops([("scripted", "2 blocking flag(s): fix them")], repair_findings=0)   # nothing the repair can target
+        self.assertEqual((row.state, calls["repair"]), ("NEEDS_ATTENTION", 1))
+
+    def test_research_conflicts_are_excluded_once_then_research_rechecked(self) -> None:
+        stop = ("researching", "coverage gate not met: varies_by_context has 1 unresolved conflicting claim(s)")
+        row, calls = self._run_with_stops([stop])
+        self.assertEqual((row.state, calls["conflicts"]), ("READY", 1), row.internal_error)
+        row, calls = self._run_with_stops([stop, stop])
+        self.assertEqual((row.state, calls["conflicts"], row.credit_state), ("NEEDS_ATTENTION", 1, "released"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -137,10 +138,7 @@ def split_sentence_scenes(sentences: list[dict[str, Any]], lo: int = 22, hi: int
 
 def write_script_multipass(settings: Settings, project: Project, *, allow_paid: bool, run_cap: float, design: str = "local", offline_draft: bool = False, progress: Any = print) -> dict[str, Any]:
     from .llm import RunBudget
-    from .multipass import run_multipass, script_words
-    from .scriptgen import design_scene, is_battery_topic
-
-    from .multipass import context_for_profile
+    from .multipass import run_multipass
 
     log = project.logger()
     topic_data = project.read("topic.json")
@@ -175,7 +173,20 @@ def write_script_multipass(settings: Settings, project: Project, *, allow_paid: 
         project.write("multipass/run_cost.json", {"writer": writer.label, **budget.summary()})
     for name in ("plan", "draft", "review", "revised"):
         project.write(f"multipass/{name}.json", result[name])
+    return _save_multipass_script(settings, project, topic_data=topic_data, profile=profile, writer_mode=writer_mode, pack=pack, targets=targets,
+                                  result=result, writer=writer, budget=budget, started=started, design=design, offline_draft=offline_draft)
 
+
+def _save_multipass_script(settings: Settings, project: Project, *, topic_data: dict[str, Any], profile: dict[str, Any] | None, writer_mode: str,
+                           pack: Any, targets: dict[str, Any], result: dict[str, Any], writer: Any, budget: Any, started: float, design: str = "local",
+                           offline_draft: bool = False) -> dict[str, Any]:
+    """script.json (scenes, cards, review record) from a multipass result: shared by the writer and the automatic flag repair."""
+    from .multipass import script_words
+    from .scriptgen import design_scene, is_battery_topic
+
+    log = project.logger()
+    topic = topic_data["question"]
+    audit = project.dir / "logs"
     sections = []
     if profile is not None:  # idea projects: no model designs on-screen text; cards are built deterministically below
         designer_label = "deterministic auto-cards (no model)"
@@ -349,6 +360,91 @@ def narration_text(project: Project) -> str:
         out.append(" ".join(sentences))
         out.append("")
     return "\n".join(out).rstrip() + "\n"
+
+
+FLAG_SENTENCE_RE = re.compile(r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*$""")   # the quoted sentence a check flag ends with
+FLAG_NUMBER_RE = re.compile(r"'(\d+(?:\.\d+)?) [^']+'")
+REPAIR_CORRECTION = ("rewrite this sentence so every fact and every number is stated exactly as in the verified evidence it cites, "
+                     "or remove it if the evidence does not support it")
+
+
+def blocking_findings(flags: list[Any], revised: dict[str, Any]) -> list[dict[str, Any]]:
+    """Revision findings (multipass pass-4 format) for the sentences that blocking check flags point at. A flag that names no sentence
+    of the draft (layout, citation ids...) is left for the checks; numbers in on-screen cards follow the narration."""
+    import ast
+
+    sentences = [(sec["id"], st["text"]) for sec in revised.get("sections", []) for st in sec.get("sentences", [])]
+    found: dict[str, list[str]] = {}
+    for f in flags:
+        if f.severity != "block":
+            continue
+        hits: list[str] = []
+        m = FLAG_SENTENCE_RE.search(f.message)
+        if m:
+            try:
+                snippet = ast.literal_eval(m.group(0).strip()).strip()
+            except (ValueError, SyntaxError):
+                snippet = ""
+            if len(snippet) >= 12:
+                hits = [t for _, t in sentences if t.strip().startswith(snippet)]
+        if not hits and f.kind in ("unverified_number", "onscreen_number"):
+            n = FLAG_NUMBER_RE.search(f.message)
+            sec = str(f.where).split("/")[0]
+            if n:
+                hits = [t for sid, t in sentences if sid == sec and re.search(rf"(?<![\d.]){re.escape(n.group(1))}(?![\d])", t)]
+        for t in hits:
+            found.setdefault(t, [])
+            if f.message not in found[t]:
+                found[t].append(f.message)
+    return [{"id": f"A{i}", "severity": "blocking", "category": 0, "sentence": t, "explanation": "; ".join(msgs), "claim_ids": [],
+             "correction": REPAIR_CORRECTION} for i, (t, msgs) in enumerate(found.items(), start=1)]
+
+
+def repair_blocking_flags(settings: Settings, project: Project, *, allow_paid: bool, run_cap: float, progress: Any = print) -> dict[str, Any]:
+    """For runs with no human to edit the script (FaceFree): the sentences behind the script's blocking check flags become findings for
+    ONE multipass revision pass on the saved draft (rewrite from verified evidence, or remove), and script.json is rebuilt the way the
+    writer builds it. Nothing is waived: the next check run decides whether the script passes."""
+    from datetime import datetime, timezone
+
+    from .llm import RunBudget
+    from .multipass import pass4_revise
+    from .writer_modes import writer_setup
+
+    plan, revised = project.read("multipass/plan.json"), project.read("multipass/revised.json")
+    if not plan or not revised:
+        return {"findings": 0, "cost_usd": 0.0, "reason": "no multipass draft to revise"}
+    findings = blocking_findings(project.flags(), revised)
+    if not findings:
+        return {"findings": 0, "cost_usd": 0.0, "reason": "no blocking flag points at a sentence"}
+    topic_data = project.read("topic.json")
+    profile = None
+    if topic_data.get("domain"):
+        from ..core.profiles import load_profile
+
+        profile = load_profile(settings.root, topic_data["domain"])
+    setup = writer_setup(settings.root, project, topic_data, profile)
+    # the targets the draft was written to (wpm is measured per machine, so recomputing could reject a draft that was in range)
+    pack, targets = project.evidence(), project.read("script.json", {}).get("targets") or word_targets(settings.root)
+    budget = RunBudget(cap_usd=run_cap)
+    writer = LLMClient(settings, audit_dir=project.dir / "logs", role="script", allow_paid=allow_paid, run_budget=budget)
+    progress(f"  repairing {len(findings)} flagged sentence(s) ({writer.label}, cap ${run_cap:.2f})")
+    started = time.time()
+    try:
+        fixed = pass4_revise(writer, topic_data["question"], pack, plan, {"sections": revised["sections"]}, {"findings": findings}, targets, setup["ctx"])
+    finally:
+        project.write("multipass/repair_cost.json", {"writer": writer.label, **budget.summary()})
+    for sec in fixed["sections"]:
+        meta = next(x for x in plan["sections"] if x["id"] == sec["id"])
+        sec.update({k: meta[k] for k in ("kind", "title", "purpose", "procedure_context") if k in meta})
+    review = project.read("multipass/review.json") or {"findings": []}
+    result = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "plan": plan, "draft": project.read("multipass/draft.json") or {},
+              "review": {**review, "findings": list(review.get("findings", [])) + findings}, "revised": fixed}
+    project.write("multipass/repair_findings.json", findings)
+    project.write("multipass/revised.json", fixed)
+    _save_multipass_script(settings, project, topic_data=topic_data, profile=profile, writer_mode=setup["mode"], pack=pack, targets=targets,
+                           result=result, writer=writer, budget=budget, started=started)
+    project.logger().info("auto-repair of %d flagged sentence(s): cost $%.4f", len(findings), budget.spent_usd)
+    return {"findings": len(findings), "cost_usd": round(budget.spent_usd, 6)}
 
 
 def check_and_storyboard(settings: Settings, project: Project) -> dict[str, Any]:
