@@ -73,11 +73,18 @@ def _paid_stage(settings: Settings, project: Project, stage: str, fn: Callable[[
         raise
 
 
+MIN_VERIFIED_FOR_SCRIPT = 5   # phase3.multipass.run_multipass refuses to write from fewer verified claims
+
+
 def _coverage_ready(project: Project) -> tuple[bool, list[str]]:
     m = project.read("coverage_matrix.json", None)
     if not m:
         return False, ["no coverage matrix yet"]
-    return bool(m.get("ready")), list(m.get("blockers", []))
+    blockers = list(m.get("blockers", []))
+    n = m.get("verified_claims")
+    if n is not None and n < MIN_VERIFIED_FOR_SCRIPT:   # the script writer refuses below this: stop at research, where a retry searches again
+        blockers.append(f"only {n} verified claim(s); the script needs at least {MIN_VERIFIED_FOR_SCRIPT}")
+    return bool(m.get("ready")) and not blockers, blockers
 
 
 def _script(settings: Settings, project: Project, cap: float, progress: Callable[[str], None]) -> float:

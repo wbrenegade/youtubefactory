@@ -381,6 +381,18 @@ class CoverageAndContextTests(unittest.TestCase):
         m2 = coverage_matrix(pol, cats)
         self.assertFalse(any(r["coverage"] == "strong" for r in m2["rows"]))  # Tier C only can never be strong
 
+    def test_research_gate_needs_enough_claims_for_the_writer(self):
+        from scripts.youtube_factory.core.pipeline import _coverage_ready
+        p = new_idea(self.root, "Why is the sky blue?")
+        p.write("coverage_matrix.json", {"ready": True, "blockers": [], "verified_claims": 4})
+        ready, blockers = _coverage_ready(p)
+        self.assertFalse(ready)
+        self.assertIn("needs at least 5", blockers[0])
+        p.write("coverage_matrix.json", {"ready": True, "blockers": [], "verified_claims": 5})
+        self.assertEqual(_coverage_ready(p), (True, []))
+        p.write("coverage_matrix.json", {"ready": True, "blockers": []})   # matrices written before the count was recorded
+        self.assertTrue(_coverage_ready(p)[0])
+
     def test_specific_context_by_profile(self):
         from scripts.youtube_factory.phase5.pack import vehicle_specific_reasons
         tech = load_profile(ROOT, "technology")["specific_context"]

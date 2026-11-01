@@ -37,6 +37,8 @@
           "nationalgeographic.com",
           "si.edu",
           "bbc.co.uk",
+          "bbc.com",
+          "guinnessworldrecords.com",
           "pbs.org",
           "merriam-webster.com",
           "oed.com"
@@ -50,7 +52,8 @@
           "apnews.com",
           "reuters.com",
           "theatlantic.com",
-          "vox.com"
+          "vox.com",
+          "newscientist.com"
         ]
       },
       "D": {
@@ -97,7 +100,15 @@
       "nationalgeographic.com",
       "pbs.org",
       "nature.com",
-      "science.org"
+      "science.org",
+      "guinnessworldrecords.com",
+      "bbc.com",
+      "bbc.co.uk",
+      "reuters.com",
+      "apnews.com",
+      "smithsonianmag.com",
+      "scientificamerican.com",
+      "newscientist.com"
     ]
   },
   "preferred_source_types": [

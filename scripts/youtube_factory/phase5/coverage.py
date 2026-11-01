@@ -126,7 +126,7 @@ def coverage_matrix(policy: dict[str, Any], cats: dict[str, list[dict[str, Any]]
     usable = [r["id"] for r in rows if LEVELS.index(r["coverage"]) >= LEVELS.index("adequate")]
     omit = [r["id"] for r in rows if not r["critical"] and r["coverage"] == "weak"]
     excluded = [r["id"] for r in rows if r["coverage"] == "missing"]
-    return {"rows": rows, "ready": not blockers, "blockers": blockers, "usable_in_script": usable, "omit_weak_optional": omit, "excluded_missing": excluded,
+    return {"rows": rows, "ready": not blockers, "blockers": blockers, "verified_claims": len(cats["verified"]), "usable_in_script": usable, "omit_weak_optional": omit, "excluded_missing": excluded,
             "rule": "ready only if every critical category is at least adequate with no unresolved conflicts; weak optional points are omitted, missing ones never used"}
 
 
