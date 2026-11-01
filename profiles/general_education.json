@@ -31,7 +31,7 @@
         ]
       },
       "B": {
-        "description": "established reference institutions and museums",
+        "description": "established reference institutions, museums, wire services, governing bodies and the leading specialist press",
         "domains": [
           "britannica.com",
           "nationalgeographic.com",
@@ -41,7 +41,15 @@
           "guinnessworldrecords.com",
           "pbs.org",
           "merriam-webster.com",
-          "oed.com"
+          "oed.com",
+          "reuters.com",
+          "apnews.com",
+          "fia.com",
+          "caranddriver.com",
+          "motortrend.com",
+          "roadandtrack.com",
+          "topgear.com",
+          "autocar.co.uk"
         ]
       },
       "C": {
@@ -49,8 +57,6 @@
         "domains": [
           "smithsonianmag.com",
           "scientificamerican.com",
-          "apnews.com",
-          "reuters.com",
           "theatlantic.com",
           "vox.com",
           "newscientist.com"
@@ -108,7 +114,13 @@
       "apnews.com",
       "smithsonianmag.com",
       "scientificamerican.com",
-      "newscientist.com"
+      "newscientist.com",
+      "fia.com",
+      "caranddriver.com",
+      "motortrend.com",
+      "roadandtrack.com",
+      "topgear.com",
+      "autocar.co.uk"
     ]
   },
   "preferred_source_types": [
@@ -173,7 +185,9 @@
     "context-specific facts presented as universal",
     "opinion presented as fact"
   ],
-  "question_importance": {"not_conclude": "important"},
+  "question_importance": {
+    "not_conclude": "important"
+  },
   "questions": [],
   "disclaimer": {
     "needed": false,

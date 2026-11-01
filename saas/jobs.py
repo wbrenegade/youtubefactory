@@ -49,9 +49,10 @@ class JobCancelled(Exception):
 
 
 class NeedsAttention(Exception):
-    def __init__(self, title: str, message: str, reasons: list[str] | None = None):
+    def __init__(self, title: str, message: str, reasons: list[str] | None = None, *, return_credit: bool = False):
         super().__init__(title)
         self.title, self.message, self.reasons = title, message, reasons or []
+        self.return_credit = return_credit   # stopped before any script/voice/video work: the customer got nothing for it
 
 
 class InfrastructureError(Exception):
@@ -507,7 +508,10 @@ class Worker:
                 job = s.get(GenerationJob, job_id)
                 job.paid_stage_in_flight = None
                 _finish(s, p, job, "NEEDS_ATTENTION", f"{exc.title}: {exc.message}", "; ".join(exc.reasons))
-                BL.commit_credit(s, p, job, "needs attention after paid production")
+                if exc.return_credit:   # research cost still counts toward the monthly AI spend cap
+                    BL.release_credit(s, p, job, "stopped at research")
+                else:
+                    BL.commit_credit(s, p, job, "needs attention after paid production")
                 if notify(s, job.workspace_id, "needs_review", exc.title, exc.message, link=f"/app/videos/{job.video_id}", dedupe_key=f"attention:{job.id}:{job.attempt_id}"):
                     EM.send_needs_attention(s, p, job.workspace_id, title=exc.title, reason=exc.message, link=f"{p.settings.public_base_url}/app/videos/{job.video_id}")
         except (InfrastructureError, OSError) as exc:
@@ -676,7 +680,10 @@ class FactoryPipelineEngine:
             cur = S.resume_point(project)
             if result.state == "failed" or (S.pipeline(project) or {}).get("state") == "failed":
                 raise NeedsAttention("A production step stopped", "The factory could not finish a step for this topic.", [result.stopped])
-            if result.stopped.startswith(("budget:", "coverage gate not met")) or "blocking flag" in result.stopped:
+            if result.stopped.startswith("coverage gate not met"):
+                raise NeedsAttention("Not enough verified facts", "Research couldn't verify enough facts for this topic, so no script was written and "
+                                     "your credit was returned. Try again to search once more, or rephrase the topic.", [result.stopped], return_credit=True)
+            if result.stopped.startswith("budget:") or "blocking flag" in result.stopped:
                 raise NeedsAttention("Needs your attention", "Research or script checks need a human decision for this topic.", [result.stopped])
             if cur == "review":
                 try:

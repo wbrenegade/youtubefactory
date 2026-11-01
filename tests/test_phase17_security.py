@@ -168,6 +168,9 @@ class EgressAndToolingTests(unittest.TestCase):
         }
         for label, (host, port, ips) in denied.items():
             self.assertFalse(px.decide(host, port, ips, allow)[0], label)
+        # CloudFront-style answer: IPv6 sorts first as text, but the VPS has no IPv6 egress, so IPv4 must be tried first
+        self.assertEqual(px.connect_order(["2600:9000:208f:b200::1", "3.160.1.2", "2600:9000:208f:1c00::1", "18.65.3.4"]),
+                         ["18.65.3.4", "3.160.1.2", "2600:9000:208f:1c00::1", "2600:9000:208f:b200::1"])
         # "*" (any public host name, research sources): every address, port and literal check still applies
         self.assertTrue(px.decide("example.com", 443, ["93.184.216.34"], ["*"])[0])
         for label, (host, port, ips) in denied.items():

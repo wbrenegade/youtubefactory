@@ -165,6 +165,21 @@ class FailureTests(JobBase):
         self.assertEqual(job_row(self.env, job["id"]).state, "READY")
         self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)   # same job: no second credit
 
+    def test_stop_at_research_returns_the_credit_and_retry_takes_one_again(self) -> None:
+        self.env.engine.fail_at = "RESEARCHING"
+        self.env.engine.error = NeedsAttention("Not enough verified facts", "Try again.", ["coverage gate not met"], return_credit=True)
+        job = self.enqueue()
+        w = Worker(self.env.platform, "w1")
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "NEEDS_ATTENTION")
+        self.assertEqual(job_row(self.env, job["id"]).credit_state, "released")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
+        self.env.engine.fail_at = None
+        self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/retry").status_code, 200)
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "READY")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
+
 
 class StateChangeTests(JobBase):
     def test_subscription_expired_while_queued(self) -> None:

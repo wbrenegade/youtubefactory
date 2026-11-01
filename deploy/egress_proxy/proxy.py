@@ -54,6 +54,11 @@ def host_allowed(host: str, allowlist: list[str]) -> bool:
     return False
 
 
+def connect_order(addrs: list[str]) -> list[str]:
+    """IPv4 first: CDN names (CloudFront, Cloudflare) also answer with IPv6, which many VPS networks cannot reach."""
+    return sorted(addrs, key=lambda a: (ipaddress.ip_address(a).version, a))
+
+
 def decide(host: str, port: int, resolved: list[str], allowlist: list[str], ports: tuple[int, ...] = (443,)) -> tuple[bool, str]:
     if port not in ports:
         return False, f"port {port} not allowed"
@@ -115,13 +120,19 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, all
         await writer.drain()
         writer.close()
         return
-    try:
-        up_r, up_w = await asyncio.wait_for(asyncio.open_connection(addrs[0], port), timeout=15)   # the validated address, not the name
-    except Exception:  # noqa: BLE001
+    up = None
+    for addr in connect_order(addrs)[:4]:   # validated addresses only (decide() checked every one), never the name
+        try:
+            up = await asyncio.wait_for(asyncio.open_connection(addr, port), timeout=8)
+            break
+        except Exception:  # noqa: BLE001 - e.g. an IPv6 answer on a host without IPv6 egress: try the next address
+            continue
+    if up is None:
         writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
         await writer.drain()
         writer.close()
         return
+    up_r, up_w = up
     writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
     await writer.drain()
     await asyncio.gather(pipe(reader, up_w), pipe(up_r, writer))
