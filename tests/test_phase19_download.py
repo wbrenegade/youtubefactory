@@ -225,8 +225,9 @@ class AdvisoryFlagWaiverTests(unittest.TestCase):
                 Flag("F4", "review", "possible_hidden_fact", "s2/scene1", "nontechnical sentence may state a fact"),
                 Flag("F5", "review", "unsupported_safety", "s4/scene1", "safety reason without a claim"),
                 Flag("F6", "block", "meta_narration", "s6/scene1", "talks about the evidence"),
+                Flag("F7", "review", "length", "script", "narration is 1055 words; target range is 812-1044"),
             ])
-            self.assertEqual(waive_advisory_flags(project), ["F1", "F2", "F3"])
+            self.assertEqual(waive_advisory_flags(project), ["F1", "F2", "F3", "F7"])
             self.assertEqual([f.id for f in project.unresolved()], ["F4", "F5", "F6"])
             self.assertEqual(project.resolutions()["F1"]["reviewer"], "FaceFree Standard Generation")
             self.assertEqual(waive_advisory_flags(project), [])  # idempotent

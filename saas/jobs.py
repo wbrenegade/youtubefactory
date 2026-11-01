@@ -788,7 +788,7 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
 
 # Script notes that never stop Standard Generation: the customer still watches and approves the finished video before download.
 # Blocking flags cannot be waived (Project.resolve refuses), and every other kind (conflicts, safety, hidden facts...) still stops.
-ADVISORY_FLAG_KINDS = ("coverage", "repetition", "missing_evidence")
+ADVISORY_FLAG_KINDS = ("coverage", "repetition", "missing_evidence", "length")   # length: word count outside the target range, a pacing note
 
 
 def exclude_research_conflicts(settings: Any, project: Any, log: Callable[[str], None]) -> bool:
