@@ -201,6 +201,15 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(stats["needs_review"], 1)
 
 
+class NumberMatchTests(unittest.TestCase):
+    def test_hyphenated_units_and_spelled_out_one(self):
+        self.assertEqual(evidence._numbers("a 316.11-mph average"), {("316.11", "mph")})
+        self.assertEqual(evidence._numbers("a 316.11-mph average"), evidence._numbers("316.11 mph"))
+        self.assertEqual(evidence._numbers("within an hour", evidence=True), {("1", "h")})
+        self.assertEqual(evidence._numbers("once a year"), set())   # narration side: no new number to cite
+        self.assertEqual(evidence._numbers("10-20 volts"), {("20", "V")})   # a range keeps its old reading
+
+
 class LLMTests(unittest.TestCase):
     def test_extract_json(self):
         self.assertEqual(llm.extract_json('```json\n{"a": 1}\n```'), {"a": 1})

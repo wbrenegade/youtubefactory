@@ -22,7 +22,7 @@ from .net import FetchError, html_to_text, http_request, normalize_for_match
 
 log = logging.getLogger("ytf.evidence")
 MIN_QUOTE_WORDS = 7
-UNIT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(volts?|v\b|millamps?|milliamps?|ma\b|amps?|a\b|%|percent|degrees|°f|°c|years?|minutes?|hours?|mph)", re.I)
+UNIT_RE = re.compile(r"(\d+(?:\.\d+)?)(?:\s*|-)(volts?|v\b|millamps?|milliamps?|ma\b|amps?|a\b|%|percent|degrees|°f|°c|years?|minutes?|hours?|mph)", re.I)
 UNIT_CANON = {"volt": "V", "volts": "V", "v": "V", "milliamp": "mA", "milliamps": "mA", "millamp": "mA", "millamps": "mA", "ma": "mA", "amp": "A", "amps": "A", "a": "A", "%": "%", "percent": "%", "degrees": "deg", "°f": "degF", "°c": "degC", "year": "yr", "years": "yr", "minute": "min", "minutes": "min", "hour": "h", "hours": "h", "mph": "mph"}
 
 
@@ -222,15 +222,23 @@ def _product_specific(text: str, src: Source | None) -> bool:
     return any(tok.lower() not in GENERIC_TOKENS for tok in MODEL_NUMBER_RE.findall(text) if not re.fullmatch(r"\d+(v|a|ma|mah|cca|f|c)", tok.lower()) and not DTC_RE.fullmatch(tok))
 
 
-def _numbers(text: str) -> set[tuple[str, str]]:
+ONE_UNIT_RE = re.compile(r"\b(?:an?|one)\s+(hour|minute|year|volt|amp|degree)\b", re.I)
+
+
+def _numbers(text: str, *, evidence: bool = False) -> set[tuple[str, str]]:
+    """(value, unit) pairs. evidence=True also reads "an hour"/"one year" as 1, so narration saying "1 hour" matches a source that said
+    "within an hour" (only on the evidence side: narration like "once a year" must not become a number that needs a citation)."""
     out = set()
     for num, unit in UNIT_RE.findall(text):
         out.add((num.rstrip("0").rstrip(".") if "." in num else num, UNIT_CANON.get(unit.lower(), unit.lower())))
+    if evidence:
+        for unit in ONE_UNIT_RE.findall(text):
+            out.add(("1", UNIT_CANON.get(unit.lower() + "s", unit.lower())))
     return out
 
 
 def _numbers_supported(claim_text: str, quote: str) -> bool:
-    return _numbers(claim_text) <= _numbers(quote)
+    return _numbers(claim_text) <= _numbers(quote, evidence=True)
 
 
 BOUND_RE = re.compile(r"\b(at least|at most|below|above|under|over|less than|more than|greater than|up to|or more|or less|minimum|maximum)\b", re.I)

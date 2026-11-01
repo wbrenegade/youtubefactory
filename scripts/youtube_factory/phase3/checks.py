@@ -177,7 +177,7 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
         cited_numbers = set()
         for cid in ids:
             if cid in claims:
-                cited_numbers |= _numbers(claims[cid].text) | _numbers(claims[cid].quote)
+                cited_numbers |= _numbers(claims[cid].text, evidence=True) | _numbers(claims[cid].quote, evidence=True)
         for num in sorted(_numbers(narration + " " + " ".join(scene.get("captions", []))) - cited_numbers):
             add("block", "unverified_number", where, f"states '{num[0]} {num[1]}' but no cited claim contains that value")
         lower = narration.lower()
@@ -319,7 +319,7 @@ def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automo
             ev = " ".join((claims[i].text + " " + claims[i].quote) for i in ids).lower()
             ev_numbers = set()
             for i in ids:
-                ev_numbers |= _numbers(claims[i].text) | _numbers(claims[i].quote)
+                ev_numbers |= _numbers(claims[i].text, evidence=True) | _numbers(claims[i].quote, evidence=True)
             if SPOKEN_ID.search(text):
                 add("block", "spoken_citation", ref, f"spoken text contains a claim id or bracket: {text[:80]!r}")
             stype = s.get("type")
@@ -371,7 +371,7 @@ def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automo
         ev = " ".join((claims[i].text + " " + claims[i].quote) for i in ids).lower()
         ev_numbers = set()
         for i in ids:
-            ev_numbers |= _numbers(claims[i].text) | _numbers(claims[i].quote)
+            ev_numbers |= _numbers(claims[i].text, evidence=True) | _numbers(claims[i].quote, evidence=True)
         onscreen = [scene.get("headline", ""), scene.get("subhead", "")] + [c for c in scene.get("captions", []) if isinstance(c, str)]
         onscreen += [k.get("text", "") for k in scene.get("key_points", []) if isinstance(k, dict)]
         vis = scene.get("visual", {})
