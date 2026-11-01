@@ -121,7 +121,9 @@ class DirectorTests(unittest.TestCase):
         self.assertEqual(s1["search_queries"], ["server racks", "data center"])
         self.assertEqual(s1["subject_source"], DIRECTED_SOURCE)
         self.assertIn("glowing server racks", s1["ai_prompt"])
+        self.assertEqual(s1["visual_goal"], "Rows of glowing server racks in a data center.")   # so the AI planner can pick the scene
         self.assertEqual(s2["search_queries"], ["brake rotor close up"])
+        self.assertNotIn("visual_goal", s2)
         self.assertTrue(validate({"scenes": [{"scene_id": "scene_001", "subject": "", "queries": []}]}, ["scene_001", "scene_009"]))
 
 

@@ -93,6 +93,9 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
         e = by_id[s["scene_id"]]
         subject = _words(e["subject"])
         queries = list(dict.fromkeys(q for q in (_words(str(x)) for x in e["queries"]) if q))[:3]
+        idea = str(e.get("image_idea") or "").strip()
+        if idea and not s.get("visual_goal"):  # the AI planner skips scenes with no goal; without this no generic topic ever got an AI image
+            s["visual_goal"] = idea[:200]
         s.update(subjects=[subject], subject_source=DIRECTED_SOURCE, subject_kinds={subject: "subject"},
                  subject_aliases={subject: list(dict.fromkeys([subject, *queries]))}, search_queries=queries,
                  visual_concepts=[f"{subject} ({s['purpose'].replace('_', ' ')})"], image_idea=str(e.get("image_idea") or "")[:300],
