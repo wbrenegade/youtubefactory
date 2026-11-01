@@ -199,9 +199,12 @@ def build_questions(idea: str, profile: dict[str, Any]) -> list[dict[str, Any]]:
         if q["id"] in seen:
             continue
         seen.add(q["id"])
+        generic = q in GENERIC
+        if generic:   # a profile may lower a generic question ("what not to conclude" is a safety point for repair and money, not for trivia)
+            q = {**q, "importance": (profile.get("question_importance") or {}).get(q["id"], q["importance"])}
         intent = q["intent"].format(**fields)
         intent = intent[0].upper() + intent[1:] if intent else intent
-        out.append({**q, "intent": intent, "required": q["importance"] == "critical", "origin": "generic" if q in GENERIC else profile["id"]})
+        out.append({**q, "intent": intent, "required": q["importance"] == "critical", "origin": "generic" if generic else profile["id"]})
     return out
 
 

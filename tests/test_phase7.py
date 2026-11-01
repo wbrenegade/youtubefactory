@@ -91,6 +91,8 @@ class IdeaTests(unittest.TestCase):
         for generic in ("what_is_it", "why_it_happens", "misconceptions", "evidence", "exceptions", "varies_by_context", "official_guidance", "not_conclude"):
             self.assertIn(generic, ids)
         self.assertIn("version_specific", ids)  # technology adds its own
+        nc = next(c for c in plan["coverage_categories"] if c["id"] == "not_conclude")
+        self.assertFalse(nc["critical"])   # trivia/explainer profiles: an unsourced "what not to conclude" is left out, not a blocker
         self.assertEqual(S.current(p), "classified")
         self.assertFalse(p.path("evidence.json").exists())  # stopped before paid research
 

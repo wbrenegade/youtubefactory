@@ -242,6 +242,7 @@
     "a single study presented as scientific consensus",
     "correlation presented as causation"
   ],
+  "question_importance": {"not_conclude": "important"},
   "questions": [
     {
       "id": "accepted_mechanism",

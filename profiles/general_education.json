@@ -162,6 +162,7 @@
     "context-specific facts presented as universal",
     "opinion presented as fact"
   ],
+  "question_importance": {"not_conclude": "important"},
   "questions": [],
   "disclaimer": {
     "needed": false,

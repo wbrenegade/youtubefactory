@@ -211,6 +211,7 @@
     "legend presented as documented fact",
     "modern values or borders projected onto the past without saying so"
   ],
+  "question_importance": {"not_conclude": "important"},
   "questions": [
     {
       "id": "primary_sources",
