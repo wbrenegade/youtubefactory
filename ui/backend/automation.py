@@ -27,6 +27,7 @@ HUMAN_OPERATOR = "Human Operator"  # safe fallback identity for human UI actions
 SCHEDULER_THREAD_NAME = "ytf-automation-scheduler"
 SCHEMA_VERSION = 2
 POLICY_VERSION = "13.0"
+SAAS_WORD_TOLERANCE = 0.15  # saas_standard script approval accepts a word count up to 15% outside the target range
 AUTO_PUBLISH_CONFIRMATION_TEXT = (
     "I understand that eligible videos may be uploaded to YouTube without another manual confirmation."
 )
@@ -1299,6 +1300,8 @@ def evaluate_auto_script_approval(
     min_words = int(targets.get("min") or 400)
     max_words = int(targets.get("max") or 3000)
     word_count_ok = min_words <= word_count <= max_words
+    if approval_mode == "saas_standard" and not word_count_ok:   # FaceFree: a near miss is a pacing note (the customer reviews the video)
+        word_count_ok = min_words * (1 - SAAS_WORD_TOLERANCE) <= word_count <= max_words * (1 + SAAS_WORD_TOLERANCE)
     domain_ok = (topic.get("domain") or "automotive") == profile.get("domain", "automotive")
     coverage_ok = bool(matrix.get("ready")) and not bool(matrix.get("blockers"))
 

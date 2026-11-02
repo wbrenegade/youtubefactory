@@ -477,6 +477,19 @@ class IdentityTests(EngineBase):
         self.assertEqual(approval["reviewer"], "YouTubeFactory Automation")
         self.assertNotIn(approval["reviewer"], ("Tyler", "Human Operator"))
 
+    def test_saas_standard_tolerates_a_near_miss_word_count_only(self) -> None:
+        """FaceFree (saas_standard) accepts a script slightly off its word target; automation and wild misses still stop."""
+        prof = self.store.save_profile(validate_and_normalize_profile({"name": "Full", "mode": "FULL_AUTOMATION",
+                                                                        "gates": {"auto_script_approval": True}}))
+        for slug, words, mode, approved in (("near_auto", 2100, "full_automation", False), ("near_saas", 2100, "saas_standard", True),
+                                            ("far_saas", 2400, "saas_standard", False), ("short_saas", 600, "saas_standard", False)):
+            p = P13._create_ready_project(self.root, slug, state="review")
+            p.write("script.json", {**p.read("script.json"), "word_count": words})   # target range is 800-2000
+            res = evaluate_auto_script_approval(self.root, slug, prof, self.store, approval_mode=mode)
+            self.assertEqual(res["approved"], approved, (slug, res.get("reason")))
+            if not approved:
+                self.assertIn("word count", res["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()
