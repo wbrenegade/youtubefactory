@@ -501,6 +501,17 @@ class Phase13AutomationTests(unittest.TestCase):
         self.assertFalse(v_ai_sens["approved"])
         self.assertIn("technically sensitive AI visual", v_ai_sens["reason"])
 
+        # The mechanical-accuracy keywords and the rust-colour hint are car checks: a non-automotive video passes both
+        for slug, car in (("proj_rust_car", True), ("proj_rust_history", False)):
+            p = _create_ready_project(self.root, slug, state="approved", ai_visual=True, sensitive_visual=True)
+            sel = p.read("visuals/selection_report.json")
+            sel["scenes"][0]["selected"]["flags"] = list(sel["scenes"][0]["selected"].get("flags") or []) + ["POSSIBLE_RUST_COLOR"]
+            p.write("visuals/selection_report.json", sel)
+            if not car:
+                p.write("topic.json", {**p.read("topic.json"), "domain": "general_education"})
+            res = evaluate_auto_visual_approval(self.root, slug, prof_full, self.store)
+            self.assertEqual(res["approved"], not car, res.get("reason"))
+
         # Render auto-acceptance fails closed (no exception) while the project has not been rendered yet
         r_unrendered = evaluate_auto_render_acceptance(self.root, "proj_clean", prof_full, self.store)
         self.assertFalse(r_unrendered["accepted"])

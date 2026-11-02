@@ -282,6 +282,22 @@ class GenerateTests(Base):
         self.assertEqual(before, after)  # no script/storyboard mutation
         self.assertFalse((self.p.dir / "render_report.json").exists())  # no render
 
+    def test_scenes_ai_left_uncovered_say_why_not_ai_disabled(self):
+        sp = self.p.dir / "visuals" / "selection_report.json"
+        sel = json.loads(sp.read_text(encoding="utf-8"))
+        stale = "text fallback (no usable licensed asset found; AI disabled)"
+        for s in sel["scenes"]:
+            if not s.get("selected"):
+                s["fallback"] = stale   # what gather() writes when its own AI fallback is off (SaaS runs AI afterwards)
+        sp.write_text(json.dumps(sel), encoding="utf-8")
+        r = self.generate(budget=0.25)  # room for one $0.20 image
+        self.assertEqual(len(r["generated"]), 1)
+        sel = json.loads(sp.read_text(encoding="utf-8"))
+        left = [s["fallback"] for s in sel["scenes"] if not s.get("selected")]
+        self.assertTrue(left)
+        self.assertNotIn(stale, left)
+        self.assertTrue(any("no AI image: budget" in f for f in left), left)
+
     def test_review_coverage_and_package_approval(self):
         from scripts.youtube_factory.visuals.visual_qc import compute
         from scripts.youtube_factory.visuals.visual_review import decide, load

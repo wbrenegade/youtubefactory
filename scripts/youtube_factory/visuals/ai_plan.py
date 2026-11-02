@@ -328,6 +328,12 @@ def generate(settings: Any, project: Any, *, budget: float, allow_paid: bool, tr
         out.append({"scene_id": sid, "cost_usd": cost, "rights": r["status"]})
         progress(f"  {sid}: AI image generated (${cost:.4f} from {md.get('cost_basis')}; project visual_ai ${spend['total_usd']:.4f}); PENDING human review")
         write_json(vdir / "selection_report.json", selection)
+    # gather() wrote "AI disabled" before AI ran; the scenes AI left uncovered say why instead (image cap, budget, coverage target)
+    stale = "text fallback (no usable licensed asset found; AI disabled)"
+    for sc in selection["scenes"]:
+        if not sc.get("selected") and sc.get("fallback") == stale:
+            sc["fallback"] = f"text fallback (no usable licensed asset found; no AI image: {p['stop_reason']})"
+    write_json(vdir / "selection_report.json", selection)
     write_manifest(project, selection)
     return {"generated": out, "plan": p, "spent": spend["total_usd"]}
 

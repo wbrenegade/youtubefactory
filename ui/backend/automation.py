@@ -73,6 +73,7 @@ SENSITIVE_VISUAL_KEYWORDS = (
     "catalytic",
     "oscilloscope",
 )
+CAR_ONLY_WARN_FLAGS = ("POSSIBLE_RUST_COLOR",)  # a colour heuristic for rusty parts; stops non-automotive visuals only by accident
 
 
 def utc_now() -> datetime:
@@ -1418,6 +1419,9 @@ def evaluate_auto_visual_approval(
     policy = load_policy(root)
     review = load_review(project)
     plan_by_id = {s.get("scene_id"): s for s in plan.get("scenes", [])}
+    # the mechanical-accuracy keywords and the rust-colour hint are car checks (sandstone and desert read as "rust")
+    car_rules = ((project.read("topic.json") or {}).get("domain") or "automotive") == "automotive"
+    warn_flags = tuple(f for f in WARN_FLAGS if car_rules or f not in CAR_ONLY_WARN_FLAGS)
 
     scenes_to_approve: list[str] = []
     block_reasons: list[str] = []
@@ -1451,7 +1455,7 @@ def evaluate_auto_visual_approval(
             # Check if technically sensitive scene
             pscene = plan_by_id.get(sid, {})
             goal_text = f"{scene.get('visual_goal') or ''} {pscene.get('visual_goal') or ''} {pscene.get('narration') or ''}".lower()
-            if any(kw in goal_text for kw in SENSITIVE_VISUAL_KEYWORDS):
+            if car_rules and any(kw in goal_text for kw in SENSITIVE_VISUAL_KEYWORDS):
                 block_reasons.append(f"{sid}: technically sensitive AI visual requires human mechanical verification")
                 continue
         else:
@@ -1482,7 +1486,7 @@ def evaluate_auto_visual_approval(
             continue
 
         # Check brand, damage, confuser, safety flags
-        asset_flags = [f for f in (asset.get("flags") or []) if f in WARN_FLAGS or "CONFUSER" in f or "SAFETY" in f or "RISK" in f]
+        asset_flags = [f for f in (asset.get("flags") or []) if f in warn_flags or "CONFUSER" in f or "SAFETY" in f or "RISK" in f]
         if asset_flags:
             block_reasons.append(f"{sid}: visual warning flags present ({', '.join(asset_flags)})")
             continue
