@@ -120,6 +120,49 @@
         "note": "Cached-input discounts are ignored when reconciling (conservative)."
       }
     },
+    "ai_video": {
+      "enabled": true,
+      "provider": "fal",
+      "api_key_env": "FAL_KEY",
+      "default_model": "kling",
+      "wait_seconds": 900,
+      "poll_seconds": 10,
+      "note": "Image-to-video clips made from APPROVED AI stills (visuals/ai_clips.py). usd_per_second is the price recorded per clip (fal returns no cost): check it against the fal invoice. units_per_clip is what one clip takes from a plan's monthly clip allowance (Kling = 1).",
+      "license_declaration": null,
+      "license_declaration_note": "The owner records the clip provider's output terms (license_name, license_url, commercial_use_status) after reading them; clips are refused until then.",
+      "models": {
+        "kling": {
+          "label": "Kling 3 Pro",
+          "endpoint": "fal-ai/kling-video/v3/pro/image-to-video",
+          "image_field": "start_image_url",
+          "params": {
+            "duration": "5",
+            "generate_audio": false,
+            "negative_prompt": "blur, distort, low quality, text, watermark"
+          },
+          "duration": 5,
+          "usd_per_second": 0.14,
+          "units_per_clip": 1,
+          "price_source": "https://fal.ai/pricing",
+          "price_checked": "2026-11-02"
+        },
+        "seedance": {
+          "label": "Seedance 2.5",
+          "endpoint": "bytedance/seedance-2.5/us/image-to-video",
+          "image_field": "image_url",
+          "params": {
+            "duration": 5,
+            "resolution": "720p",
+            "generate_audio": false
+          },
+          "duration": 5,
+          "usd_per_second": 0.47,
+          "units_per_clip": 4,
+          "price_source": "ESTIMATE: fal's pricing page lists no rate for this endpoint; third-party comparisons put 720p at ~$0.47/s",
+          "price_checked": "2026-11-02"
+        }
+      }
+    },
     "pixabay": {
       "enabled": true,
       "trust": 0.9,

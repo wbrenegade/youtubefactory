@@ -189,6 +189,7 @@ class JobRun:
             from .characters import character_for_job
 
             self.character = character_for_job(platform, s, job.workspace_id, topic.character_id if topic else None) if self.ai_visuals_allowed else None
+            self.clip_model = (topic.clip_model if topic else None) or None
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -205,6 +206,51 @@ class JobRun:
         from .characters import fetch_reference
 
         return {**self.character, "reference": fetch_reference(self.platform, self.character, root / "characters")}
+
+    def clip_plan(self, policy: dict[str, Any]) -> dict[str, Any]:
+        """{"model", "max_clips", "budget"} for this video's AI clips, or {"skip": reason}. Read when clips are about to run (the
+        allowance and the daily cap move while a video is made): plan entitlement, the topic's choice, the monthly allowance,
+        the platform's daily clip cap and the customer's monthly spend cap all bound it."""
+        from scripts.youtube_factory.visuals.ai_clips import MAX_CLIPS_PER_VIDEO, clip_cfg, clip_cost
+
+        cfg = clip_cfg(policy)
+        model = self.clip_model or cfg.get("default_model") or "kling"
+        if model == "none":
+            return {"skip": "the topic has AI clips turned off"}
+        m = (cfg.get("models") or {}).get(model)
+        if not m:
+            return {"skip": f"unknown clip model {model!r}"}
+        with self.platform.db.session() as s:
+            ok = BL.can_use_ai_clips(s, self.platform, self.workspace_id)
+            if not ok.ok:
+                return {"skip": ok.reason}
+            allowance = BL.clip_allowance(s, self.platform, self.workspace_id)
+            today = BL.ai_clip_budget_today(s, self.platform)
+            sub = BL.subscription_for(s, self.workspace_id)
+            cap = float(BL.entitlements(self.platform, sub).limits.get("max_spend_usd_per_month") or 0)
+            left = cap - BL.conservative_spend(s, self.platform, BL._period_start(sub, self.platform.now()), self.workspace_id) if cap else float("inf")
+        price, units = clip_cost(m), int(m.get("units_per_clip", 1))
+        n = min(MAX_CLIPS_PER_VIDEO, allowance["remaining"] // max(1, units))
+        budget = round(min(n * price, today, max(0.0, left)), 4)
+        n = min(n, int((budget + 1e-9) // price) if price > 0 else 0)
+        if n <= 0:
+            why = ("no AI clips left this billing period" if allowance["remaining"] < units else
+                   "the daily AI clip limit is reached" if today < price else "the monthly spend limit is reached")
+            return {"skip": why}
+        return {"model": model, "max_clips": n, "budget": budget, "units_per_clip": units}
+
+    def record_clips(self, model: str, units: int, usd: float) -> None:
+        """Clips count against the allowance and the spend caps as soon as they were submitted, even if the video stops later."""
+        if units <= 0 and usd <= 0:
+            return
+        with self.platform.db.session() as s:
+            job = self._job(s)
+            BL.ledger(s, self.platform, workspace_id=job.workspace_id, job_id=job.id, event_type="AI_CLIP_UNITS", unit="clip", quantity=units,
+                      idempotency_key=f"clips:{job.id}:{self.attempt_id}", reason=f"{model} AI clips")
+            key = f"clipcost:{job.id}:{self.attempt_id}"
+            if BL.ledger(s, self.platform, workspace_id=job.workspace_id, job_id=job.id, event_type="PLATFORM_COST", unit="usd", quantity=usd, cost_usd=usd,
+                         idempotency_key=key, reason=f"{model} AI clips (configured price)"):
+                s.scalar(select(UsageLedger).where(UsageLedger.idempotency_key == key)).cost_breakdown = {"ai_clip": usd}
 
     def log(self, line: str) -> None:
         self.logs.append(str(redact(str(line)))[:500])
@@ -670,7 +716,8 @@ class FactoryPipelineEngine:
             if not (vdir / "visual_approval.json").is_file() and not vdir.with_name("visuals_unused").exists():
                 with run.stage("VISUALS", paid=run.ai_visuals_allowed, repeatable=True):
                     produce_visuals(settings_, project_, policy, events, ai_budget=SAAS_AI_VISUAL_BUDGET if run.ai_visuals_allowed else 0.0,
-                                    approve=evaluate_auto_visual_approval, progress=progress, character=run.character_for(root))
+                                    approve=evaluate_auto_visual_approval, progress=progress, character=run.character_for(root),
+                                    clips=run.clip_plan if run.ai_visuals_allowed else None, on_clips=run.record_clips)
             return Stages().render(settings_, project_, progress)
 
         stages = Stages(render=render_with_visuals)
@@ -729,11 +776,14 @@ VISUALS_REVIEWER = "FaceFree Standard Generation"
 
 
 def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events: Any, *, ai_budget: float, approve: Callable[..., dict[str, Any]],
-                    progress: Callable[[str], None], transport: Any = None, ai_transport: Any = None, character: dict[str, Any] | None = None) -> dict[str, Any]:
+                    progress: Callable[[str], None], transport: Any = None, ai_transport: Any = None, character: dict[str, Any] | None = None,
+                    clips: Callable[[dict[str, Any]], dict[str, Any]] | None = None, on_clips: Callable[[str, int, float], None] | None = None,
+                    clip_client: Any = None) -> dict[str, Any]:
     """Stock images/clips for every scene (Pixabay, Wikimedia), then AI stills for the gaps when ai_budget > 0 (with the customer's
     recurring character in the scenes that suit one, when `character` is given), then the automatic
     visual gate. A scene whose asset the gate will not pass falls back to its text card instead of stopping the video; if the package
-    still cannot be approved, the video renders without media."""
+    still cannot be approved, the video renders without media. Once approved, `clips(visual policy)` may return a plan to animate
+    approved AI stills into AI video clips (Creator/Pro); on_clips(model, units, usd) records them. A clip problem never stops the video."""
     import shutil
 
     from scripts.youtube_factory.visuals.ai_plan import generate
@@ -772,6 +822,8 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
     for _ in range(2):
         gate = approve(settings.root, project.slug, policy, events, reviewer=VISUALS_REVIEWER, approval_mode="saas_standard")
         if gate.get("approved"):
+            if clips is not None:
+                animate_clips(settings, project, clips, on_clips, progress, clip_client)
             return {"approved": True, "dropped": dropped}
         selection = vread(vdir / "selection_report.json") or {"scenes": []}
         by_id = {s["scene_id"]: s for s in selection["scenes"]}
@@ -785,6 +837,25 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
         vwrite(vdir / "selection_report.json", selection)
         write_manifest(project, selection)
     return give_up(f"visuals not approved ({gate.get('reason', '')})")
+
+
+def animate_clips(settings: Any, project: Any, clips: Callable[[dict[str, Any]], dict[str, Any]], on_clips: Callable[[str, int, float], None] | None,
+                  progress: Callable[[str], None], client: Any = None) -> dict[str, Any] | None:
+    from scripts.youtube_factory.visuals.ai_clips import animate
+    from scripts.youtube_factory.visuals.models import load_policy
+
+    try:
+        plan = clips(load_policy(settings.root))
+        if plan.get("skip"):
+            progress(f"AI clips skipped: {plan['skip']}")
+            return None
+        res = animate(settings, project, model=plan["model"], max_clips=plan["max_clips"], budget=plan["budget"], client=client, progress=progress)
+    except Exception as exc:  # noqa: BLE001 - the approved stills still render
+        progress(f"AI clips skipped: {type(exc).__name__}: {exc}")
+        return None
+    if on_clips is not None:
+        on_clips(res["model"], int(res["units"]), float(res["spent"]))
+    return res
 
 
 # Script notes that never stop Standard Generation: the customer still watches and approves the finished video before download.

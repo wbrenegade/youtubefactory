@@ -191,6 +191,7 @@ class Topic(Base):
     created_by: Mapped[str | None] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
     character_id: Mapped[str | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"))   # revision 0004 (Pro)
+    clip_model: Mapped[str | None] = mapped_column(String(16))   # revision 0005: AI video clips "kling" | "seedance" | "none"; NULL = the default model
 
 
 class Character(Base):

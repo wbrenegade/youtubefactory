@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0004_characters"   # Phase 20 (characters)
+HEAD = "0005_topic_clip_model"   # Phase 21 (AI clips)
 
 
 class MigrationChecks:

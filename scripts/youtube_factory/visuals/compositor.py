@@ -73,6 +73,12 @@ class MediaSource:
     def frame(self, t: float, duration: float) -> Image.Image:
         if self.kind == "video":  # real speed: never stretched into slow motion; a short clip loops only when selection allowed it
             i = int(t * self.fps)
+            if self.media.get("hold") and not self.media.get("loop") and i >= len(self.frames):   # an AI clip ended: its last frame drifts on
+                played = len(self.frames) / self.fps
+                if not hasattr(self, "last"):
+                    self.last = Image.open(self.frames[-1]).convert("RGB")
+                z, dx, dy = M.window(self.media["hold"], max(0.0, min(1.0, (t - played) / max(0.01, duration - played))))
+                return _cover(self.last, self.w, self.h, (0.5, 0.5), z, dx, dy)
             i = i % len(self.frames) if self.media.get("loop") else min(i, len(self.frames) - 1)
             return Image.open(self.frames[i]).convert("RGB")
         z, dx, dy = M.window(self.move, max(0.0, min(1.0, t / max(0.01, duration))))

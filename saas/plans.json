@@ -1,17 +1,17 @@
 {
-  "note": "Plan limits and features. Charged prices come from Stripe price ids referenced by environment variables (YTF_STRIPE_PRICE_<PLAN>), never from this file. 'display_price' is only the label shown on the pricing page: keep it in step with the Stripe prices.",
+  "note": "Plan limits and features. Charged prices come from Stripe price ids referenced by environment variables (YTF_STRIPE_PRICE_<PLAN>), never from this file. 'display_price' is only the label shown on the pricing page: keep it in step with the Stripe prices. ai_clip_units_per_month: AI video clips per billing period (a Kling clip takes 1 unit, a Seedance clip 4; data/visual_policy.json providers.ai_video); max_spend_usd_per_month includes that allowance at Kling's price.",
   "plans": [
     {"key": "free_trial", "name": "Free Trial", "tagline": "Try your first video free", "purchasable": false, "display_price": "Free",
-     "limits": {"videos_per_month": 1, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 2, "max_spend_usd_per_month": 3},
-     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false}},
+     "limits": {"videos_per_month": 1, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 2, "max_spend_usd_per_month": 3, "ai_clip_units_per_month": 0},
+     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false, "ai_clips": false}},
     {"key": "starter", "name": "Starter", "tagline": "For trying the platform", "purchasable": true, "display_price": "$19/mo",
-     "limits": {"videos_per_month": 4, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 10, "max_spend_usd_per_month": 10},
-     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false}},
+     "limits": {"videos_per_month": 4, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 10, "max_spend_usd_per_month": 10, "ai_clip_units_per_month": 0},
+     "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false, "ai_clips": false}},
     {"key": "creator", "name": "Creator", "tagline": "For consistent creators", "purchasable": true, "display_price": "$49/mo",
-     "limits": {"videos_per_month": 12, "connected_channels": 2, "automation_profiles": 2, "concurrent_jobs": 2, "storage_gb": 50, "max_spend_usd_per_month": 30},
-     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": false, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": false}},
+     "limits": {"videos_per_month": 12, "connected_channels": 2, "automation_profiles": 2, "concurrent_jobs": 2, "storage_gb": 50, "max_spend_usd_per_month": 47, "ai_clip_units_per_month": 24},
+     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": false, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": false, "ai_clips": true}},
     {"key": "pro", "name": "Pro", "tagline": "For multi-channel creators", "purchasable": true, "display_price": "$129/mo",
-     "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200, "max_spend_usd_per_month": 75},
-     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": true}}
+     "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200, "max_spend_usd_per_month": 117, "ai_clip_units_per_month": 60},
+     "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": true, "ai_clips": true}}
   ]
 }

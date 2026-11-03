@@ -335,10 +335,25 @@ def create_app(platform: Platform) -> FastAPI:
         domain: str = Field(default="general_education", max_length=40)
         notes: str = Field(default="", max_length=2000)
         characterId: str | None = Field(default=None, max_length=40)
+        clipModel: str | None = Field(default=None, max_length=16)
 
     def topic_json(t: Topic) -> dict[str, Any]:
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
-                "characterId": t.character_id}
+                "characterId": t.character_id, "clipModel": t.clip_model}
+
+    def clip_models() -> dict[str, Any]:
+        from scripts.youtube_factory.visuals.ai_clips import clip_cfg
+
+        return clip_cfg(json.loads((Path(__file__).resolve().parents[1] / "data" / "visual_policy.json").read_text(encoding="utf-8")))
+
+    def checked_clip_model(s: Session, ctx: TenantContext, model: str | None) -> str | None:
+        """None = the default model; "none" turns clips off for the topic; a named model needs a plan with AI clips."""
+        if model in (None, "", "none"):
+            return model or None
+        if model not in (clip_models().get("models") or {}):
+            raise HTTPException(status_code=422, detail="Choose a supported clip model.")
+        BL.can_use_ai_clips(s, platform, ctx.workspace_id).raise_if_denied()
+        return model
 
     def owned_character_id(s: Session, ctx: TenantContext, character_id: str | None) -> str | None:
         if not character_id:
@@ -359,13 +374,14 @@ def create_app(platform: Platform) -> FastAPI:
         if body.domain not in domains:
             raise HTTPException(status_code=422, detail="Choose a supported topic profile.")
         title, character_id = " ".join(body.title.split()), owned_character_id(s, ctx, body.characterId)
+        clip_model = checked_clip_model(s, ctx, body.clipModel)
         same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
-            same.character_id, same.notes = character_id, body.notes.strip() or same.notes
+            same.character_id, same.clip_model, same.notes = character_id, clip_model, body.notes.strip() or same.notes
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id)
+                  character_id=character_id, clip_model=clip_model)
         s.add(t)
         s.flush()
         return topic_json(t)
@@ -380,6 +396,26 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=409, detail="This topic is already in production.")
         t.character_id = owned_character_id(s, ctx, body.characterId)
         return topic_json(t)
+
+    class TopicClipsIn(BaseModel):
+        clipModel: str | None = Field(default=None, max_length=16)
+
+    @r.put("/topics/{topic_id}/clips")
+    def set_topic_clips(topic_id: str, body: TopicClipsIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.clip_model = checked_clip_model(s, ctx, body.clipModel)
+        return topic_json(t)
+
+    @r.get("/clips")
+    def clips(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """AI video clips (Creator/Pro): the models a topic can choose and this billing period's allowance."""
+        cfg, allowed = clip_models(), BL.can_use_ai_clips(s, platform, ctx.workspace_id)
+        models = [{"key": k, "label": m.get("label", k), "unitsPerClip": int(m.get("units_per_clip", 1)), "seconds": m.get("duration")}
+                  for k, m in (cfg.get("models") or {}).items()]
+        return {"allowed": allowed.ok, "reason": allowed.reason, "defaultModel": cfg.get("default_model", "kling"), "models": models,
+                "maxClipsPerVideo": 12, "allowance": BL.clip_allowance(s, platform, ctx.workspace_id)}
 
     # ---------------------------------------------------------------- characters (Pro)
     class CharacterIn(BaseModel):

@@ -122,13 +122,16 @@ function Notifications() {
 
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
-  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
+  const clips = useData<AnyRecord>('/api/clips')
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic / video idea<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Profile<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
     {ready.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{ready.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+    {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
+      <small className="muted">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</small></label>}
     <label>Notes <span className="optional">Optional</span><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save Topic</button>{msg && <small>{msg}</small>}</form>
 }
 
@@ -137,7 +140,7 @@ function TopicsPage() {
   const names: Record<string, string> = Object.fromEntries((chars.data?.characters || []).map((c: AnyRecord) => [c.id, c.name]))
   const del = async (id: string) => { await api(`/api/topics/${id}`, { method: 'DELETE' }).catch((e) => alert((e as Error).message)); void topics.reload() }
   return <div className="page-stack"><h1>Topics</h1><div className="saas-grid"><div className="panel"><h2>New topic</h2><NewTopic onCreated={topics.reload} /></div>
-    <div className="panel span-2"><h2>Your topics</h2>{(topics.data || []).map((t) => <div key={t.id} className="row"><span>{t.title}{t.characterId && names[t.characterId] && <small className="muted"> · with {names[t.characterId]}</small>}</span><em>{t.status}</em>{t.status === 'ready' && <button className="icon-button" aria-label="Delete topic" onClick={() => void del(t.id)}><X size={14} /></button>}</div>)}</div></div></div>
+    <div className="panel span-2"><h2>Your topics</h2>{(topics.data || []).map((t) => <div key={t.id} className="row"><span>{t.title}{t.characterId && names[t.characterId] && <small className="muted"> · with {names[t.characterId]}</small>}{t.clipModel && <small className="muted"> · {t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`}</small>}</span><em>{t.status}</em>{t.status === 'ready' && <button className="icon-button" aria-label="Delete topic" onClick={() => void del(t.id)}><X size={14} /></button>}</div>)}</div></div></div>
 }
 
 // ---------------------------------------------------------------- characters (Pro)

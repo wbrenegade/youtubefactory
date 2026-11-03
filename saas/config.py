@@ -26,6 +26,7 @@ DEFAULT_FLAGS = {
     "automation": False,       # BETA: off until explicitly enabled
     "ai_visuals": False,       # BETA: off until explicitly enabled
     "ai_characters": False,    # BETA (Pro): recurring AI characters; off until explicitly enabled
+    "ai_clips": False,         # BETA (Creator/Pro): AI video clips animated from approved AI stills (fal.ai); off until explicitly enabled
 }
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -104,6 +105,7 @@ class SaasSettings:
     email_allow_live_outside_production: bool = False
     platform_max_paid_generations_per_day: int = 20
     platform_max_ai_image_spend_per_day_usd: float = 2.0
+    platform_max_ai_clip_spend_per_day_usd: float = 0.0               # 0 = AI clips never run (fail closed until set)
     platform_max_total_spend_usd: float = 0.0                         # 0 = no lifetime cap (staging must set one)
     beta_max_users: int = 0                                            # 0 = no cap
     beta_max_total_channels: int = 0
@@ -296,6 +298,7 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         email_allow_live_outside_production=_bool(e.get("EMAIL_ALLOW_LIVE_OUTSIDE_PRODUCTION"), False),
         platform_max_paid_generations_per_day=int(e.get("PLATFORM_MAX_PAID_GENERATIONS_PER_DAY") or 20),
         platform_max_ai_image_spend_per_day_usd=float(e.get("PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD") or 2.0),
+        platform_max_ai_clip_spend_per_day_usd=float(e.get("PLATFORM_MAX_AI_CLIP_SPEND_PER_DAY_USD") or 0.0),
         platform_max_total_spend_usd=float(e.get("PLATFORM_MAX_TOTAL_STAGING_SPEND_USD") or e.get("PLATFORM_MAX_TOTAL_SPEND_USD") or 0),
         beta_max_users=int(e.get("BETA_MAX_USERS") or 0), beta_max_total_channels=int(e.get("BETA_MAX_TOTAL_CHANNELS") or 0),
         beta_max_concurrent_jobs=int(e.get("BETA_MAX_CONCURRENT_JOBS") or 0), beta_max_daily_generations=int(e.get("BETA_MAX_DAILY_GENERATIONS") or 0),

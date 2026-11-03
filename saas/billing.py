@@ -296,6 +296,47 @@ def can_use_characters(s: Session, platform: Platform, workspace_id: str) -> Dec
     return can_use_ai_visuals(s, platform, workspace_id)
 
 
+def can_use_ai_clips(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """AI video clips (Creator/Pro): animated from approved AI stills, so AI visuals must be available too."""
+    sub = subscription_for(s, workspace_id)
+    if not platform.flag(s, "ai_clips"):
+        return Decision(False, "AI video clips are in private beta.", "FEATURE_OFF")
+    if not entitlements(platform, sub).features.get("ai_clips"):
+        return Decision(False, "AI video clips are included in the Creator and Pro plans.", "PLAN")
+    return can_use_ai_visuals(s, platform, workspace_id)
+
+
+def clip_units_used(s: Session, platform: Platform, workspace_id: str) -> int:
+    """AI clip allowance units used in the current billing period (AI_CLIP_UNITS rows; a clip counts once it was submitted)."""
+    since = _period_start(subscription_for(s, workspace_id), platform.now())
+    return int(s.scalar(select(func.coalesce(func.sum(UsageLedger.quantity), 0)).where(
+        UsageLedger.workspace_id == workspace_id, UsageLedger.event_type == "AI_CLIP_UNITS", UsageLedger.created_at >= since)) or 0)
+
+
+def clip_allowance(s: Session, platform: Platform, workspace_id: str) -> dict[str, int]:
+    limit = int(entitlements(platform, subscription_for(s, workspace_id)).limits.get("ai_clip_units_per_month") or 0)
+    used = clip_units_used(s, platform, workspace_id)
+    return {"limit": limit, "used": used, "remaining": max(0, limit - used)}
+
+
+def ai_clip_spend(s: Session, platform: Platform, since: datetime | None) -> float:
+    """For GUARDS only: a job whose cost is unknown counts as a full day's AI-clip allowance (fail closed)."""
+    total = 0.0
+    for r in _cost_rows(s, since):
+        part = (r.cost_breakdown or {}).get("ai_clip")
+        if part is None and r.cost_usd is None:
+            total += float(platform.settings.platform_max_ai_clip_spend_per_day_usd)
+        else:
+            total += float(part or 0.0)
+    return round(total, 6)
+
+
+def ai_clip_budget_today(s: Session, platform: Platform) -> float:
+    """USD the platform may still spend on AI clips today (0 when the daily clip cap is unset or reached)."""
+    cap = float(platform.settings.platform_max_ai_clip_spend_per_day_usd)
+    return max(0.0, round(cap - ai_clip_spend(s, platform, _day_start(platform)), 4)) if cap > 0 else 0.0
+
+
 # ---------------------------------------------------------------- usage ledger (append-only)
 
 def ledger(s: Session, platform: Platform, *, workspace_id: str, event_type: str, idempotency_key: str, job_id: str | None = None,

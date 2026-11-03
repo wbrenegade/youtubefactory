@@ -52,6 +52,10 @@ def attach_media(root: Path, project: Any, content: dict[str, Any]) -> dict[str,
         if sel["media_type"] == "video":
             media.update(clip_duration=float(sel.get("duration") or 0.0) or float(durations.get(sc["id"]) or 0.0), loop=bool(sel.get("loop_ok", False)),
                          frames_root=str(vdir / "cache" / "frames"))
+        anim = sel.get("animation")
+        if anim and Path(anim["path"]).is_file():   # an AI clip made from this approved still: play it, then hold its last frame
+            media.update(kind="video", path=anim["path"], sha256=anim["sha256"], clip_duration=float(anim["duration"]), loop=False, hold="push_in",
+                         frames_root=str(vdir / "cache" / "frames"), animated_from=sel["sha256"], clip_model=anim.get("model"))
         sc["media"] = media
         report["attached"].append(sc["id"])
     return report
