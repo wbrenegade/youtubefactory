@@ -46,6 +46,20 @@ def _words(q: str) -> str:
     return " ".join(re.findall(r"[A-Za-z0-9][A-Za-z0-9'-]*", q)[:4]).lower()
 
 
+DESCRIPTIVE = {"ancient", "old", "modern", "historic", "historical", "early", "new", "great", "large", "small", "big", "the", "and", "of"}
+
+
+def _stem(w: str) -> str:
+    return w[:-1] if len(w) > 3 and w.endswith("s") else w
+
+
+def anchored(query: str, subject: str) -> bool:
+    """A query may stand in for the subject (as a relevance alias) only if it shares a distinctive word with it: "pyramids desert
+    landscape" can vouch for "egyptian pyramids", but "stone transport river" cannot vouch for "nile cargo boat" (it matched a bridge)."""
+    core = {_stem(w) for w in subject.split() if len(w) > 2 and w not in DESCRIPTIVE}
+    return bool(core & {_stem(w) for w in query.split()})
+
+
 def validate(data: Any, ids: list[str]) -> list[str]:
     if not isinstance(data, dict) or not isinstance(data.get("scenes"), list):
         return ['top level must be {"scenes": [...]}']
@@ -97,7 +111,7 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
         if idea and not s.get("visual_goal"):  # the AI planner skips scenes with no goal; without this no generic topic ever got an AI image
             s["visual_goal"] = idea[:200]
         s.update(subjects=[subject], subject_source=DIRECTED_SOURCE, subject_kinds={subject: "subject"},
-                 subject_aliases={subject: list(dict.fromkeys([subject, *queries]))}, search_queries=queries,
+                 subject_aliases={subject: list(dict.fromkeys([subject, *(q for q in queries if anchored(q, subject))]))}, search_queries=queries,
                  visual_concepts=[f"{subject} ({s['purpose'].replace('_', ' ')})"], image_idea=str(e.get("image_idea") or "")[:300],
                  ai_prompt=_ai_prompt(str(e.get("image_idea") or subject).rstrip("."), s["purpose"], style,
                                       [a for a in s.get("must_not_show", []) if " " not in a], s.get("evidence_sensitive", False)))

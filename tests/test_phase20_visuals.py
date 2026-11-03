@@ -125,6 +125,16 @@ class DirectorTests(unittest.TestCase):
         self.assertEqual(s2["search_queries"], ["brake rotor close up"])
         self.assertNotIn("visual_goal", s2)
         self.assertTrue(validate({"scenes": [{"scene_id": "scene_001", "subject": "", "queries": []}]}, ["scene_001", "scene_009"]))
+        self.assertEqual(s1["subject_aliases"], {"data center servers": ["data center servers", "server racks", "data center"]})
+
+    def test_only_queries_sharing_a_subject_word_vouch_for_relevance(self) -> None:
+        """Production: "stone transport river" stood in for "nile cargo boat" and a Massachusetts stone bridge scored relevance 1.0."""
+        from scripts.youtube_factory.visuals.director import anchored
+
+        self.assertFalse(anchored("stone transport river", "nile cargo boat"))
+        self.assertTrue(anchored("ancient nile cargo boat", "nile cargo boat"))
+        self.assertTrue(anchored("pyramids desert landscape", "egyptian pyramid"))   # plural matches singular
+        self.assertFalse(anchored("ancient geometry tools", "ancient step pyramid"))  # "ancient" alone is not the subject
 
 
 class ProduceVisualsTests(unittest.TestCase):
