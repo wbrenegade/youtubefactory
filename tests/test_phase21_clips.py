@@ -92,8 +92,8 @@ class AnimateTests(unittest.TestCase):
             project = self._project(tmp, n=5)
             fal = FakeFal()
             r = self._animate(project, fal, model="kling", max_clips=3, budget=5.0)
-            self.assertEqual(r["clips"], ["scene_001", "scene_003", "scene_005"])   # the hook first, then spread evenly
-            self.assertEqual((r["units"], r["spent"]), (3, 2.1))                   # 3 x 5 s x $0.14
+            self.assertEqual(sorted(r["clips"]), ["scene_001", "scene_003", "scene_005"])   # the hook first, then spread evenly
+            self.assertEqual((r["units"], r["spent"]), (3, 1.68))                  # 3 x 5 s x $0.112
             body = fal.submitted[0]["payload"]
             self.assertEqual(fal.submitted[0]["endpoint"], "fal-ai/kling-video/v3/pro/image-to-video")
             self.assertTrue(body["start_image_url"].startswith("data:image/jpeg;base64,"))
@@ -104,7 +104,7 @@ class AnimateTests(unittest.TestCase):
             self.assertNotIn("animation", sel["scene_002"]["selected"])
             self.assertNotIn("animation", sel["scene_web"]["selected"])          # stock images are never animated
             spend = json.loads((project.dir / "visuals" / "ai_clip_spend.json").read_text(encoding="utf-8"))
-            self.assertEqual((spend["total_usd"], spend["units"]), (2.1, 3))
+            self.assertEqual((spend["total_usd"], spend["units"]), (1.68, 3))
 
     def test_seedance_uses_its_own_endpoint_and_four_units_per_clip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -120,7 +120,7 @@ class AnimateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             project = self._project(tmp, n=5)
             r = self._animate(project, FakeFal(), model="kling", max_clips=12, budget=1.5)
-            self.assertEqual(len(r["clips"]), 2)    # $0.70 each
+            self.assertEqual(len(r["clips"]), 2)    # $0.56 each
 
     def test_a_failed_clip_keeps_its_still_and_still_counts_as_charged(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -155,6 +155,56 @@ class AnimateTests(unittest.TestCase):
             spend = json.loads((project.dir / "visuals" / "ai_clip_spend.json").read_text(encoding="utf-8"))
             self.assertIn("Exhausted balance", spend["refused"]["reason"])
             self.assertTrue(any("Exhausted balance" in line for line in logs.output))
+
+    def test_a_balance_lock_while_clips_run_waits_for_them_and_tries_again(self) -> None:
+        """Production: a funded fal account ($17.76 left) locked as "Exhausted balance" with clips queued; 8 of 12 scenes lost their clip."""
+        locked = 'HTTP 403 for x: {"detail":"User is locked. Reason: Exhausted balance."}'
+
+        class LockOnce(FakeFal):
+            def __init__(self) -> None:
+                super().__init__()
+                self.locks, self.max_open, self.open = 1, 0, 0
+
+            def submit(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+                if self.locks and self.submitted:
+                    self.locks -= 1
+                    raise RuntimeError(locked)
+                self.open += 1
+                self.max_open = max(self.max_open, self.open)
+                return super().submit(endpoint, payload)
+
+            def result(self, req: dict[str, Any]) -> dict[str, Any]:
+                self.open -= 1
+                return super().result(req)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self._project(tmp, n=5)
+            fal = LockOnce()
+            r = self._animate(project, fal, model="kling", max_clips=5, budget=5.0)
+            self.assertEqual(sorted(r["clips"]), [f"scene_{i:03d}" for i in range(1, 6)])
+            self.assertEqual((r["units"], r["failed"]), (5, []))
+            self.assertLessEqual(fal.max_open, 2)                       # never more than max_in_flight queued at fal
+            order = [s["payload"]["prompt"].split(".")[0][-9:] for s in fal.submitted]
+            self.assertEqual(order[:3], ["scene_001", "scene_005", "scene_003"])   # a cut-short batch is still spread out
+
+    def test_a_balance_lock_with_nothing_running_stops_the_batch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self._project(tmp, n=3)
+            fal = FakeFal(submit_error='HTTP 403 for x: {"detail":"User is locked. Reason: Exhausted balance."}')
+            r = self._animate(project, fal, model="kling", max_clips=3, budget=5.0)
+            self.assertEqual((r["clips"], r["units"], len(r["failed"])), ([], 0, 1))
+
+    def test_one_refused_image_does_not_stop_the_others(self) -> None:
+        class RefuseFirst(FakeFal):
+            def submit(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+                if "scene_001" in payload["prompt"]:
+                    raise RuntimeError("HTTP 422 for x: content policy")
+                return super().submit(endpoint, payload)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self._project(tmp, n=3)
+            r = self._animate(project, RefuseFirst(), model="kling", max_clips=3, budget=5.0)
+            self.assertEqual(sorted(r["clips"]), ["scene_002", "scene_003"])
 
     def test_no_clips_until_the_owner_records_the_output_terms(self) -> None:
         from scripts.youtube_factory.visuals.ai_clips import ClipsRefused
@@ -263,7 +313,7 @@ class ClipBillingTests(unittest.TestCase):
 
     def test_pro_gets_twelve_kling_clips_and_the_allowance_shrinks(self) -> None:
         self.env.set_plan(self.ws, "pro")
-        self.assertEqual(self._run()[1](), {"model": "kling", "max_clips": 12, "budget": 8.4, "units_per_clip": 1})
+        self.assertEqual(self._run()[1](), {"model": "kling", "max_clips": 12, "budget": 6.72, "units_per_clip": 1})
         self._use(55, 0.0, "a")
         self.assertEqual(self._run()[1]()["max_clips"], 5)
         body = self.c.get("/api/clips").json()
@@ -283,7 +333,7 @@ class ClipBillingTests(unittest.TestCase):
         self.env.set_plan(self.ws, "pro")
         self.env.platform.settings.platform_max_ai_clip_spend_per_day_usd = 0.0
         self.assertIn("daily", self._run()[1]()["skip"])
-        self.env.platform.settings.platform_max_ai_clip_spend_per_day_usd = 2.0
+        self.env.platform.settings.platform_max_ai_clip_spend_per_day_usd = 1.5
         self.assertEqual(self._run()[1]()["max_clips"], 2)
 
     def test_topic_api_saves_the_model_choice(self) -> None:

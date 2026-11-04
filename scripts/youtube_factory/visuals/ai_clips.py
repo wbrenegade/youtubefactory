@@ -59,6 +59,18 @@ def _spread(rows: list[Any], n: int) -> list[Any]:
     return [rows[round(i * step)] for i in range(n)]
 
 
+def interleave(rows: list[Any]) -> list[Any]:
+    """rows reordered so any prefix is spread through the video: 12 rows -> 0, 8, 4, 2, 10, 6, 1, 9, 5, 3, 11, 7 (bit-reversed index)."""
+    bits = max(1, (len(rows) - 1).bit_length())
+    return [rows[i] for i in sorted(range(len(rows)), key=lambda i: (int(f"{i:0{bits}b}"[::-1], 2), i))]
+
+
+def is_balance_lock(msg: str) -> bool:
+    """fal locks an account below an unpublished balance threshold, which can happen with queued work outstanding."""
+    low = msg.lower()
+    return "exhausted balance" in low or "user is locked" in low
+
+
 def candidates(project: Any, policy: dict[str, Any]) -> list[dict[str, Any]]:
     """Scenes whose selected asset is an approved AI still with no clip yet, in video order."""
     from .visual_review import load as load_review, status_for
@@ -165,40 +177,56 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
     def save() -> None:
         write_json(vdir / SPEND_FILE, spend)
 
-    pending: dict[str, dict[str, Any]] = {}
-    for sc in chosen:
-        sid, a = sc["scene_id"], sc["selected"]
-        payload = {**(m.get("params") or {}), "prompt": motion_prompt(a), m.get("image_field", "image_url"): image_data_uri(Path(a["selected_path"]))}
-        try:
-            req = client.submit(m["endpoint"], payload)
-        except Exception as exc:  # noqa: BLE001
-            msg = str(exc)[:200]
-            if msg.startswith("HTTP 4"):    # refused (bad input, auth, content policy): not billed
-                result["failed"].append(f"{sid}: refused ({msg})")
-                spend["refused"] = {"scene_id": sid, "at": now(), "model": model, "reason": msg}   # e.g. fal's "Exhausted balance": kept for the operator
-                say(f"  {sid}: clip request refused ({msg}); stopping the batch")
-                break
-            charged = {"scene_id": sid, "at": now(), "status": "submit_failed_possibly_charged", "model": model, "cost_usd": price, "units": units_each}
-            spend["clips"].append(charged)
-            spend["total_usd"], spend["units"] = round(float(spend["total_usd"]) + price, 6), int(spend["units"]) + units_each
-            save()
-            result["failed"].append(f"{sid}: submit failed ({msg})")
-            say(f"  {sid}: clip submit failed ({msg}); ${price:.2f} recorded as possibly charged; stopping the batch")
-            break
-        row = {"scene_id": sid, "at": now(), "status": "submitted", "model": model, "endpoint": m["endpoint"], "request_id": req.get("request_id"),
-               "cost_usd": price, "cost_basis": "configured price per second", "units": units_each}
-        spend["clips"].append(row)
-        spend["total_usd"], spend["units"] = round(float(spend["total_usd"]) + price, 6), int(spend["units"]) + units_each
-        save()
-        pending[sid] = {"req": req, "row": row, "scene": sc}
-        result["spent"] = round(result["spent"] + price, 6)
-        result["units"] += units_each
-    say(f"AI clips: {len(pending)} {model} clip(s) submitted (${result['spent']:.2f}); waiting for them")
-
     selection = read_json(vdir / "selection_report.json")
     by_id = {s["scene_id"]: s for s in selection["scenes"]}
-    deadline = clock() + float(cfg.get("wait_seconds", 900))
-    while pending and clock() < deadline:
+    todo = interleave(chosen)   # submission order: a batch cut short still has clips spread through the video
+    pending: dict[str, dict[str, Any]] = {}
+    in_flight = max(1, int(cfg.get("max_in_flight", 2)))   # fal runs one clip at a time per account; a long queue can lock the account
+    refusals = 0
+    deadline = clock() + float(cfg.get("wait_seconds", 2400))
+    while (todo or pending) and clock() < deadline:
+        while todo and len(pending) < in_flight:
+            sc = todo[0]
+            sid, a = sc["scene_id"], sc["selected"]
+            payload = {**(m.get("params") or {}), "prompt": motion_prompt(a), m.get("image_field", "image_url"): image_data_uri(Path(a["selected_path"]))}
+            try:
+                req = client.submit(m["endpoint"], payload)
+            except Exception as exc:  # noqa: BLE001
+                msg = str(exc)[:200]
+                if msg.startswith("HTTP 4"):    # refused (balance, auth, content policy): not billed
+                    spend["refused"] = {"scene_id": sid, "at": now(), "model": model, "reason": msg}   # e.g. fal's "Exhausted balance": kept for the operator
+                    if is_balance_lock(msg) and pending:
+                        say(f"  {sid}: fal refused for balance while {len(pending)} clip(s) run; trying again after they finish")
+                        break
+                    todo.pop(0)
+                    result["failed"].append(f"{sid}: refused ({msg})")
+                    refusals += 1
+                    if is_balance_lock(msg) or refusals >= 2:
+                        say(f"  {sid}: clip request refused ({msg}); stopping the batch")
+                        todo.clear()
+                    else:
+                        say(f"  {sid}: clip request refused ({msg}); the scene keeps its still")
+                    continue
+                todo.clear()
+                charged = {"scene_id": sid, "at": now(), "status": "submit_failed_possibly_charged", "model": model, "cost_usd": price, "units": units_each}
+                spend["clips"].append(charged)
+                spend["total_usd"], spend["units"] = round(float(spend["total_usd"]) + price, 6), int(spend["units"]) + units_each
+                result["spent"], result["units"] = round(result["spent"] + price, 6), result["units"] + units_each
+                save()
+                result["failed"].append(f"{sid}: submit failed ({msg})")
+                say(f"  {sid}: clip submit failed ({msg}); ${price:.2f} recorded as possibly charged; stopping the batch")
+                break
+            todo.pop(0)
+            refusals = 0
+            row = {"scene_id": sid, "at": now(), "status": "submitted", "model": model, "endpoint": m["endpoint"], "request_id": req.get("request_id"),
+                   "cost_usd": price, "cost_basis": "configured price per second", "units": units_each}
+            spend["clips"].append(row)
+            spend["total_usd"], spend["units"] = round(float(spend["total_usd"]) + price, 6), int(spend["units"]) + units_each
+            save()
+            pending[sid] = {"req": req, "row": row, "scene": sc}
+            result["spent"] = round(result["spent"] + price, 6)
+            result["units"] += units_each
+            say(f"  {sid}: {model} clip submitted (${result['spent']:.2f} so far)")
         for sid in list(pending):
             p = pending[sid]
             try:
@@ -231,8 +259,10 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
             del pending[sid]
             save()
             write_json(vdir / "selection_report.json", selection)
-        if pending:
+        if pending or todo:
             sleep(float(cfg.get("poll_seconds", 10)))
+    for sc in todo:   # never submitted before the deadline: not charged, the scene keeps its still
+        result["failed"].append(f"{sc['scene_id']}: not started in time")
     for sid, p in pending.items():   # still running at the deadline: counted as charged, the scene keeps its still
         p["row"]["status"] = "timed_out"
         result["failed"].append(f"{sid}: not finished in time")
@@ -240,6 +270,8 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
     write_json(vdir / "selection_report.json", selection)
     write_manifest(project, selection)
     say(f"AI clips: {len(result['clips'])} ready, {len(result['failed'])} failed or late (${result['spent']:.2f} recorded)")
+    if spend.get("refused") and len(result["clips"]) < len(chosen):
+        result["refused"] = spend["refused"]
     return result
 
 

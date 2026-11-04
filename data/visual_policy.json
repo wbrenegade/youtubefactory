@@ -125,9 +125,9 @@
       "provider": "fal",
       "api_key_env": "FAL_KEY",
       "default_model": "kling",
-      "wait_seconds": 900,
+      "wait_seconds": 2400,
       "poll_seconds": 10,
-      "note": "Image-to-video clips made from APPROVED AI stills (visuals/ai_clips.py). usd_per_second is the price recorded per clip (fal returns no cost): check it against the fal invoice. units_per_clip is what one clip takes from a plan's monthly clip allowance (Kling = 1).",
+      "note": "Image-to-video clips made from APPROVED AI stills (visuals/ai_clips.py). usd_per_second is the price recorded per clip (fal returns no cost): check it against the fal invoice. units_per_clip is what one clip takes from a plan's monthly clip allowance (Kling = 1). max_in_flight: clips queued at fal at once (fal runs one per account; a long queue locked a funded account as 'Exhausted balance').",
       "license_declaration": {
         "license_name": "fal.ai generated output (Kling, Seedance)",
         "license_url": "https://fal.ai/terms",
@@ -150,10 +150,10 @@
             "negative_prompt": "blur, distort, low quality, text, watermark"
           },
           "duration": 5,
-          "usd_per_second": 0.14,
+          "usd_per_second": 0.112,
           "units_per_clip": 1,
-          "price_source": "https://fal.ai/pricing",
-          "price_checked": "2026-11-02"
+          "price_source": "https://fal.ai/models/fal-ai/kling-video/v3/pro/image-to-video ($0.112/s audio off; matched the fal balance: 4 clips = $2.24)",
+          "price_checked": "2026-11-04"
         },
         "seedance": {
           "label": "Seedance 2.5",
@@ -170,7 +170,8 @@
           "price_source": "ESTIMATE: fal's pricing page lists no rate for this endpoint; third-party comparisons put 720p at ~$0.47/s",
           "price_checked": "2026-11-02"
         }
-      }
+      },
+      "max_in_flight": 2
     },
     "pixabay": {
       "enabled": true,
