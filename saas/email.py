@@ -42,6 +42,8 @@ TEMPLATES: dict[str, tuple[str, str]] = {
     "billing_failed": ("Payment problem", "We could not process your latest payment. Update your billing details:\n\n{link}"),
     "account_approved": ("You're in: your FaceFree account is ready", "Thanks for waiting. Your FaceFree account is approved and you can log in now:\n\n{link}\n\n"
                          "Pick a topic, generate your first video, then download it and upload it to your channel."),
+    "operator_alert": ("FaceFree alert: {kind}", "{detail}\n\nAdmin: {link}\n\nYou get this because you are a FaceFree platform admin. "
+                       "The same alert is sent at most once per {hours} hours."),
 }
 SECURITY_TEMPLATES = ("verify_email", "reset_password")
 PREFERENCE_FOR = {"video_ready": "video_ready", "needs_attention": "needs_attention", "automation_failed": "automation_stopped",
@@ -231,6 +233,34 @@ def send_automation_failure(s: Session, platform: Any, workspace_id: str, *, nam
 def send_youtube_disconnected(s: Session, platform: Any, workspace_id: str, *, channel: str, link: str) -> EmailOutbox | None:
     u = _owner(s, workspace_id)
     return queue(s, platform, u.email, "youtube_disconnected", user=u, channel=channel, link=link) if u else None
+
+
+ALERT_QUIET_HOURS = 6
+
+
+def operator_alert(s: Session, platform: Any, kind: str, detail: str, *, key: str | None = None) -> int:
+    """Email every active platform admin about something only the operator can fix (a provider out of money, a spend cap, a stopped
+    video). `key` dedupes: the same key sends again only after ALERT_QUIET_HOURS. Returns the number of emails queued."""
+    import hashlib
+    from datetime import datetime, timedelta
+
+    dedupe = "alert:" + hashlib.sha256((key or kind).encode("utf-8")).hexdigest()[:40]   # platform_settings.key is 80 characters
+    last = platform.setting(s, dedupe)
+    now = platform.now()
+    if last:
+        try:
+            if now - datetime.fromisoformat(last) < timedelta(hours=ALERT_QUIET_HOURS):
+                return 0
+        except (TypeError, ValueError):
+            pass
+    admins = list(s.scalars(select(User).where(User.is_platform_admin.is_(True), User.status == "active")))
+    for u in admins:
+        queue(s, platform, u.email, "operator_alert", user=u, kind=kind[:80], detail=_scrub(detail)[:1500],
+              link=f"{platform.settings.public_base_url}/app/admin", hours=ALERT_QUIET_HOURS)
+    platform.set_setting(s, dedupe, now.isoformat(), None)
+    if admins:
+        log.warning("operator alert: %s", kind)
+    return len(admins)
 
 
 def send_billing_problem(s: Session, platform: Any, workspace_id: str, *, link: str) -> EmailOutbox | None:

@@ -169,6 +169,27 @@ class FailureTests(JobBase):
         self.assertEqual(job_row(self.env, job["id"]).state, "READY")
         self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)   # same job: no second credit
 
+    def test_dropping_a_stopped_video_returns_its_credit_once(self) -> None:
+        self.env.engine.fail_at, self.env.engine.error = "VISUALS", NeedsAttention("Visual asset requires technical review", "Check scene 3.")
+        job = self.enqueue()
+        Worker(self.env.platform, "w1").run_once()
+        self.assertEqual(job_row(self.env, job["id"]).credit_state, "committed")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
+        r = self.c.post(f"/api/jobs/{job['id']}/drop")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["state"], "CANCELED")
+        row = job_row(self.env, job["id"])
+        self.assertEqual(row.credit_state, "released")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
+        self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/drop").status_code, 409)   # only once
+        self.assertEqual([t["status"] for t in self.c.get("/api/topics").json()], ["ready"])   # the topic can be used again
+
+    def test_a_running_or_finished_video_cannot_be_dropped(self) -> None:
+        job = self.enqueue()
+        self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/drop").status_code, 409)
+        Worker(self.env.platform, "w1").run_once()
+        self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/drop").status_code, 409)
+
     def test_stop_at_research_returns_the_credit_and_retry_takes_one_again(self) -> None:
         self.env.engine.fail_at = "RESEARCHING"
         self.env.engine.error = NeedsAttention("Not enough verified facts", "Try again.", ["coverage gate not met"], return_credit=True)

@@ -142,6 +142,27 @@ def retry_job(s: Session, platform: Platform, ctx: TenantContext, job_id: str) -
     return job
 
 
+def drop_job(s: Session, platform: Platform, ctx: TenantContext, job_id: str) -> GenerationJob:
+    """The customer gives up on a stopped video: its credit comes back (the provider cost already spent still counts toward the
+    monthly spend cap) and the topic can be used again. Try again stays the way to keep the work done so far."""
+    job = get_owned(s, GenerationJob, job_id, ctx)
+    if job.kind != "generate" or job.state not in ("NEEDS_ATTENTION", "FAILED"):
+        raise HTTPException(status_code=409, detail="Only a stopped video can be dropped.")
+    if job.credit_state == "reserved":
+        BL.release_credit(s, platform, job, "dropped by the customer after a stop")
+    elif job.credit_state == "committed":
+        BL.ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type="VIDEO_GENERATION_RELEASED", idempotency_key=f"drop:{job.id}",
+                  reason="dropped by the customer after a stop", pkey=BL.job_period(s, job.id))
+        job.credit_state = "released"
+    _finish(s, platform, job, "CANCELED", "Dropped. Your video credit was returned.")
+    if job.topic_id:
+        t = s.get(Topic, job.topic_id)
+        if t is not None and t.workspace_id == job.workspace_id and t.status == "in_production":
+            t.status = "ready"
+    audit(s, "job.drop", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="job", target_id=job.id)
+    return job
+
+
 def public_job(job: GenerationJob, title: str | None = None) -> dict[str, Any]:
     """`title` is the topic's title, so the customer can tell their jobs apart (None when the topic was deleted)."""
     stages = list(STAGES[1:])
@@ -251,6 +272,10 @@ class JobRun:
             if BL.ledger(s, self.platform, workspace_id=job.workspace_id, job_id=job.id, event_type="PLATFORM_COST", unit="usd", quantity=usd, cost_usd=usd,
                          idempotency_key=key, reason=f"{model} AI clips (configured price)"):
                 s.scalar(select(UsageLedger).where(UsageLedger.idempotency_key == key)).cost_breakdown = {"ai_clip": usd}
+
+    def alert(self, kind: str, detail: str, key: str) -> None:
+        with self.platform.db.session() as s:
+            EM.operator_alert(s, self.platform, kind, detail, key=key)
 
     def log(self, line: str) -> None:
         self.logs.append(str(redact(str(line)))[:500])
@@ -544,9 +569,11 @@ class Worker:
                     BL.commit_credit(s, p, job, "canceled after paid production")
                 else:
                     BL.release_credit(s, p, job, "canceled before paid production")
-        except PlatformCapReached:
+        except PlatformCapReached as exc:
             with p.db.session() as s:
                 job = s.get(GenerationJob, job_id)
+                EM.operator_alert(s, p, "spend cap reached", f"Paid video work is paused: {exc}. Videos wait in the queue and retry every 30 minutes "
+                                  "until the cap allows them (raise it in .env.production if this is expected).", key=f"cap:{exc}:{p.now():%Y-%m-%d}")
                 job.state, job.lease_owner, job.lease_expires_at, job.paid_stage_in_flight = "QUEUED", None, None, None
                 job.not_before, job.public_message = p.now() + timedelta(minutes=30), "High demand: your video will start shortly."
                 s.add(JobEvent(job_id=job.id, workspace_id=job.workspace_id, state="QUEUED", message="Waiting for capacity"))
@@ -555,6 +582,8 @@ class Worker:
                 job = s.get(GenerationJob, job_id)
                 job.paid_stage_in_flight = None
                 _finish(s, p, job, "NEEDS_ATTENTION", f"{exc.title}: {exc.message}", "; ".join(exc.reasons))
+                EM.operator_alert(s, p, "a video stopped", f"Job {job.id} (workspace {job.workspace_id}) stopped: {exc.title}.\n\n"
+                                  + "\n".join(str(r)[:300] for r in exc.reasons[:5]), key=f"job:{job.id}:{job.attempt_id}")
                 if exc.return_credit:   # research cost still counts toward the monthly AI spend cap
                     BL.release_credit(s, p, job, "stopped at research")
                 else:
@@ -567,6 +596,8 @@ class Worker:
                 if job.paid_stage_in_flight:
                     _finish(s, p, job, "NEEDS_ATTENTION", "The video stopped during a paid step and was not restarted automatically. You can try again.",
                             traceback.format_exc())
+                    EM.operator_alert(s, p, "a video stopped", f"Job {job.id} stopped during a paid step: {type(exc).__name__}: {str(exc)[:300]}",
+                                      key=f"job:{job.id}:{job.attempt_id}")
                     BL.commit_credit(s, p, job, "paid stage uncertain")
                     job.paid_stage_in_flight = None
                 elif job.attempt < p.settings.job_max_attempts:
@@ -585,6 +616,7 @@ class Worker:
                 _finish(s, p, job, "NEEDS_ATTENTION" if paid_ran else "FAILED",
                         "Something went wrong while making this video. Our team can see the details." + ("" if paid_ran else " Your credit was returned."),
                         f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}")
+                EM.operator_alert(s, p, "a video hit an unexpected error", f"Job {job.id}: {type(exc).__name__}: {str(exc)[:300]}", key=f"job:{job.id}:{job.attempt_id}")
                 (BL.commit_credit if paid_ran else BL.release_credit)(s, p, job, "unexpected error")
 
 
@@ -717,7 +749,7 @@ class FactoryPipelineEngine:
                 with run.stage("VISUALS", paid=run.ai_visuals_allowed, repeatable=True):
                     produce_visuals(settings_, project_, policy, events, ai_budget=SAAS_AI_VISUAL_BUDGET if run.ai_visuals_allowed else 0.0,
                                     approve=evaluate_auto_visual_approval, progress=progress, character=run.character_for(root),
-                                    clips=run.clip_plan if run.ai_visuals_allowed else None, on_clips=run.record_clips)
+                                    clips=run.clip_plan if run.ai_visuals_allowed else None, on_clips=run.record_clips, on_alert=run.alert)
             return Stages().render(settings_, project_, progress)
 
         stages = Stages(render=render_with_visuals)
@@ -778,7 +810,7 @@ VISUALS_REVIEWER = "FaceFree Standard Generation"
 def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events: Any, *, ai_budget: float, approve: Callable[..., dict[str, Any]],
                     progress: Callable[[str], None], transport: Any = None, ai_transport: Any = None, character: dict[str, Any] | None = None,
                     clips: Callable[[dict[str, Any]], dict[str, Any]] | None = None, on_clips: Callable[[str, int, float], None] | None = None,
-                    clip_client: Any = None) -> dict[str, Any]:
+                    clip_client: Any = None, on_alert: Callable[[str, str, str], None] | None = None) -> dict[str, Any]:
     """Stock images/clips for every scene (Pixabay, Wikimedia), then AI stills for the gaps when ai_budget > 0 (with the customer's
     recurring character in the scenes that suit one, when `character` is given), then the automatic
     visual gate. A scene whose asset the gate will not pass falls back to its text card instead of stopping the video; if the package
@@ -823,7 +855,7 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
         gate = approve(settings.root, project.slug, policy, events, reviewer=VISUALS_REVIEWER, approval_mode="saas_standard")
         if gate.get("approved"):
             if clips is not None:
-                animate_clips(settings, project, clips, on_clips, progress, clip_client)
+                animate_clips(settings, project, clips, on_clips, progress, clip_client, on_alert)
             return {"approved": True, "dropped": dropped}
         selection = vread(vdir / "selection_report.json") or {"scenes": []}
         by_id = {s["scene_id"]: s for s in selection["scenes"]}
@@ -840,8 +872,8 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
 
 
 def animate_clips(settings: Any, project: Any, clips: Callable[[dict[str, Any]], dict[str, Any]], on_clips: Callable[[str, int, float], None] | None,
-                  progress: Callable[[str], None], client: Any = None) -> dict[str, Any] | None:
-    from scripts.youtube_factory.visuals.ai_clips import animate
+                  progress: Callable[[str], None], client: Any = None, on_alert: Callable[[str, str, str], None] | None = None) -> dict[str, Any] | None:
+    from scripts.youtube_factory.visuals.ai_clips import animate, is_balance_lock
     from scripts.youtube_factory.visuals.models import load_policy
 
     try:
@@ -855,6 +887,10 @@ def animate_clips(settings: Any, project: Any, clips: Callable[[dict[str, Any]],
         return None
     if on_clips is not None:
         on_clips(res["model"], int(res["units"]), float(res["spent"]))
+    refused = str((res.get("refused") or {}).get("reason") or "")
+    if on_alert is not None and is_balance_lock(refused):
+        on_alert("fal.ai is out of balance", f"fal refused AI clips for {project.slug}: {refused[:300]}\n\nTop up at https://fal.ai/dashboard/billing. "
+                 f"{len(res['clips'])} clip(s) were made; the other scenes kept their still images.", "fal-balance")
     return res
 
 

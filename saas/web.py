@@ -493,6 +493,10 @@ def create_app(platform: Platform) -> FastAPI:
     def retry(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         return job_json(s, ctx, JB.retry_job(s, platform, ctx, job_id))
 
+    @r.post("/jobs/{job_id}/drop")
+    def drop(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return job_json(s, ctx, JB.drop_job(s, platform, ctx, job_id))
+
     # ---------------------------------------------------------------- videos + files
     def video_json(s: Session, v: Video) -> dict[str, Any]:
         def url(asset_id: str | None) -> str | None:
