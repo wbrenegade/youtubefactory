@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Radio, RefreshCw, Settings, ShieldCheck, Smile, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Play, Radio, RefreshCw, Settings, ShieldCheck, Smile, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { PlanCards, useConfig } from './root'
 
@@ -181,8 +181,21 @@ function CharactersPage() {
 // ---------------------------------------------------------------- videos
 function VideosPage() {
   const videos = useData<AnyRecord[]>('/api/videos', 8000)
-  return <div className="page-stack"><h1>Videos</h1><div className="video-tiles">{(videos.data || []).map((v) => <Link key={v.id} className="video-tile" to={`/app/videos/${v.id}`}>
-    <div className="cr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <Film size={20} />}</div><div className="vc-body"><b>{v.title}</b><small>{v.status}</small></div></Link>)}</div>{!videos.data?.length && <p className="muted">No videos yet.</p>}</div>
+  const [open, setOpen] = useState<AnyRecord | null>(null)
+  return <div className="page-stack"><h1>Videos</h1><div className="video-tiles">{(videos.data || []).map((v) => <button type="button" key={v.id} className="video-tile" onClick={() => setOpen(v)} title={v.title}>
+    <div className="cr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={20} />}{v.status === 'ready' || v.status === 'published' || v.status === 'approved' ? <span className="play-badge"><Play size={14} /></span> : null}</div>
+    <div className="vc-body"><b>{v.title}</b><small>{v.status}</small></div></button>)}</div>{!videos.data?.length && <p className="muted">No videos yet.</p>}
+    {open && <VideoModal video={open} onClose={() => setOpen(null)} />}</div>
+}
+
+function VideoModal({ video, onClose }: { video: AnyRecord; onClose: () => void }) {
+  const v = useData<AnyRecord>(`/api/videos/${video.id}`)
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  const d = v.data
+  return <div className="video-modal-backdrop" onClick={onClose}><div className="video-modal" role="dialog" aria-modal="true" aria-label={video.title} onClick={(e) => e.stopPropagation()}>
+    <div className="video-modal-head"><b>{video.title}</b><button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
+    {d?.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} autoPlay /> : <p className="muted">{v.error || (d ? `The video is not ready yet (${d.status}).` : 'Loading…')}</p>}
+    <div className="video-modal-foot"><small className="muted">{video.status}</small><Link className="button small primary" to={`/app/videos/${video.id}`}>Approve, download &amp; details</Link></div></div></div>
 }
 
 const CATEGORIES: [string, string][] = [['27', 'Education'], ['28', 'Science & Technology'], ['26', 'Howto & Style'], ['2', 'Autos & Vehicles'], ['22', 'People & Blogs'],
@@ -208,12 +221,12 @@ function DownloadPanel({ id }: { id: string }) {
 }
 
 /** Signed links change on every poll; swapping src would restart the player, so keep the first link until it fails (expired) and then resume on the newest one. */
-function StableVideo({ url, poster }: { url: string; poster?: string }) {
+function StableVideo({ url, poster, autoPlay }: { url: string; poster?: string; autoPlay?: boolean }) {
   const [src, setSrc] = useState(url), [resumeAt, setResumeAt] = useState(0)
   const base = (u: string) => u.split('?')[0]
   useEffect(() => { if (base(url) !== base(src)) { setSrc(url); setResumeAt(0) } }, [url])
   const onError = (e: SyntheticEvent<HTMLVideoElement>) => { if (url !== src) { setResumeAt(e.currentTarget.currentTime); setSrc(url) } }
-  return <video className="saas-video" controls src={src} poster={poster} onError={onError}
+  return <video className="saas-video" controls autoPlay={autoPlay} playsInline src={src} poster={poster} onError={onError}
     onLoadedMetadata={(e) => { if (resumeAt) { e.currentTarget.currentTime = resumeAt; void e.currentTarget.play().catch(() => {}) } }} />
 }
 
