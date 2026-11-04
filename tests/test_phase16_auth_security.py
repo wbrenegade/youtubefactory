@@ -211,6 +211,18 @@ class SecurityTests(unittest.TestCase):
                 net.http_request("http://127.0.0.1:1/", retries=0)
             self.assertNotIn("blocked", str(ctx.exception))
 
+    def test_a_response_cut_off_mid_read_is_a_failed_fetch(self) -> None:
+        """Production: a 6 MB PDF cut off mid-download raised IncompleteRead and stopped a video at research instead of skipping one source."""
+        import http.client
+
+        from scripts.youtube_factory.phase3 import net
+
+        with patch.dict(os.environ, {"YTF_OUTBOUND_GUARD": ""}), \
+                patch("urllib.request.urlopen", side_effect=http.client.IncompleteRead(b"x" * 53248, 6158398)) as op, patch("time.sleep"):
+            with self.assertRaises(net.FetchError):
+                net.http_request("https://example.com/big.pdf", retries=1)
+            self.assertEqual(op.call_count, 2)   # retried once, like any other dropped connection
+
     def test_redaction(self) -> None:
         out = json.dumps(redact({"access_token": "ya29.abcdefghijk", "note": "key sk_live_abcdefghijklmnop and whsec_abcdefghijklmn", "nested": [{"refresh_token": "1//abcdefghij"}]}))   # secret-scan: allow (fake test value)
         for secret in ("ya29.abcdefghijk", "sk_live_abcdefghijklmnop", "whsec_abcdefghijklmn", "1//abcdefghij"):   # secret-scan: allow (fake test value)

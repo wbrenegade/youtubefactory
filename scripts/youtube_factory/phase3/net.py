@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import re
@@ -73,7 +74,7 @@ def http_request(url: str, *, data: bytes | None = None, headers: dict[str, str]
             if exc.code in (400, 401, 403, 404, 410):  # not retryable
                 body = exc.read()[:500].decode("utf-8", "replace")
                 raise FetchError(f"HTTP {exc.code} for {url}: {body}") from exc
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, http.client.HTTPException) as exc:  # HTTPException: a body cut off mid-read (IncompleteRead)
             last = exc
             cert = _cert_failure(exc)
             if cert is not None:  # retrying cannot fix an untrusted certificate; verification stays on
