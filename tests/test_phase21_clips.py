@@ -148,8 +148,13 @@ class AnimateTests(unittest.TestCase):
     def test_a_refused_submit_is_not_charged_and_stops_the_batch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = self._project(tmp, n=3)
-            r = self._animate(project, FakeFal(submit_error="HTTP 422 for x: bad image"), model="kling", max_clips=3, budget=5.0)
+            locked = 'HTTP 403 for x: {"detail":"User is locked. Reason: Exhausted balance."}'   # production: an unfunded fal account
+            with self.assertLogs("ytf.visuals.ai_clips", "INFO") as logs:
+                r = self._animate(project, FakeFal(submit_error=locked), model="kling", max_clips=3, budget=5.0)
             self.assertEqual((r["units"], r["spent"], len(r["failed"])), (0, 0.0, 1))
+            spend = json.loads((project.dir / "visuals" / "ai_clip_spend.json").read_text(encoding="utf-8"))
+            self.assertIn("Exhausted balance", spend["refused"]["reason"])
+            self.assertTrue(any("Exhausted balance" in line for line in logs.output))
 
     def test_no_clips_until_the_owner_records_the_output_terms(self) -> None:
         from scripts.youtube_factory.visuals.ai_clips import ClipsRefused

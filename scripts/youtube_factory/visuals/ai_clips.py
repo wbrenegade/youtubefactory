@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import os
 import time
 from pathlib import Path
 from typing import Any, Callable
 
 from .models import load_policy, now, read_json, visuals_dir, write_json
+
+log = logging.getLogger("ytf.visuals.ai_clips")
 
 QUEUE = "https://queue.fal.run/"
 SPEND_FILE = "ai_clip_spend.json"
@@ -132,6 +135,10 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
     from .downloader import sha256_file
     from .manifest import write_manifest
 
+    def say(msg: str) -> None:   # job log lines live only in memory: the server log keeps the clip outcome for the operator
+        log.info("%s: %s", project.slug, msg.strip())
+        progress(msg)
+
     policy = load_policy(settings.root)
     cfg = clip_cfg(policy)
     if not cfg.get("enabled"):
@@ -152,7 +159,7 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
     chosen = _spread(candidates(project, policy), max(0, min(max_clips, MAX_CLIPS_PER_VIDEO, room)))
     result: dict[str, Any] = {"clips": [], "spent": 0.0, "units": 0, "failed": [], "model": model}
     if not chosen:
-        progress(f"AI clips: nothing to animate ({len(candidates(project, policy))} approved AI still(s), room for {room} clip(s) at ${price:.2f})")
+        say(f"AI clips: nothing to animate ({len(candidates(project, policy))} approved AI still(s), room for {room} clip(s) at ${price:.2f})")
         return result
 
     def save() -> None:
@@ -168,14 +175,15 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
             msg = str(exc)[:200]
             if msg.startswith("HTTP 4"):    # refused (bad input, auth, content policy): not billed
                 result["failed"].append(f"{sid}: refused ({msg})")
-                progress(f"  {sid}: clip request refused ({msg}); stopping the batch")
+                spend["refused"] = {"scene_id": sid, "at": now(), "model": model, "reason": msg}   # e.g. fal's "Exhausted balance": kept for the operator
+                say(f"  {sid}: clip request refused ({msg}); stopping the batch")
                 break
             charged = {"scene_id": sid, "at": now(), "status": "submit_failed_possibly_charged", "model": model, "cost_usd": price, "units": units_each}
             spend["clips"].append(charged)
             spend["total_usd"], spend["units"] = round(float(spend["total_usd"]) + price, 6), int(spend["units"]) + units_each
             save()
             result["failed"].append(f"{sid}: submit failed ({msg})")
-            progress(f"  {sid}: clip submit failed ({msg}); ${price:.2f} recorded as possibly charged; stopping the batch")
+            say(f"  {sid}: clip submit failed ({msg}); ${price:.2f} recorded as possibly charged; stopping the batch")
             break
         row = {"scene_id": sid, "at": now(), "status": "submitted", "model": model, "endpoint": m["endpoint"], "request_id": req.get("request_id"),
                "cost_usd": price, "cost_basis": "configured price per second", "units": units_each}
@@ -185,7 +193,7 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
         pending[sid] = {"req": req, "row": row, "scene": sc}
         result["spent"] = round(result["spent"] + price, 6)
         result["units"] += units_each
-    progress(f"AI clips: {len(pending)} {model} clip(s) submitted (${result['spent']:.2f}); waiting for them")
+    say(f"AI clips: {len(pending)} {model} clip(s) submitted (${result['spent']:.2f}); waiting for them")
 
     selection = read_json(vdir / "selection_report.json")
     by_id = {s["scene_id"]: s for s in selection["scenes"]}
@@ -209,7 +217,7 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
                 p["row"]["status"] = "failed"
                 p["row"]["error"] = str(exc)[:200]
                 result["failed"].append(f"{sid}: {exc}"[:200])
-                progress(f"  {sid}: clip failed ({str(exc)[:160]}); the scene keeps its still")
+                say(f"  {sid}: clip failed ({str(exc)[:160]}); the scene keeps its still")
                 del pending[sid]
                 save()
                 continue
@@ -219,7 +227,7 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
                                                    "prompt": motion_prompt(by_id[sid]["selected"]), "generated_at": p["row"]["generated_at"],
                                                    "license": dict(decl), "source_image_sha256": by_id[sid]["selected"].get("sha256")}
             result["clips"].append(sid)
-            progress(f"  {sid}: AI clip ready ({model}, {m['duration']} s)")
+            say(f"  {sid}: AI clip ready ({model}, {m['duration']} s)")
             del pending[sid]
             save()
             write_json(vdir / "selection_report.json", selection)
@@ -231,7 +239,7 @@ def animate(settings: Any, project: Any, *, model: str, max_clips: int, budget: 
     save()
     write_json(vdir / "selection_report.json", selection)
     write_manifest(project, selection)
-    progress(f"AI clips: {len(result['clips'])} ready, {len(result['failed'])} failed or late (${result['spent']:.2f} recorded)")
+    say(f"AI clips: {len(result['clips'])} ready, {len(result['failed'])} failed or late (${result['spent']:.2f} recorded)")
     return result
 
 
