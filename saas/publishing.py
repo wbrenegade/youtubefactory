@@ -1,6 +1,6 @@
 """SaaS publishing to YouTube (official Data API) with the same safety rules as the local publisher (publish_youtube.py):
 
-* a human approves the video first; nothing is ever posted automatically;
+* a video is approved first: by a person, or (autopost.py) by an automation schedule the customer set to post automatically;
 * the AUTHENTICATED channel id is re-checked against the stored channel before EVERY upload (mismatch -> nothing is sent);
 * a scheduled upload is PRIVATE until publishAt; made-for-kids and synthetic-media declarations are always explicit;
 * once bytes may have been sent and no confirmation came back, the attempt is AMBIGUOUS and is NEVER retried automatically:
@@ -93,7 +93,7 @@ def checklist(s: Session, platform: Platform, ws: Workspace, video: Video, chann
               *, for_attempt: str | None = None) -> list[dict[str, Any]]:
     """Full pre-upload checklist. Every item must pass before an attempt is queued (and the worker re-checks the critical ones)."""
     now = platform.now()
-    items = [_item("approved", "Video approved by a person", video.accepted_at is not None),
+    items = [_item("approved", "Video approved (by you, or by a schedule set to post automatically)", video.accepted_at is not None),
              _item("ready", "Video finished and stored", video.status in ("ready", "publishing") and bool(video.video_asset_id))]
     asset = s.get(Asset, video.video_asset_id) if video.video_asset_id else None
     items.append(_item("file", "Video file present in storage", asset is not None and asset.workspace_id == video.workspace_id and asset.deleted_at is None

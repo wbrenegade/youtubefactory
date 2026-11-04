@@ -24,7 +24,7 @@ export function CustomerApp() {
   useEffect(() => { if (me.error && /log in|401/i.test(me.error)) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`) }, [me.error])
   if (!me.data) return <div className="saas-loading"><LoaderCircle className="spin" size={18} /> Loading…</div>
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined); navigate('/login') }
-  const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/characters', 'Characters', Smile], ['/app/automation', 'Automation', CalendarClock],
+  const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/characters', 'Characters', Smile], ['/app/automation', 'Schedules', CalendarClock],
     ['/app/analytics', 'Analytics', BarChart3], ['/app/channels', 'Channels', Radio], ['/app/settings', 'Settings', Settings]] as [string, string, any][])
     .filter(([to]) => yt || !['/app/automation', '/app/analytics', '/app/channels'].includes(to))
   return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><img className="brand-logo" src="/assets/brand/icon-128.png" alt="" /><span className="brand-name">Face<span>Free</span></span></Link>
@@ -242,7 +242,7 @@ function VideoPage() {
   if (!v.data) return <p className="muted">{v.error || 'Loading…'}</p>
   const body = () => ({ title: form.title, description: form.description, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean), categoryId: form.categoryId,
     visibility: form.visibility, publishAt: form.when === 'schedule' ? form.publishAt : null, timezone: form.timezone, containsSyntheticMedia: form.containsSyntheticMedia, requestId: requestId() })
-  const approve = async () => { try { await api(`/api/videos/${id}/approve`, { method: 'POST' }); void v.reload() } catch (e) { setMsg((e as Error).message) } }
+  const approve = async () => { try { const r = await api(`/api/videos/${id}/approve`, { method: 'POST' }); if (r.autopostMessage) setMsg(r.autopostMessage); void v.reload() } catch (e) { setMsg((e as Error).message) } }
   const check = async () => { try { setChecklist(await api(`/api/videos/${id}/publish/check`, { body: body() })) } catch (e) { setMsg((e as Error).message) } }
   const post = async () => {
     try { await api(`/api/videos/${id}/publish`, { body: body() }); setMsg(form.when === 'schedule' ? 'Uploading as Private; it goes live at the scheduled time.' : 'Posting… you can leave this page.'); setChecklist(null); void v.reload(); void attempts.reload() }
@@ -287,34 +287,80 @@ function VideoPage() {
 }
 
 // ---------------------------------------------------------------- automation
+const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+const STRATS: Record<string, string> = { MANUAL_QUEUE: 'Your topic queue', MIXED: 'Queue first, then discovered topics', AUTO_DISCOVERY: 'Discovered topics' }
+const SLOT_LABEL: Record<string, string> = { queued: 'Made', skipped: 'Skipped', missed: 'Missed' }
+const VIDEO_LABEL: Record<string, string> = { generating: 'Being made', ready: 'Ready', publishing: 'Uploading', published: 'Posted', needs_attention: 'Needs attention',
+  failed: 'Failed', publish_unknown: 'Upload uncertain' }
+const fmtWhen = (iso: string, timeZone?: string) => { const o: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; try { return new Date(iso).toLocaleString(undefined, { ...o, timeZone }) } catch { return new Date(iso).toLocaleString(undefined, o) } }
+const zones = (): string[] => { try { return (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf('timeZone') } catch { return [] } }
+
 function AutomationPage() {
-  const a = useData<AnyRecord>('/api/automation'), channels = useData<AnyRecord[]>('/api/channels')
-  const [form, setForm] = useState({ channelId: '', name: '', weekdays: ['MON', 'WED', 'FRI'], publishTime: '09:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    productionLeadHours: 24, topicStrategy: 'MANUAL_QUEUE', readyBuffer: 0 })
+  const a = useData<AnyRecord>('/api/automation', 15000), channels = useData<AnyRecord[]>('/api/channels')
   const [msg, setMsg] = useState('')
-  const create = async () => { try { await api('/api/automation', { body: form }); setMsg('Created (off). Turn it on when you are ready.'); void a.reload() } catch (e) { setMsg((e as Error).message) } }
-  const toggle = async (p: AnyRecord) => {
-    let ack = false
-    if (!p.enabled && p.bufferWarning) { if (!confirm(p.bufferWarning)) return; ack = true }
-    try { await api(`/api/automation/${p.id}/enabled`, { body: { enabled: !p.enabled, acknowledgeBufferWarning: ack } }); void a.reload() } catch (e) { setMsg((e as Error).message) }
+  const names: Record<string, string> = Object.fromEntries((channels.data || []).map((c) => [c.id, c.title]))
+  const warning: string = a.data?.autoPublishWarning || ''
+  const call = async (path: string, init: Parameters<typeof api>[1]) => { setMsg(''); try { await api(path, init) } catch (e) { setMsg((e as Error).message) } void a.reload() }
+  const toggle = (p: AnyRecord) => {
+    if (!p.enabled && p.bufferWarning && !confirm(p.bufferWarning)) return
+    void call(`/api/automation/${p.id}/enabled`, { body: { enabled: !p.enabled, acknowledgeBufferWarning: !!p.bufferWarning } })
   }
+  const setAuto = (p: AnyRecord, on: boolean) => { if (on && !confirm(warning)) return; void call(`/api/automation/${p.id}`, { method: 'PATCH', body: { autoPublish: on, acknowledgeAutoPublish: on } }) }
+  const remove = (p: AnyRecord) => { if (confirm(`Delete the schedule “${p.name}”? Videos already made are kept.`)) void call(`/api/automation/${p.id}`, { method: 'DELETE' }) }
   const allowed = a.data?.allowed
-  const STRATS: Record<string, string> = { MANUAL_QUEUE: 'Your topic queue', MIXED: 'Queue first, then discovered topics', AUTO_DISCOVERY: 'Discovered topics' }
-  return <div className="page-stack"><h1>Automation <span className="beta">BETA</span></h1>
-    {allowed && !allowed.ok && <div className="info-box">{allowed.reason}</div>}
-    <div className="panel"><h2>Schedules</h2>{(a.data?.profiles || []).map((p: AnyRecord) => <div key={p.id} className="row"><span>{p.name} · {p.schedule.weekdays.join(', ')} at {p.schedule.publish_time} {p.schedule.timezone} · {STRATS[p.topicStrategy] || p.topicStrategy}{p.readyBuffer ? ` · buffer ${p.readyBuffer}` : ''}</span>
-      <em>{p.enabled ? 'On' : 'Off'}{p.statusReason ? ` — ${p.statusReason}` : ''}</em><button className="button small" onClick={() => void toggle(p)}>{p.enabled ? 'Turn off' : 'Turn on'}</button></div>)}{!a.data?.profiles?.length && <p className="muted">No schedules. Automation is optional and off by default.</p>}</div>
-    {allowed?.ok && <div className="panel form-stack"><h2>Create automation</h2>
-      <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-      <label>Channel<select value={form.channelId} onChange={(e) => setForm({ ...form, channelId: e.target.value })}><option value="">Choose…</option>{(channels.data || []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
-      <div className="day-row">{['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((d) => <button type="button" key={d} className={form.weekdays.includes(d) ? 'on' : ''} onClick={() => setForm({ ...form, weekdays: form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d] })}>{d.slice(0, 1) + d.slice(1).toLowerCase()}</button>)}</div>
-      <label>Publish time<input type="time" value={form.publishTime} onChange={(e) => setForm({ ...form, publishTime: e.target.value })} /></label>
-      <label>Timezone<input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} /></label>
-      <label>Production begins (hours before)<input type="number" min={1} max={168} value={form.productionLeadHours} onChange={(e) => setForm({ ...form, productionLeadHours: Number(e.target.value) })} /></label>
-      <label>Topics<select value={form.topicStrategy} onChange={(e) => setForm({ ...form, topicStrategy: e.target.value })}>{Object.entries(STRATS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      <label>Ready buffer <span className="optional">videos made ahead (default 0)</span><input type="number" min={0} max={3} value={form.readyBuffer} onChange={(e) => setForm({ ...form, readyBuffer: Number(e.target.value) })} /></label>
-      {form.readyBuffer > 0 && <div className="warn-box">With a ready buffer of {form.readyBuffer}, turning this on starts production immediately for the next {form.readyBuffer} video(s), each using a credit.</div>}
-      <button className="button primary" disabled={!form.name || !form.channelId} onClick={() => void create()}>Save</button></div>}{msg && <p>{msg}</p>}</div>
+  const profiles: AnyRecord[] = a.data?.profiles || []
+  return <div className="page-stack"><h1>Schedules <span className="beta">BETA</span></h1>
+    <p className="muted">Pick the days and time. FaceFree makes each video ahead of time from your topics and posts it to your channel on schedule.</p>
+    {allowed && !allowed.ok && <div className="info-box">{allowed.reason}</div>}{msg && <div className="warn-box">{msg}</div>}
+    {!profiles.length && <div className="panel"><p className="muted">No schedules yet. Schedules are optional and start switched off.</p></div>}
+    {profiles.map((p) => <div key={p.id} className="panel schedule-card">
+      <div className="schedule-head"><div><h2>{p.name}</h2><small className="muted">{names[p.channelId] || 'Channel'} · {p.schedule.weekdays.map((d: string) => d[0] + d.slice(1).toLowerCase()).join(', ')} at {p.schedule.publish_time} ({p.schedule.timezone}) · {STRATS[p.topicStrategy] || p.topicStrategy}</small></div>
+        <button type="button" className={`switch ${p.enabled ? 'on' : ''}`} role="switch" aria-checked={p.enabled} onClick={() => toggle(p)}><span />{p.enabled ? 'On' : 'Off'}</button></div>
+      <div className="schedule-mode"><label>When a video is ready<select value={p.autoPublish ? 'auto' : 'wait'} onChange={(e) => setAuto(p, e.target.value === 'auto')}>
+        <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select></label>
+        <small className="muted">{p.autoPublish ? 'Uploads as Private as soon as it is ready and goes public at the scheduled time.' : 'You get an email when it is ready. Approve it and it posts at the scheduled time.'}</small></div>
+      {p.statusReason && <div className="warn-box">{p.statusReason}</div>}
+      {p.enabled && !!p.upcoming?.length && <div className="schedule-next"><span className="eyebrow">NEXT POSTS</span><div>{p.upcoming.map((u: string) => <span key={u} className="when-chip">{fmtWhen(u, p.schedule.timezone)}</span>)}</div></div>}
+      {!!p.recent?.length && <div><span className="eyebrow">RECENT</span>{p.recent.map((r: AnyRecord) => <div key={r.publishAt} className="row slot-row">
+        <span className="slot-when">{fmtWhen(r.publishAt, p.schedule.timezone)}</span>
+        {r.videoId ? <Link to={`/app/videos/${r.videoId}`} className="text-link">{r.videoTitle}</Link> : <span className="muted">{r.reason || SLOT_LABEL[r.status]}</span>}
+        <em>{r.videoId ? (r.videoStatus === 'published' && new Date(r.publishAt) > new Date() ? 'Scheduled on YouTube' : VIDEO_LABEL[r.videoStatus] || r.videoStatus) : SLOT_LABEL[r.status] || r.status}</em></div>)}</div>}
+      <div className="job-actions"><button type="button" className="button small danger-quiet" onClick={() => remove(p)}><X size={13} /> Delete schedule</button></div></div>)}
+    {allowed?.ok && <NewSchedule channels={(channels.data || []).filter((c) => c.status === 'connected')} warning={warning} onSaved={(m) => { setMsg(''); void a.reload(); if (m) setMsg(m) }} />}</div>
+}
+
+function NewSchedule({ channels, warning, onSaved }: { channels: AnyRecord[]; warning: string; onSaved: (msg?: string) => void }) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const [form, setForm] = useState({ channelId: '', name: '', weekdays: ['MON', 'WED', 'FRI'], publishTime: '09:00', timezone: tz, productionLeadHours: 24,
+    topicStrategy: 'MANUAL_QUEUE', readyBuffer: 0, autoPublish: false })
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const set = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }))
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (form.autoPublish && !confirm(warning)) return
+    setBusy(true)
+    try { await api('/api/automation', { body: { ...form, acknowledgeAutoPublish: form.autoPublish } }); setForm((f) => ({ ...f, name: '' })); onSaved('Schedule saved. It is off: switch it on when you are ready.') }
+    catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
+  }
+  if (!channels.length) return <div className="panel"><h2>New schedule</h2><p className="muted">Connect a YouTube channel first.</p><Link to="/app/channels" className="button primary">Connect a channel</Link></div>
+  return <form className="panel form-stack" onSubmit={save}><h2>New schedule</h2>
+    <label>Name<input value={form.name} minLength={2} maxLength={120} placeholder="Weekday explainers" onChange={(e) => set('name', e.target.value)} required /></label>
+    <label>Channel<select value={form.channelId} onChange={(e) => set('channelId', e.target.value)} required><option value="">Choose…</option>{channels.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
+    <div className="form-field"><span>Post on</span><div className="day-row">{DAYS.map((d) => <button type="button" key={d} className={form.weekdays.includes(d) ? 'on' : ''} aria-pressed={form.weekdays.includes(d)}
+      onClick={() => set('weekdays', form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d])}>{d[0] + d.slice(1, 3).toLowerCase()}</button>)}</div></div>
+    <div className="form-two"><label>Time<input type="time" value={form.publishTime} onChange={(e) => set('publishTime', e.target.value)} required /></label>
+      <label>Timezone<input list="tz-list" value={form.timezone} onChange={(e) => set('timezone', e.target.value)} required /><datalist id="tz-list">{zones().map((z) => <option key={z} value={z} />)}</datalist></label></div>
+    <label>When a video is ready<select value={form.autoPublish ? 'auto' : 'wait'} onChange={(e) => set('autoPublish', e.target.value === 'auto')}>
+      <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select></label>
+    {form.autoPublish && <div className="warn-box">{warning}</div>}
+    <label>Topics<select value={form.topicStrategy} onChange={(e) => set('topicStrategy', e.target.value)}>{Object.entries(STRATS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    <details className="advanced"><summary>Advanced</summary>
+      <label>Start making each video (hours before it posts)<input type="number" min={1} max={168} value={form.productionLeadHours} onChange={(e) => set('productionLeadHours', Number(e.target.value))} /></label>
+      <small className="muted">A video takes about 40 minutes to make. 24 hours leaves time to review it.</small>
+      <label>Ready buffer <span className="optional">videos made ahead (default 0)</span><input type="number" min={0} max={3} value={form.readyBuffer} onChange={(e) => set('readyBuffer', Number(e.target.value))} /></label>
+      {form.readyBuffer > 0 && <div className="warn-box">With a ready buffer of {form.readyBuffer}, switching this on starts making the next {form.readyBuffer} video(s) right away, each using a credit.</div>}</details>
+    <small className="muted">Each scheduled video uses one video credit. If you run out of credits or topics, that post is skipped and you get an email.</small>
+    <button className="button primary" disabled={busy || !form.weekdays.length}>{busy ? <LoaderCircle className="spin" size={14} /> : <CalendarClock size={14} />} Save schedule</button>{err && <small>{err}</small>}</form>
 }
 
 // ---------------------------------------------------------------- analytics

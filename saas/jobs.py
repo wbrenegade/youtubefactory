@@ -557,7 +557,15 @@ class Worker:
                     t = s.get(Topic, job.topic_id)
                     if t is not None:
                         t.status = "used"
-                notify(s, job.workspace_id, "video_ready", "Your video is ready", f"“{v.title}” is ready for your review.", link=f"/app/videos/{v.id}", dedupe_key=f"ready:{job.id}")
+                scheduled_msg = None
+                if job.automation_profile_id:
+                    from . import autopost as AP
+
+                    scheduled_msg = AP.on_ready(s, p, v)
+                    if scheduled_msg:
+                        job.public_message = scheduled_msg[:500]
+                notify(s, job.workspace_id, "video_ready", "Your video is ready", scheduled_msg or f"“{v.title}” is ready for your review.",
+                       link=f"/app/videos/{v.id}", dedupe_key=f"ready:{job.id}")
                 EM.send_video_ready(s, p, job.workspace_id, title=v.title, link=f"{p.settings.public_base_url}/app/videos/{v.id}")
         except LostLease:
             return  # another worker/recovery owns the job now; never write

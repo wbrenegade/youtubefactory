@@ -30,7 +30,7 @@ from . import observability as OB
 from . import publishing as PB
 from . import quota as Q
 from . import youtube as YT
-from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, Channel, Character, GenerationJob, Invite, JobEvent, Notification, PublishAttempt, Subscription,
+from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, AutomationSlot, Channel, Character, GenerationJob, Invite, JobEvent, Notification, PublishAttempt, Subscription,
                      SupportRequest, Topic, UsageLedger, User, Video, WorkerHeartbeat, Workspace, WorkspaceMembership, AnalyticsDaily, AnalyticsConnection,
                      EmailOutbox)
 from .platform import Platform, audit
@@ -521,19 +521,9 @@ def create_app(platform: Platform) -> FastAPI:
                     "Pick Private, Unlisted, Public or a scheduled time, then click Save or Publish."]
 
     def package_metadata(s: Session, v: Video) -> dict[str, Any]:
-        """The factory's metadata.json for this video (title options, description with chapters and sources, tags); {} if none."""
-        a = s.scalar(select(Asset).where(Asset.workspace_id == v.workspace_id, Asset.video_id == v.id, Asset.kind == "metadata",
-                                         Asset.deleted_at.is_(None)).order_by(Asset.created_at.desc()).limit(1))
-        if a is None:
-            return {}
-        fh = platform.storage.open(a.storage_key)
-        try:
-            data = json.loads(fh.read(1 << 20).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            return {}
-        finally:
-            fh.close()
-        return data if isinstance(data, dict) else {}
+        from .autopost import video_metadata
+
+        return video_metadata(platform, s, v)
 
     @r.get("/videos/{video_id}/package")
     def video_package(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -563,9 +553,13 @@ def create_app(platform: Platform) -> FastAPI:
         v = get_owned(s, Video, video_id, ctx)
         if v.status != "ready":
             raise HTTPException(status_code=409, detail="Only a finished video can be approved.")
+        from .autopost import after_approval
+
+        first = v.accepted_at is None
         v.accepted_by, v.accepted_at = ctx.user_id, platform.now()
         audit(s, "video.accepted", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="video", target_id=v.id)
-        return video_json(s, v)
+        msg = after_approval(s, platform, v) if first and v.channel_id else None
+        return {**video_json(s, v), "autopostMessage": msg}
 
     class PublishIn(BaseModel):
         visibility: str = Field(default="private", max_length=10)
@@ -774,16 +768,31 @@ def create_app(platform: Platform) -> FastAPI:
         topicStrategy: str = Field(default="MANUAL_QUEUE", max_length=20)
         visibility: str = Field(default="private", max_length=10)
         readyBuffer: int = Field(default=0, ge=0, le=3)
+        autoPublish: bool = False
+        acknowledgeAutoPublish: bool = False
 
-    def automation_json(p: AutomationProfile) -> dict[str, Any]:
-        from .scheduler import buffer_warning
+    AUTO_PUBLISH_WARNING = ("Post automatically: each finished video is approved for you and uploaded to YouTube without anyone watching it first. "
+                            "Videos only post if they passed FaceFree's quality checks, but you are responsible for what goes on your channel.")
 
-        return {"id": p.id, "channelId": p.channel_id, "name": p.name, "enabled": p.enabled, "schedule": p.schedule, "topicStrategy": p.topic_strategy,
-                "readyBuffer": p.ready_buffer, "bufferWarning": buffer_warning(p.ready_buffer), "publishing": p.publishing, "statusReason": p.status_reason}
+    def automation_json(p: AutomationProfile, s: Session | None = None) -> dict[str, Any]:
+        from .autopost import auto_publish_on
+        from .scheduler import buffer_warning, upcoming
+
+        out = {"id": p.id, "channelId": p.channel_id, "name": p.name, "enabled": p.enabled, "schedule": p.schedule, "topicStrategy": p.topic_strategy,
+               "readyBuffer": p.ready_buffer, "bufferWarning": buffer_warning(p.ready_buffer), "publishing": p.publishing, "statusReason": p.status_reason,
+               "autoPublish": auto_publish_on(p), "upcoming": upcoming(p, platform.now()) if p.enabled else []}
+        if s is not None:
+            slots = s.execute(select(AutomationSlot, Video).outerjoin(GenerationJob, GenerationJob.id == AutomationSlot.job_id)
+                              .outerjoin(Video, Video.id == GenerationJob.video_id).where(AutomationSlot.profile_id == p.id)
+                              .order_by(AutomationSlot.publish_at.desc()).limit(6)).all()
+            out["recent"] = [{"publishAt": PB._aware(sl.publish_at).isoformat(), "status": sl.status, "reason": sl.reason, "videoId": v.id if v else None,
+                              "videoTitle": v.title if v else None, "videoStatus": v.status if v else None} for sl, v in slots]
+        return out
 
     @r.get("/automation")
     def automation(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
-        return {"profiles": [automation_json(p) for p in list_owned(s, AutomationProfile, ctx)], "allowed": BL.can_create_automation(s, platform, ctx.workspace_id).__dict__}
+        return {"profiles": [automation_json(p, s) for p in list_owned(s, AutomationProfile, ctx)], "allowed": BL.can_create_automation(s, platform, ctx.workspace_id).__dict__,
+                "autoPublishWarning": AUTO_PUBLISH_WARNING}
 
     @r.post("/automation", status_code=201)
     def create_automation(body: AutomationIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -801,18 +810,23 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=422, detail="Choose at least one day and a valid time.")
         if body.topicStrategy not in ("MANUAL_QUEUE", "MIXED", "AUTO_DISCOVERY"):
             raise HTTPException(status_code=422, detail="Choose Manual queue, Mixed or Auto discovery.")
+        if body.autoPublish and not body.acknowledgeAutoPublish:
+            raise HTTPException(status_code=409, detail={"code": "AUTO_PUBLISH_WARNING", "message": AUTO_PUBLISH_WARNING})
         p = AutomationProfile(workspace_id=ctx.workspace_id, channel_id=ch.id, name=body.name, enabled=False, ready_buffer=body.readyBuffer,
                               schedule={"frequency_type": "weekdays", "weekdays": days, "publish_time": body.publishTime, "timezone": body.timezone,
                                         "production_lead_hours": body.productionLeadHours},
-                              topic_strategy=body.topicStrategy, publishing={"visibility": body.visibility, "auto_publish": False})
+                              topic_strategy=body.topicStrategy, publishing={"visibility": "public", "auto_publish": bool(body.autoPublish)})
         s.add(p)
         s.flush()
-        audit(s, "automation.created", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
-        return automation_json(p)
+        audit(s, "automation.created", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id,
+              details={"auto_publish": bool(body.autoPublish)})
+        return automation_json(p, s)
 
     class AutomationPatch(BaseModel):
         readyBuffer: int | None = Field(default=None, ge=0, le=3)
         topicStrategy: str | None = Field(default=None, max_length=20)
+        autoPublish: bool | None = None
+        acknowledgeAutoPublish: bool = False
 
     @r.patch("/automation/{profile_id}")
     def patch_automation(profile_id: str, body: AutomationPatch, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -826,9 +840,21 @@ def create_app(platform: Platform) -> FastAPI:
             if p.enabled and body.readyBuffer > p.ready_buffer:
                 raise HTTPException(status_code=409, detail="Pause the automation before increasing its ready buffer.")
             p.ready_buffer = body.readyBuffer
+        if body.autoPublish is not None:
+            if body.autoPublish and not body.acknowledgeAutoPublish:
+                raise HTTPException(status_code=409, detail={"code": "AUTO_PUBLISH_WARNING", "message": AUTO_PUBLISH_WARNING})
+            p.publishing = {**(p.publishing or {}), "visibility": "public", "auto_publish": bool(body.autoPublish)}
         audit(s, "automation.updated", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id,
-              details={"ready_buffer": p.ready_buffer, "strategy": p.topic_strategy})
-        return automation_json(p)
+              details={"ready_buffer": p.ready_buffer, "strategy": p.topic_strategy, "auto_publish": bool((p.publishing or {}).get("auto_publish"))})
+        return automation_json(p, s)
+
+    @r.delete("/automation/{profile_id}")
+    def delete_automation(profile_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ctx.require_role("admin")
+        p = get_owned(s, AutomationProfile, profile_id, ctx)
+        audit(s, "automation.deleted", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
+        s.delete(p)
+        return {"deleted": True}
 
     class EnableIn(BaseModel):
         enabled: bool
@@ -850,7 +876,7 @@ def create_app(platform: Platform) -> FastAPI:
                 raise HTTPException(status_code=409, detail={"code": "BUFFER_WARNING", "message": warning})
         p.enabled = body.enabled
         audit(s, "automation.enabled" if body.enabled else "automation.disabled", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
-        return automation_json(p)
+        return automation_json(p, s)
 
     # ---------------------------------------------------------------- analytics (workspace + channel scoped)
     @r.get("/analytics")

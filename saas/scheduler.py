@@ -27,6 +27,16 @@ def _parse(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
+def upcoming(p: AutomationProfile, now: datetime, n: int = 3) -> list[str]:
+    """The next n publish times (UTC ISO) for display."""
+    from ui.backend.automation import compute_upcoming_slots
+
+    try:
+        return [spec["scheduled_publish_utc"] for spec in compute_upcoming_slots(profile_dict(p), now_utc=now, max_slots=n)]
+    except Exception:  # noqa: BLE001 - display only
+        return []
+
+
 def profile_dict(p: AutomationProfile) -> dict:
     return {"id": p.id, "schedule": {"frequency_type": "weekdays", "weekdays": ["MON", "WED", "FRI"], "publish_time": "09:00", "timezone": "UTC",
                                      "production_lead_hours": 24, "every_n_days": 1, **(p.schedule or {})}}
@@ -146,4 +156,7 @@ def tick(platform: Platform, *, scheduler_id: str | None = None) -> dict[str, in
                 except Exception as exc:  # noqa: BLE001 - HTTPException from entitlement checks
                     slot.status, slot.reason = "skipped", str(getattr(exc, "detail", exc))[:300]
                     skipped += 1
-    return {"created": created, "skipped": skipped}
+    from .autopost import retry_pending
+
+    posted = retry_pending(platform)
+    return {"created": created, "skipped": skipped, "posted": posted}
