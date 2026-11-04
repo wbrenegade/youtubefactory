@@ -128,7 +128,16 @@
       "wait_seconds": 900,
       "poll_seconds": 10,
       "note": "Image-to-video clips made from APPROVED AI stills (visuals/ai_clips.py). usd_per_second is the price recorded per clip (fal returns no cost): check it against the fal invoice. units_per_clip is what one clip takes from a plan's monthly clip allowance (Kling = 1).",
-      "license_declaration": null,
+      "license_declaration": {
+        "license_name": "fal.ai generated output (Kling, Seedance)",
+        "license_url": "https://fal.ai/terms",
+        "commercial_use_status": "allowed",
+        "modification_status": "allowed",
+        "attribution_required": false,
+        "declared_by": "Tyler",
+        "declared_at": "2026-11-03",
+        "declaration_text": "The owner read fal.ai's terms and confirmed that generated clips may be used commercially. Generated media remains subject to review for accuracy, suitability, third-party rights, trademarks and logos."
+      },
       "license_declaration_note": "The owner records the clip provider's output terms (license_name, license_url, commercial_use_status) after reading them; clips are refused until then.",
       "models": {
         "kling": {
