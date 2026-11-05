@@ -104,7 +104,7 @@ services:
     image: python:3.13-slim-bookworm
     command: [ "python", "/proxy/proxy.py" ]
     environment:
-      EGRESS_ALLOWLIST: "api.stripe.com,api.resend.com,api.postmarkapp.com,api.sendgrid.com"
+      EGRESS_ALLOWLIST: "oauth2.googleapis.com,www.googleapis.com,youtubeanalytics.googleapis.com,api.stripe.com,api.resend.com,api.postmarkapp.com,api.sendgrid.com"
     volumes: [ "../egress_proxy:/proxy:ro" ]
     networks: [ internal, egress ]
     read_only: true
