@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Check, Copy, Download, Film, Home, Library, LoaderCircle, LogOut, Play, Radio, RefreshCw, Settings, ShieldCheck, Smile, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, BarChart3, Bell, Camera, CalendarClock, Check, Copy, Download, Film, Home, ImagePlus, Library, LoaderCircle, LogOut, Play, Radio, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { PlanCards, useConfig } from './root'
 
@@ -221,19 +221,72 @@ function DownloadPanel({ id }: { id: string }) {
 }
 
 /** Signed links change on every poll; swapping src would restart the player, so keep the first link until it fails (expired) and then resume on the newest one. */
-function StableVideo({ url, poster, autoPlay }: { url: string; poster?: string; autoPlay?: boolean }) {
+function StableVideo({ url, poster, autoPlay, videoRef }: { url: string; poster?: string; autoPlay?: boolean; videoRef?: RefObject<HTMLVideoElement | null> }) {
   const [src, setSrc] = useState(url), [resumeAt, setResumeAt] = useState(0)
   const base = (u: string) => u.split('?')[0]
   useEffect(() => { if (base(url) !== base(src)) { setSrc(url); setResumeAt(0) } }, [url])
   const onError = (e: SyntheticEvent<HTMLVideoElement>) => { if (url !== src) { setResumeAt(e.currentTarget.currentTime); setSrc(url) } }
-  return <video className="saas-video" controls autoPlay={autoPlay} playsInline src={src} poster={poster} onError={onError}
+  // crossOrigin: the files host answers with CORS headers, so a paused frame can be drawn onto a canvas (thumbnail picker)
+  return <video ref={videoRef} className="saas-video" controls autoPlay={autoPlay} playsInline crossOrigin="anonymous" src={src} poster={poster} onError={onError}
     onLoadedMetadata={(e) => { if (resumeAt) { e.currentTarget.currentTime = resumeAt; void e.currentTarget.play().catch(() => {}) } }} />
+}
+
+const MAX_THUMB_UPLOAD = 25 * 1024 * 1024
+
+/** Pick the thumbnail: grab the frame the player is paused on, upload an image, or go back to the rendered original. */
+function ThumbnailPanel({ video, videoRef, onChanged }: { video: AnyRecord; videoRef: RefObject<HTMLVideoElement | null>; onChanged: () => void }) {
+  const [busy, setBusy] = useState(''), [msg, setMsg] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const save = async (blob: Blob, name: string, label: string) => {
+    setBusy(label); setMsg('')
+    try {
+      const up = await api('/api/uploads?kind=image', { raw: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream', 'x-file-name': name } })
+      await api(`/api/videos/${video.id}/thumbnail`, { body: { uploadId: up.id } })
+      setMsg('Thumbnail updated.'); onChanged()
+    } catch (e) { setMsg((e as Error).message) } finally { setBusy('') }
+  }
+  const grab = () => {
+    const el = videoRef.current
+    if (!el || el.readyState < 2 || !el.videoWidth) { setMsg('Play the video, then pause it on the moment you want.'); return }
+    el.pause()
+    const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720
+    const ctx = canvas.getContext('2d')
+    if (!ctx) { setMsg('Your browser cannot grab frames. Upload an image instead.'); return }
+    const scale = Math.max(1280 / el.videoWidth, 720 / el.videoHeight), w = el.videoWidth * scale, h = el.videoHeight * scale
+    ctx.drawImage(el, (1280 - w) / 2, (720 - h) / 2, w, h)
+    try {
+      canvas.toBlob((b) => { if (b) void save(b, 'frame.jpg', 'frame'); else setMsg('Could not grab that frame. Try again.') }, 'image/jpeg', 0.92)
+    } catch { setMsg('Your browser blocked grabbing this frame. Take a screenshot and upload it instead.') }
+  }
+  const pick = (f: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = ''
+    if (!f) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) { setMsg('Choose a PNG, JPG or WebP image.'); return }
+    if (f.size > MAX_THUMB_UPLOAD) { setMsg('That image is over 25 MB. Choose a smaller one.'); return }
+    void save(f, f.name, 'upload')
+  }
+  const reset = async () => {
+    setBusy('reset'); setMsg('')
+    try { await api(`/api/videos/${video.id}/thumbnail`, { method: 'DELETE' }); setMsg('Back to the original thumbnail.'); onChanged() }
+    catch (e) { setMsg((e as Error).message) } finally { setBusy('') }
+  }
+  return <div className="panel thumb-panel"><h2>Thumbnail</h2>
+    <div className="thumb-row">{video.thumbnailUrl ? <img className="thumb-current" src={video.thumbnailUrl} alt="Current thumbnail" /> : <div className="thumb-current thumb-empty"><Film size={20} /></div>}
+      <div className="thumb-actions">
+        <button type="button" className="button" disabled={!!busy || !video.videoUrl} onClick={grab}>{busy === 'frame' ? <LoaderCircle size={14} className="spin" /> : <Camera size={14} />} Use the paused frame</button>
+        <button type="button" className="button" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'upload' ? <LoaderCircle size={14} className="spin" /> : <ImagePlus size={14} />} Upload an image</button>
+        {video.customThumbnail && <button type="button" className="button" disabled={!!busy} onClick={() => void reset()}><RotateCcw size={14} /> Use the original</button>}
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      </div></div>
+    <small className="muted">Pause the video on any moment and click Use the paused frame, or upload your own image. It is cropped to 16:9 (1280×720) for YouTube.</small>
+    {msg && <p className="thumb-msg">{msg}</p>}</div>
 }
 
 function VideoPage() {
   const { id = '' } = useParams()
   const v = useData<AnyRecord>(`/api/videos/${id}`, 5000)
   const yt = useYouTubeConnect()
+  const playerRef = useRef<HTMLVideoElement>(null)
   const attempts = useData<AnyRecord[]>(`/api/videos/${id}/publish-attempts`, 5000)
   const [form, setForm] = useState({ title: '', description: '', tags: '', categoryId: '27', visibility: 'private', when: 'now', publishAt: '',
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', containsSyntheticMedia: true })
@@ -255,7 +308,8 @@ function VideoPage() {
   const cancel = async (a: AnyRecord) => { try { await api(`/api/publish-attempts/${a.id}/cancel`, { method: 'POST' }); void v.reload(); void attempts.reload() } catch (e) { setMsg((e as Error).message) } }
   const d = v.data
   return <div className="page-stack"><Link to="/app/videos" className="text-link">← Videos</Link><h1>{d.title}</h1>
-    <div className="ready-layout"><div className="panel">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} /> : <p className="muted">The video is not ready yet ({d.status}).</p>}</div>
+    <div className="ready-layout"><div className="ready-main"><div className="panel">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} videoRef={playerRef} /> : <p className="muted">The video is not ready yet ({d.status}).</p>}</div>
+      {d.status === 'ready' && d.videoUrl && <ThumbnailPanel video={d} videoRef={playerRef} onChanged={() => void v.reload()} />}</div>
       <div className="panel"><h2>{d.status === 'published' ? 'Posted' : d.status === 'ready' ? 'Video ready' : d.status === 'publish_unknown' ? 'Upload uncertain' : d.status}</h2>
         {d.status === 'published' && <p>On YouTube as <code>{d.youtubeVideoId}</code>. <a href={`https://youtu.be/${d.youtubeVideoId}`} target="_blank" rel="noreferrer">View on YouTube</a></p>}
         {d.status === 'publish_unknown' && <div className="warn-box">YouTube did not confirm the last upload. Use <b>Reconcile</b> below before posting again — it is never retried automatically.</div>}

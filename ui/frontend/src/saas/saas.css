@@ -45,6 +45,13 @@
 .ready-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:18px;align-items:start}
 .ready-layout .saas-video{display:block;max-height:52vh;object-fit:contain}
 @media(max-width:930px){.ready-layout{grid-template-columns:1fr}}
+.ready-main{display:flex;flex-direction:column;gap:18px;min-width:0}
+.thumb-panel{display:flex;flex-direction:column;gap:10px}.thumb-panel h2{margin:0}
+.thumb-row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.thumb-current{width:240px;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid #2a2d33;background:#1c1f24;display:block}
+.thumb-empty{display:grid;place-items:center;color:#5e636d}
+.thumb-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.thumb-actions .button{display:inline-flex;align-items:center;gap:6px}
+.thumb-msg{margin:0;font-size:13px}
 .billing-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .billing-facts span{display:block;font-size:10px;color:#868b94}.beta{font-size:11px;background:#2a1f3d;color:#cdb6ff;border-radius:6px;padding:2px 7px;vertical-align:middle}
 .day-row{display:flex;gap:6px}.day-row button{height:32px;min-width:44px;border:1px solid #363941;background:#1b1d22;color:#c9ccd2;border-radius:8px;cursor:pointer}

@@ -29,6 +29,7 @@ from . import jobs as JB
 from . import observability as OB
 from . import publishing as PB
 from . import quota as Q
+from . import thumbnails as TH
 from . import youtube as YT
 from .models import (Asset, AuditEvent, AuthSession, AutomationProfile, AutomationSlot, Channel, Character, GenerationJob, Invite, JobEvent, Notification, PublishAttempt, Subscription,
                      SupportRequest, Topic, UsageLedger, User, Video, WorkerHeartbeat, Workspace, WorkspaceMembership, AnalyticsDaily, AnalyticsConnection,
@@ -503,7 +504,7 @@ def create_app(platform: Platform) -> FastAPI:
             a = s.get(Asset, asset_id) if asset_id else None
             return signed_url(platform.settings, platform.storage, a, now=platform.now().timestamp()) if a is not None and a.workspace_id == v.workspace_id and a.deleted_at is None else None
         return {"id": v.id, "title": v.title, "status": v.status, "topicId": v.topic_id, "channelId": v.channel_id, "durationSeconds": v.duration_seconds,
-                "videoUrl": url(v.video_asset_id), "thumbnailUrl": url(v.thumbnail_asset_id), "accepted": v.accepted_at is not None,
+                "videoUrl": url(v.video_asset_id), "thumbnailUrl": url(v.thumbnail_asset_id), "customThumbnail": TH.is_custom(s, v), "accepted": v.accepted_at is not None,
                 "youtubeVideoId": v.youtube_video_id, "publishedAt": v.published_at, "createdAt": v.created_at}
 
     @r.get("/videos")
@@ -538,6 +539,8 @@ def create_app(platform: Platform) -> FastAPI:
         description = str(meta.get("description_full") or meta.get("description") or "")[:5000]
         tags = [str(t)[:60] for t in meta.get("tags") or [] if str(t).strip()][:30]
         name = safe_download_name((v.title or title)[:80])
+        thumb = s.get(Asset, v.thumbnail_asset_id) if v.thumbnail_asset_id else None
+        thumb_ext = ".jpg" if thumb is not None and thumb.content_type == "image/jpeg" else ".png"
 
         def url(asset_id: str | None, ext: str) -> str | None:
             a = s.get(Asset, asset_id) if asset_id else None
@@ -545,8 +548,20 @@ def create_app(platform: Platform) -> FastAPI:
                 return None
             return signed_url(platform.settings, platform.storage, a, now=platform.now().timestamp(), download_name=f"{name}{ext}")
         return {"id": v.id, "title": title, "titleOptions": titles[:5], "description": description, "tags": tags,
-                "videoDownloadUrl": url(v.video_asset_id, ".mp4"), "thumbnailDownloadUrl": url(v.thumbnail_asset_id, ".png"),
+                "videoDownloadUrl": url(v.video_asset_id, ".mp4"), "thumbnailDownloadUrl": url(v.thumbnail_asset_id, thumb_ext),
                 "durationSeconds": v.duration_seconds, "containsSyntheticMedia": True, "steps": UPLOAD_STEPS}
+
+    class ThumbnailIn(BaseModel):
+        uploadId: str = Field(min_length=1, max_length=40)
+
+    @r.post("/videos/{video_id}/thumbnail")
+    def set_thumbnail(video_id: str, body: ThumbnailIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Use an uploaded image (or a frame grabbed in the player) as the thumbnail: cropped to 1280x720, under YouTube's 2 MB."""
+        return video_json(s, TH.set_custom(s, platform, ctx, video_id, body.uploadId))
+
+    @r.delete("/videos/{video_id}/thumbnail")
+    def reset_thumbnail(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return video_json(s, TH.reset(s, platform, ctx, video_id))
 
     @r.post("/videos/{video_id}/approve")
     def approve(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
