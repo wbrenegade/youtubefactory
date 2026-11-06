@@ -309,7 +309,7 @@ class ClipBillingTests(unittest.TestCase):
     def test_flag_off_means_no_clips(self) -> None:
         self.env.set_plan(self.ws, "pro")
         self.env.platform.settings.flags["ai_clips"] = False
-        self.assertIn("beta", self._run()[1]()["skip"])
+        self.assertIn("available yet", self._run()[1]()["skip"])
 
     def test_pro_gets_twelve_kling_clips_and_the_allowance_shrinks(self) -> None:
         self.env.set_plan(self.ws, "pro")
