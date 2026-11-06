@@ -600,6 +600,23 @@ def create_app(platform: Platform) -> FastAPI:
         att = PB.attempt_for_job(s, job)
         return {**JB.public_job(job), "publishAttempt": PB.attempt_json(att) if att else None}
 
+    class VideoChannelIn(BaseModel):
+        channelId: str = Field(min_length=1, max_length=40)
+
+    @r.post("/videos/{video_id}/channel")
+    def set_video_channel(video_id: str, body: VideoChannelIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Videos made before a channel was connected (download-only) have none; the customer picks one before posting."""
+        v = get_owned(s, Video, video_id, ctx)
+        if v.status in ("published", "publishing", "publish_unknown") or v.youtube_video_id:
+            raise HTTPException(status_code=409, detail="This video has already been sent to YouTube. Its channel can't be changed.")
+        ch = get_owned(s, Channel, body.channelId, ctx)
+        if ch.status != "connected":
+            raise HTTPException(status_code=409, detail="That channel needs to be reconnected first.")
+        if v.channel_id != ch.id:
+            v.channel_id = ch.id
+            audit(s, "video.channel_set", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="video", target_id=v.id, details={"channel": ch.id})
+        return video_json(s, v)
+
     @r.post("/videos/{video_id}/publish/check")
     def publish_check(video_id: str, body: PublishIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         v = get_owned(s, Video, video_id, ctx)

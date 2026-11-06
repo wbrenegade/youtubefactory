@@ -234,6 +234,20 @@ function StableVideo({ url, poster, autoPlay, videoRef }: { url: string; poster?
 const MAX_THUMB_UPLOAD = 25 * 1024 * 1024
 
 /** Pick the thumbnail: grab the frame the player is paused on, upload an image, or go back to the rendered original. */
+function ChannelChoice({ video, onChanged }: { video: AnyRecord; onChanged: () => void }) {
+  const channels = useData<AnyRecord[]>('/api/channels')
+  const connected = (channels.data || []).filter((c) => c.status === 'connected')
+  const [pick, setPick] = useState(''), [err, setErr] = useState('')
+  const current = connected.find((c) => c.id === video.channelId)
+  const save = async (channelId: string) => { setErr(''); try { await api(`/api/videos/${video.id}/channel`, { body: { channelId } }); onChanged() } catch (e) { setErr((e as Error).message) } }
+  if (!channels.data) return null
+  if (!connected.length) return <small className="muted">Posting needs a connected channel. <Link to="/app/channels" className="text-link">Connect one on the Channels page</Link>, or download the video below and upload it yourself.</small>
+  const value = pick || video.channelId || connected[0].id
+  return <label>Channel<span className="row"><select value={value} onChange={(e) => setPick(e.target.value)}>{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+    {(!current || value !== video.channelId) && <button className="button small" type="button" onClick={() => void save(value)}>Use this channel</button>}</span>
+    {!current && <small className="muted">This video isn’t linked to a channel yet. Pick one, then click “Use this channel”.</small>}{err && <small>{err}</small>}</label>
+}
+
 function ThumbnailPanel({ video, videoRef, onChanged }: { video: AnyRecord; videoRef: RefObject<HTMLVideoElement | null>; onChanged: () => void }) {
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -326,7 +340,8 @@ function VideoPage() {
           <label className="check-line"><input type="checkbox" checked={form.containsSyntheticMedia} onChange={(e) => setForm({ ...form, containsSyntheticMedia: e.target.checked })} /> Contains altered or synthetic content (AI narration/visuals). Declared to YouTube.</label>
           <button className="button" onClick={() => void check()}>Run pre-upload checklist</button>
           {checklist && <ul className="checklist">{checklist.items.map((i: AnyRecord) => <li key={i.key} className={i.ok ? 'ok' : 'bad'}>{i.ok ? <Check size={12} /> : <X size={12} />} {i.label}{i.detail ? ` — ${i.detail}` : ''}</li>)}</ul>}
-          <button className="post-button" disabled={!d.channelId || (checklist !== null && !checklist.ready)} onClick={() => void post()}><Youtube size={16} /> {form.when === 'schedule' ? 'SCHEDULE ON YOUTUBE' : 'POST TO YOUTUBE'}</button>{!d.channelId && <small className="muted">Posting directly needs a connected channel. You can download the video below and upload it yourself instead.</small>}</div>}
+          <ChannelChoice video={d} onChanged={() => { setChecklist(null); void v.reload() }} />
+          <button className="post-button" disabled={!d.channelId || (checklist !== null && !checklist.ready)} onClick={() => void post()}><Youtube size={16} /> {form.when === 'schedule' ? 'SCHEDULE ON YOUTUBE' : 'POST TO YOUTUBE'}</button></div>}
         {msg && <p>{msg}</p>}
         {!!attempts.data?.length && <><h3>Uploads</h3>{attempts.data.map((a) => <div key={a.id} className="attempt"><div className="row"><b>{ATTEMPT_LABEL[a.state] || a.state}</b><em>{new Date(a.createdAt).toLocaleString()}</em></div>
           {a.publishAt && <small>Goes live {new Date(a.publishAt).toLocaleString()}</small>}{a.youtubeVideoId && <small> · <code>{a.youtubeVideoId}</code></small>}
