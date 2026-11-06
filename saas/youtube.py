@@ -354,7 +354,7 @@ def handle_callback(s: Session, platform: Platform, ctx: TenantContext, *, state
         cap = platform.settings.beta_max_total_channels
         if cap and not s.scalar(select(Channel.id).where(Channel.workspace_id == ctx.workspace_id, Channel.youtube_channel_id == c["id"])) and \
                 (s.scalar(select(func.count()).select_from(Channel).where(Channel.status == "connected")) or 0) >= cap:
-            skipped.append(f"{c.get('title')}: the private beta channel limit is reached")
+            skipped.append(f"{c.get('title')}: FaceFree's channel limit is reached for now")
             continue
         other = s.scalar(select(Channel).where(Channel.youtube_channel_id == c["id"], Channel.workspace_id != ctx.workspace_id, Channel.status == "connected"))
         if other is not None:

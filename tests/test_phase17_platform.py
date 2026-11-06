@@ -270,7 +270,7 @@ class EnforcementAndBetaTests(unittest.TestCase):
         self.env.settings.beta_max_users = 1
         r = self.env.client().post("/api/auth/signup", json={"email": "full@example.com", "password": "correct-horse-battery", "inviteCode": self.invite()})
         self.assertEqual(r.status_code, 403)
-        self.assertIn("beta is full", r.json()["detail"])
+        self.assertIn("sign-ups are full", r.json()["detail"])
 
     def test_suspension_and_generation_disable_keep_all_data(self) -> None:
         c = self.env.signup("cust@example.com", invite=self.invite())

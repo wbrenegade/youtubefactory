@@ -11,7 +11,7 @@ export function EnvBanner() {
   const cfg = useConfig()
   if (!cfg) return null
   const b = cfg.banner || {}
-  if (b.isProduction && b.stripe === 'LIVE MODE') return null
+  if (b.isProduction) return null   // the environment banner is for staging/local only
   return <div className="env-banner" role="status"><b>{b.environment}</b><span>Stripe: {b.stripe}</span><span>YouTube: {b.youtube}</span><span>Signup: {b.signup}</span>
     {cfg.maintenance?.enabled && <span className="env-maint">MAINTENANCE: {cfg.maintenance.message || 'new videos paused'}</span>}</div>
 }
@@ -54,7 +54,7 @@ export function PlanCards({ onChoose, current }: { onChoose?: (key: string) => v
     <ul><li><Check size={13} /> {p.limits.videos_per_month} videos / month</li>
       <li><Check size={13} /> {p.features.ai_characters ? 'Stock + AI images + your own AI characters' : p.features.ai_visuals_allowed ? 'Stock photos & clips + AI-generated images' : 'Stock photos & video clips'}</li><li><Check size={13} /> {p.limits.connected_channels} channel{p.limits.connected_channels === 1 ? '' : 's'}</li>
       {cfg?.flags?.ai_clips && p.features.ai_clips && <li><Check size={13} /> {p.limits.ai_clip_units_per_month} AI video clips / month</li>}
-      <li><Check size={13} /> {p.features.automation_enabled ? `Automation (beta), ${p.limits.automation_profiles} schedule${p.limits.automation_profiles === 1 ? '' : 's'}` : 'Manual generation (no automation)'}</li>
+      <li><Check size={13} /> {p.features.automation_enabled ? `Automation, ${p.limits.automation_profiles} schedule${p.limits.automation_profiles === 1 ? '' : 's'}` : 'Manual generation (no automation)'}</li>
       <li><Check size={13} /> {p.features.advanced_analytics ? 'Advanced analytics' : 'Analytics'}</li><li><Check size={13} /> {p.limits.concurrent_jobs} video{p.limits.concurrent_jobs === 1 ? '' : 's'} generating at once</li></ul>
     {onChoose && <button className="button primary" disabled={current === p.key || !p.checkoutAvailable} onClick={() => onChoose(p.key)}>{current === p.key ? 'Current plan' : p.checkoutAvailable ? 'Choose' : 'Not available yet'}</button>}
   </div>)}</div>
@@ -64,13 +64,13 @@ function Landing({ focus }: { focus?: string }) {
   const cfg = useConfig()
   useEffect(() => { if (focus) document.getElementById(focus)?.scrollIntoView() }, [focus, cfg])
   const yt = cfg?.flags?.youtube_connect !== false, mode = cfg?.signupMode
-  const cta = mode === 'approval' ? 'Join the waitlist' : mode === 'invite_only' ? 'Sign up with an invite' : 'Start free'
+  const cta = mode === 'invite_only' ? 'Sign up with an invite' : 'Start free'
   const selling = (cfg?.plans || []).some((p: AnyRecord) => p.purchasable && p.checkoutAvailable)
   return <div className="pub"><PublicNav />
     <section className="hero"><h1>Faceless explainer videos, researched and ready to post.</h1>
       <p>Pick a topic. FaceFree researches it, writes a sourced script, adds AI narration and visuals, and renders a finished video with a thumbnail, title and description. You watch it, approve it, and post it to your own channel.</p>
       <div className="hero-actions"><Link className="button primary" to="/signup">{cta}</Link><Link className="button" to="/login">Log in</Link></div>
-      <small>{mode === 'approval' ? 'Early access: sign up and we’ll email you when your account is approved. ' : ''}Your first video is free. Results depend on your topics and audience; we make no promises about views, subscribers or revenue.</small></section>
+      <small>Your first video is free. Results depend on your topics and audience; we make no promises about views, subscribers or revenue.</small></section>
     <section id="how" className="pub-section"><h2>How it works</h2><ol className="how">
       <li><b>Pick a topic</b><span>Any question your audience searches for.</span></li><li><b>Generate</b><span>Research, script, narration, visuals and rendering run in the cloud.</span></li>
       <li><b>Review</b><span>Watch the result. Nothing is posted for you.</span></li>
@@ -166,7 +166,7 @@ function legalDocs(cfg: AnyRecord | null): Record<string, LegalDoc> {
       ['Your choices', `Export your data or delete your workspace from Settings at any time, or email ${mail} and we will help within 30 days.`],
       ['Changes', 'If this policy changes, we post the new version here and tell account holders by email about important changes.']] },
     terms: { title: 'Terms of Service', sections: [
-      ['The service', `FaceFree, operated by ${op}, turns topics you choose into finished explainer videos. During early access, features and limits can change and the service may sometimes be unavailable.`],
+      ['The service', `FaceFree, operated by ${op}, turns topics you choose into finished explainer videos. Features and limits can change and the service may sometimes be unavailable.`],
       ['Your account', 'Give accurate details, keep your password safe, and tell us if you think someone else is using your account. You must be old enough to agree to these terms where you live.'],
       ['Your responsibility', 'You choose the topics and decide what to publish. Watch and check every video before you post it: AI-written scripts can contain mistakes. You are responsible for what you upload, including following YouTube’s rules and marking AI-generated content as altered or synthetic.'],
       ['Acceptable use', 'Do not use FaceFree for anything illegal, for harassment or hate, to impersonate real people, to spread content you know is false, for medical, legal or financial claims you cannot back up, or to infringe anyone’s rights. Do not try to break, overload or get around the limits of the service.'],

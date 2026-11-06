@@ -153,7 +153,7 @@ def can_generate_video(s: Session, platform: Platform, workspace_id: str) -> Dec
         return Decision(False, "This workspace has reached its spending limit for this billing period. Contact support if you need more.", "SPEND_CAP")
     cap = platform.settings.beta_max_daily_generations
     if cap and generations_started_today(s, platform) >= cap:
-        return Decision(False, "The private beta has reached today's video limit. Please try again tomorrow.", "BETA_DAILY_CAP")
+        return Decision(False, "FaceFree has reached today's video limit. Please try again tomorrow.", "BETA_DAILY_CAP")
     return Decision(True)
 
 
@@ -259,7 +259,7 @@ def can_create_automation(s: Session, platform: Platform, workspace_id: str) -> 
     sub = subscription_for(s, workspace_id)
     ent = entitlements(platform, sub)
     if not platform.flag(s, "automation"):
-        return Decision(False, "Automation is in private beta and not enabled yet.", "FEATURE_OFF")
+        return Decision(False, "Automation isn't available yet.", "FEATURE_OFF")
     if not ent.features.get("automation_enabled"):
         return Decision(False, "Automation is not included in your plan.", "PLAN")
     n = s.scalar(select(func.count()).select_from(AutomationProfile).where(AutomationProfile.workspace_id == workspace_id)) or 0
@@ -280,7 +280,7 @@ def can_run_automation(s: Session, platform: Platform, workspace_id: str) -> Dec
 def can_use_ai_visuals(s: Session, platform: Platform, workspace_id: str) -> Decision:
     sub = subscription_for(s, workspace_id)
     if not platform.flag(s, "ai_visuals"):
-        return Decision(False, "AI visuals are in private beta.", "FEATURE_OFF")
+        return Decision(False, "AI visuals aren't available yet.", "FEATURE_OFF")
     if not entitlements(platform, sub).features.get("ai_visuals_allowed"):
         return Decision(False, "AI visuals are not included in your plan.", "PLAN")
     return Decision(True)
@@ -290,7 +290,7 @@ def can_use_characters(s: Session, platform: Platform, workspace_id: str) -> Dec
     """Recurring AI characters (Pro). They are drawn by the AI image model, so AI visuals must be available too."""
     sub = subscription_for(s, workspace_id)
     if not platform.flag(s, "ai_characters"):
-        return Decision(False, "AI characters are in private beta.", "FEATURE_OFF")
+        return Decision(False, "AI characters aren't available yet.", "FEATURE_OFF")
     if not entitlements(platform, sub).features.get("ai_characters"):
         return Decision(False, "AI characters are included in the Pro plan.", "PLAN")
     return can_use_ai_visuals(s, platform, workspace_id)
@@ -300,7 +300,7 @@ def can_use_ai_clips(s: Session, platform: Platform, workspace_id: str) -> Decis
     """AI video clips (Creator/Pro): animated from approved AI stills, so AI visuals must be available too."""
     sub = subscription_for(s, workspace_id)
     if not platform.flag(s, "ai_clips"):
-        return Decision(False, "AI video clips are in private beta.", "FEATURE_OFF")
+        return Decision(False, "AI video clips aren't available yet.", "FEATURE_OFF")
     if not entitlements(platform, sub).features.get("ai_clips"):
         return Decision(False, "AI video clips are included in the Creator and Pro plans.", "PLAN")
     return can_use_ai_visuals(s, platform, workspace_id)

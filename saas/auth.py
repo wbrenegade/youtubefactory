@@ -68,7 +68,7 @@ def signup(s: Session, platform: Platform, *, email: str, password: str, workspa
             raise HTTPException(status_code=403, detail="Sign-up is invite-only right now. Check your invite code.")
     cap = platform.settings.beta_max_users
     if cap and (s.scalar(select(func.count()).select_from(User).where(User.status != "deleted")) or 0) >= cap:
-        raise HTTPException(status_code=403, detail="The private beta is full right now. We will let you know when a spot opens.")
+        raise HTTPException(status_code=403, detail="New sign-ups are full right now. Please try again soon.")
     if s.scalar(select(User.id).where(User.email == email)):
         # same message as success path would leak existence; respond generically
         raise HTTPException(status_code=409, detail="An account with this email may already exist. Try logging in or resetting your password.")

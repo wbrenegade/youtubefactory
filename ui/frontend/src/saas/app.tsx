@@ -380,7 +380,7 @@ function AutomationPage() {
   const remove = (p: AnyRecord) => { if (confirm(`Delete the schedule “${p.name}”? Videos already made are kept.`)) void call(`/api/automation/${p.id}`, { method: 'DELETE' }) }
   const allowed = a.data?.allowed
   const profiles: AnyRecord[] = a.data?.profiles || []
-  return <div className="page-stack"><h1>Schedules <span className="beta">BETA</span></h1>
+  return <div className="page-stack"><h1>Schedules</h1>
     <p className="muted">Pick the days and time. FaceFree makes each video ahead of time from your topics and posts it to your channel on schedule.</p>
     {allowed && !allowed.ok && <div className="info-box">{allowed.reason}</div>}{msg && <div className="warn-box">{msg}</div>}
     {!profiles.length && <div className="panel"><p className="muted">No schedules yet. Schedules are optional and start switched off.</p></div>}
@@ -500,7 +500,7 @@ function BillingPanel({ compact = false }: { compact?: boolean }) {
   const d = b.data
   return <div className="form-stack">{params.get('checkout') === 'success' && <div className="info-box">Thanks! Your plan updates as soon as Stripe confirms it (usually within a minute).</div>}
     <div className="billing-facts"><div><span>Current plan</span><b>{d.planName}</b></div><div><span>Status</span><b>{d.status}</b></div><div><span>Billing period</span><b>{d.periodEnd ? `until ${new Date(d.periodEnd).toLocaleDateString()}` : '—'}</b></div>
-      <div><span>Video credits</span><b>{d.videoCreditsUsed} used · {d.videoCreditsRemaining} left</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Automation</span><b>{d.automationAvailable ? 'Available (beta)' : 'Not included'}</b></div>
+      <div><span>Video credits</span><b>{d.videoCreditsUsed} used · {d.videoCreditsRemaining} left</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Automation</span><b>{d.automationAvailable ? 'Available' : 'Not included'}</b></div>
       <div><span>Payments</span><b>{d.stripeMode === 'LIVE' ? 'Live' : `${d.stripeMode} — no real charges`}</b></div></div>
     {d.access?.reason && <div className="warn-box">{d.access.reason}</div>}{d.cancelAtPeriodEnd && <div className="info-box">Your subscription ends at the end of this period.</div>}
     <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />{!compact && <button className="button" onClick={() => void portal()}>Manage billing</button>}</div>
