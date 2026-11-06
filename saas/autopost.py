@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from . import billing as BL
 from .models import Asset, AutomationProfile, AutomationSlot, GenerationJob, PublishAttempt, Video
 from .platform import Platform, audit, notify
-from .publishing import MIN_SCHEDULE_MINUTES, _aware, enqueue_publish
+from .publishing import MIN_SCHEDULE_MINUTES, PRIVATE_LOCK_NOTE, _aware, enqueue_publish
 from .tenancy import TenantContext
 
 LEAD_MINUTES = MIN_SCHEDULE_MINUTES + 5     # closer than this to the publish time: upload public now instead of scheduling
@@ -109,6 +109,8 @@ def queue_post(s: Session, platform: Platform, v: Video, slot: AutomationSlot, p
         return False, f"Not posted yet: {reason}"
     audit(s, "automation.autopost_queued", workspace_id=v.workspace_id, target_type="video", target_id=v.id,
           details={"slot": slot.slot_key, "scheduled": scheduled})
+    if platform.settings.youtube_private_lock:
+        return True, f"Uploading to YouTube now as Private. {PRIVATE_LOCK_NOTE}"
     if scheduled:
         return True, f"Uploading to YouTube now as Private. It goes public {when_text(slot, p)}."
     return True, "Uploading to YouTube now. It goes public as soon as YouTube finishes processing."

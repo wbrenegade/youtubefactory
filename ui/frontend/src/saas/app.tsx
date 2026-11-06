@@ -300,6 +300,7 @@ function VideoPage() {
   const { id = '' } = useParams()
   const v = useData<AnyRecord>(`/api/videos/${id}`, 5000)
   const yt = useYouTubeConnect()
+  const cfg = useConfig()
   const playerRef = useRef<HTMLVideoElement>(null)
   const attempts = useData<AnyRecord[]>(`/api/videos/${id}/publish-attempts`, 5000)
   const [form, setForm] = useState({ title: '', description: '', tags: '', categoryId: '27', visibility: 'private', when: 'now', publishAt: '',
@@ -312,7 +313,7 @@ function VideoPage() {
   const approve = async () => { try { const r = await api(`/api/videos/${id}/approve`, { method: 'POST' }); if (r.autopostMessage) setMsg(r.autopostMessage); void v.reload() } catch (e) { setMsg((e as Error).message) } }
   const check = async () => { try { setChecklist(await api(`/api/videos/${id}/publish/check`, { body: body() })) } catch (e) { setMsg((e as Error).message) } }
   const post = async () => {
-    try { await api(`/api/videos/${id}/publish`, { body: body() }); setMsg(form.when === 'schedule' ? 'Uploading as Private; it goes live at the scheduled time.' : 'Posting… you can leave this page.'); setChecklist(null); void v.reload(); void attempts.reload() }
+    try { const r = await api(`/api/videos/${id}/publish`, { body: body() }); setMsg(r.privateLock ? `Uploading as Private. ${r.privateLockNote}` : form.when === 'schedule' ? 'Uploading as Private; it goes live at the scheduled time.' : 'Posting… you can leave this page.'); setChecklist(null); void v.reload(); void attempts.reload() }
     catch (e) { setMsg((e as Error).message) }
   }
   const reconcile = async (a: AnyRecord, action: string, youtubeVideoId?: string) => {
@@ -334,6 +335,7 @@ function VideoPage() {
           <label>Tags <span className="optional">comma separated</span><input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label>
           <label>Category<select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label>Visibility<select value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value })}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
+          {cfg?.youtubePrivateLock && <div className="info-box">Uploads arrive on YouTube as <b>Private</b> while FaceFree finishes Google’s YouTube review. Make the video public, or schedule it, in YouTube Studio.</div>}
           <label>When<select value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })}><option value="now">Publish now</option><option value="schedule">Schedule</option></select></label>
           {form.when === 'schedule' && <><label>Date and time<input type="datetime-local" value={form.publishAt} onChange={(e) => setForm({ ...form, publishAt: e.target.value })} /></label>
             <label>Timezone<input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} /></label><small className="muted">Scheduled videos upload as Private and go live at that time.</small></>}

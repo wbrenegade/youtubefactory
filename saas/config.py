@@ -85,7 +85,8 @@ class SaasSettings:
     admin_emails: list[str] = field(default_factory=list)
     # ---- Phase 17
     session_secret: str = ""                 # SESSION_SECRET: signs file links (URL_SIGNING_SECRET is the legacy alias)
-    youtube_mode: str = "mock"               # mock (default; never touches YouTube) | real_test (real API, allowlisted test channels only)
+    youtube_mode: str = "mock"               # mock (never touches YouTube) | real_test (real API, allowlisted test channels) | live (any customer channel)
+    youtube_audit_approved: bool = False     # Google passed FaceFree's YouTube API audit: until then every upload is sent as Private
     youtube_daily_quota_units: int = 10000   # Google's default project quota; platform usage is an ESTIMATE
     youtube_quota_warn_ratio: float = 0.8
     youtube_real_test_channel_ids: list[str] = field(default_factory=list)
@@ -127,7 +128,12 @@ class SaasSettings:
 
     @property
     def youtube_label(self) -> str:
-        return "REAL TEST YOUTUBE" if self.youtube_mode == "real_test" else "MOCK YOUTUBE"
+        return {"real_test": "REAL TEST YOUTUBE", "live": "LIVE YOUTUBE"}.get(self.youtube_mode, "MOCK YOUTUBE")
+
+    @property
+    def youtube_private_lock(self) -> bool:
+        """Google keeps uploads from an unaudited API project Private, so FaceFree sends them as Private (no schedule) and says so."""
+        return self.youtube_mode in ("real_test", "live") and not self.youtube_audit_approved
 
     @property
     def is_production(self) -> bool:
@@ -175,8 +181,8 @@ class SaasSettings:
             out.append("TOKEN_ENCRYPTION_KEY is weak or not a valid Fernet key")
         if weak_secret(self.signing_secret):
             out.append("SESSION_SECRET (legacy name URL_SIGNING_SECRET) is missing or weak (>= 32 random characters required)")
-        if self.youtube_mode not in ("mock", "real_test"):
-            out.append("YOUTUBE_MODE must be mock or real_test")
+        if self.youtube_mode not in ("mock", "real_test", "live"):
+            out.append("YOUTUBE_MODE must be mock, real_test or live")
         if self.email_mode not in ("outbox", "sandbox", "live_provider"):
             out.append("EMAIL_MODE must be OUTBOX, SANDBOX or LIVE_PROVIDER")
         if self.email_provider not in ("smtp", "ses", "postmark", "sendgrid", "resend"):
@@ -192,9 +198,10 @@ class SaasSettings:
             out.append("EMAIL_MODE=LIVE_PROVIDER outside production requires EMAIL_ALLOW_LIVE_OUTSIDE_PRODUCTION")
         if self.storage_backend == "s3" and not (self.s3_bucket and self.s3_access_key and self.s3_secret_key):
             out.append("OBJECT_STORAGE_BUCKET / OBJECT_STORAGE_ACCESS_KEY / OBJECT_STORAGE_SECRET_KEY are required for S3 storage")
-        if self.youtube_mode == "real_test":
+        if self.youtube_mode in ("real_test", "live"):
             if not (self.google_client_id and self.google_client_secret and self.google_redirect_uri):
-                out.append("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI are required for REAL TEST YOUTUBE")
+                out.append(f"GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI are required for {self.youtube_label}")
+        if self.youtube_mode == "real_test":
             if not self.youtube_real_test_channel_ids:
                 out.append("YOUTUBE_REAL_TEST_CHANNEL_IDS must list the allowed test channel(s) for REAL TEST YOUTUBE")
         try:
@@ -288,6 +295,7 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         admin_emails=_csv(e.get("ADMIN_EMAILS"), lower=True),
         session_secret=e.get("SESSION_SECRET", ""),
         youtube_mode=_youtube_mode(e), youtube_daily_quota_units=int(e.get("YOUTUBE_DAILY_QUOTA_UNITS") or 10000),
+        youtube_audit_approved=_bool(e.get("YOUTUBE_AUDIT_APPROVED"), False),
         youtube_real_test_channel_ids=_csv(e.get("YOUTUBE_REAL_TEST_CHANNEL_IDS")), youtube_blocked_channel_ids=_csv(e.get("YOUTUBE_BLOCKED_CHANNEL_IDS")),
         youtube_derived_analytics_enabled=_bool(e.get("YOUTUBE_DERIVED_ANALYTICS_ENABLED"), False),
         email_mode=(e.get("EMAIL_MODE") or e.get("EMAIL_BACKEND") or "outbox").lower(), email_provider=(e.get("EMAIL_PROVIDER") or "smtp").lower(),

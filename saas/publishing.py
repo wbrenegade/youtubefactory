@@ -89,6 +89,10 @@ def _item(key: str, label: str, ok: bool, detail: str = "") -> dict[str, Any]:
     return {"key": key, "label": label, "ok": bool(ok), "detail": detail}
 
 
+PRIVATE_LOCK_NOTE = ("Until FaceFree finishes Google's YouTube review, every upload arrives as Private. "
+                     "Make it public (or schedule it) in YouTube Studio.")
+
+
 def checklist(s: Session, platform: Platform, ws: Workspace, video: Video, channel: Channel | None, req: PublishRequest,
               *, for_attempt: str | None = None) -> list[dict[str, Any]]:
     """Full pre-upload checklist. Every item must pass before an attempt is queued (and the worker re-checks the critical ones)."""
@@ -123,6 +127,8 @@ def checklist(s: Session, platform: Platform, ws: Workspace, video: Video, chann
     cat = req.category_id or (channel.category_id if channel else "27")
     items.append(_item("category", "Valid YouTube category", cat in CATEGORIES, CATEGORIES.get(cat, "")))
     items.append(_item("visibility", "Visibility chosen", req.visibility in ("private", "unlisted", "public")))
+    if platform.settings.youtube_private_lock:
+        items.append(_item("private_lock", "Uploads arrive as Private for now", True, PRIVATE_LOCK_NOTE))
     if req.publish_at is not None:
         ok = now + timedelta(minutes=MIN_SCHEDULE_MINUTES) <= req.publish_at <= now + timedelta(days=MAX_SCHEDULE_DAYS)
         items.append(_item("schedule", f"Scheduled time is at least {MIN_SCHEDULE_MINUTES} minutes in the future (and within {MAX_SCHEDULE_DAYS} days)", ok,
@@ -179,6 +185,9 @@ def enqueue_publish(s: Session, platform: Platform, ctx: TenantContext, video_id
         raise HTTPException(status_code=409, detail="That channel needs to be reconnected.")
     if visibility not in ("private", "unlisted", "public"):
         raise HTTPException(status_code=422, detail="Choose Private, Unlisted or Public.")
+    chosen = visibility
+    if platform.settings.youtube_private_lock:      # YouTube would lock it Private anyway; a schedule could never go live
+        visibility, publish_at = "private", None
     req = PublishRequest(visibility=visibility, title=title, description=description, tags=list(tags or []), category_id=category_id,
                          publish_at=publish_at, timezone=timezone_name, contains_synthetic_media=contains_synthetic_media, notify_subscribers=notify_subscribers)
     ws = s.get(Workspace, ctx.workspace_id)
@@ -187,6 +196,8 @@ def enqueue_publish(s: Session, platform: Platform, ctx: TenantContext, video_id
         raise HTTPException(status_code=409, detail={"code": "CHECKLIST", "message": failed[0]["label"] + (f": {failed[0]['detail']}" if failed[0]["detail"] else ""),
                                                      "items": failed})
     meta = _request_json(req, ch)
+    if platform.settings.youtube_private_lock:
+        meta["privateLock"], meta["customerVisibility"] = True, chosen
     att = PublishAttempt(workspace_id=ctx.workspace_id, channel_id=ch.id, video_id=v.id, state="QUEUED", visibility=meta["visibility"],
                          publish_at=publish_at, request=meta, created_at=platform.now())
     s.add(att)

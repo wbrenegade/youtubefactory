@@ -74,3 +74,13 @@ docker compose -f deploy/production/docker-compose.prod.yml --env-file deploy/pr
 ```
 
 Database dumps go to the `prod-backups` volume every 6 hours. Copy them off the server regularly, or rely on the provider's server backups.
+
+## Posting to YouTube
+
+`YOUTUBE_MODE` decides which channels can connect:
+
+- `mock`: fake YouTube, nothing is uploaded (download-only setups).
+- `real_test`: only the channels in `YOUTUBE_REAL_TEST_CHANNEL_IDS`.
+- `live`: any customer's channel. Channels in `YOUTUBE_BLOCKED_CHANNEL_IDS` are still refused.
+
+Until Google passes FaceFree's YouTube API audit, YouTube locks every upload as Private. FaceFree therefore sends uploads as Private with no schedule, and tells the customer to make them public in YouTube Studio. When the audit passes, set `YOUTUBE_AUDIT_APPROVED=true` and recreate web, worker and scheduler. Customers' Public, Unlisted and scheduled choices then take effect.

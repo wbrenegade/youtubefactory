@@ -185,7 +185,8 @@ def create_app(platform: Platform) -> FastAPI:
         m = platform.maintenance(s)
         legal = {"operatorName": platform.settings.operator_name, "supportEmail": platform.settings.support_email}
         return {"banner": platform.settings.banner(), "plans": plans, "signupMode": platform.signup_mode(s), "flags": platform.flags(s), "legal": legal,
-                "maintenance": {"enabled": bool(m.get("enabled")), "message": m.get("message") or ""}}
+                "maintenance": {"enabled": bool(m.get("enabled")), "message": m.get("message") or ""},
+                "youtubePrivateLock": platform.settings.youtube_private_lock}
 
     # ---------------------------------------------------------------- auth
     class SignupIn(BaseModel):
@@ -598,7 +599,8 @@ def create_app(platform: Platform) -> FastAPI:
         rate("publish", ctx.workspace_id)
         job = PB.enqueue_publish(s, platform, ctx, video_id, idempotency_key=body.requestId, **_publish_kwargs(body))
         att = PB.attempt_for_job(s, job)
-        return {**JB.public_job(job), "publishAttempt": PB.attempt_json(att) if att else None}
+        return {**JB.public_job(job), "publishAttempt": PB.attempt_json(att) if att else None,
+                "privateLock": platform.settings.youtube_private_lock, "privateLockNote": PB.PRIVATE_LOCK_NOTE if platform.settings.youtube_private_lock else None}
 
     class VideoChannelIn(BaseModel):
         channelId: str = Field(min_length=1, max_length=40)
@@ -625,7 +627,7 @@ def create_app(platform: Platform) -> FastAPI:
         req = PB.PublishRequest(visibility=k["visibility"], title=k["title"], description=k["description"], tags=k["tags"], category_id=k["category_id"],
                                 publish_at=k["publish_at"], timezone=k["timezone_name"], contains_synthetic_media=k["contains_synthetic_media"])
         items = PB.checklist(s, platform, s.get(Workspace, ctx.workspace_id), v, ch, req)
-        return {"ready": all(i["ok"] for i in items), "items": items, "youtube": platform.settings.youtube_label,
+        return {"ready": all(i["ok"] for i in items), "items": items, "youtube": platform.settings.youtube_label, "privateLock": platform.settings.youtube_private_lock,
                 "scheduledVisibilityNote": "Scheduled videos are uploaded as Private and go live at the scheduled time."}
 
     @r.get("/videos/{video_id}/publish-attempts")
@@ -1164,7 +1166,8 @@ def create_app(platform: Platform) -> FastAPI:
                 "stripe": {"mode": st.stripe_mode, "webhookSecretConfigured": bool(st.stripe_webhook_secret), "pricesConfigured": sorted(st.stripe_prices)},
                 "google": {"youtubeMode": st.youtube_label, "clientConfigured": bool(st.google_client_id and st.google_client_secret),
                            "redirectUri": YT.redirect_uri(platform), "redirectValid": valid_callback(YT.redirect_uri(platform), st.public_base_url),
-                           "redirectHttps": YT.redirect_uri(platform).startswith("https://"), "realTestChannelsAllowlisted": len(st.youtube_real_test_channel_ids)},
+                           "redirectHttps": YT.redirect_uri(platform).startswith("https://"), "realTestChannelsAllowlisted": len(st.youtube_real_test_channel_ids),
+                           "auditApproved": st.youtube_audit_approved, "privateLock": st.youtube_private_lock},
                 "quota": Q.summary(s, platform), "derivedAnalyticsEnabled": st.youtube_derived_analytics_enabled,
                 "betaCaps": {"maxUsers": st.beta_max_users, "maxTotalChannels": st.beta_max_total_channels, "maxConcurrentJobs": st.beta_max_concurrent_jobs,
                              "maxDailyGenerations": st.beta_max_daily_generations},

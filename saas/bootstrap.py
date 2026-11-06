@@ -43,7 +43,7 @@ def build_platform(settings: SaasSettings | None = None, *, engine: str | None =
 
         stripe = FakeStripe(unique_ids=True)
     db = Database(settings.database_url)
-    if settings.youtube_mode == "real_test" or settings.is_production:
+    if settings.youtube_mode in ("real_test", "live") or settings.is_production:
         from .youtube import HttpGoogleClient
 
         google = HttpGoogleClient(settings.google_client_id, settings.google_client_secret)
