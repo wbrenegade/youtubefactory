@@ -464,7 +464,8 @@ function ChannelsPage() {
   const [params] = useSearchParams()
   const status = params.get('connect')
   return <div className="page-stack"><h1>Channels</h1>
-    {status === 'ok' && <div className="ok-box">Connected {params.get('added')} channel(s){Number(params.get('skipped')) ? `, skipped ${params.get('skipped')}` : ''}.</div>}
+    {status === 'ok' && <div className={Number(params.get('added')) ? 'ok-box' : 'warn-box'}>Connected {params.get('added')} channel(s){Number(params.get('skipped')) ? `, skipped ${params.get('skipped')}` : ''}.
+      {params.get('why') && <ul className="skip-reasons">{(params.get('why') || '').split('\n').filter(Boolean).map((w) => <li key={w}>{w}</li>)}</ul>}</div>}
     {status === 'error' && <div className="warn-box">The connection did not complete. Please start again.</div>}{status === 'denied' && <div className="info-box">You canceled the Google permission screen.</div>}
     <div className="panel"><ConnectButton /><p className="muted">You will sign in on Google’s own page. FaceFree never sees your Google password.</p></div><ChannelList /></div>
 }

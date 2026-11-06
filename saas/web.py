@@ -711,7 +711,12 @@ def create_app(platform: Platform) -> FastAPI:
         except HTTPException as exc:
             s.commit()  # keep the state marked used / audit
             return RedirectResponse(f"/app/channels?connect=error&reason={exc.status_code}", status_code=303)
-        return RedirectResponse(f"/app/channels?connect=ok&added={len(res.channels)}&skipped={len(res.skipped)}", status_code=303)
+        from urllib.parse import urlencode
+
+        q = {"connect": "ok", "added": len(res.channels), "skipped": len(res.skipped)}
+        if res.skipped:     # channel titles and plain reasons, so the customer can see which channel was refused and why
+            q["why"] = "\n".join(res.skipped)[:600]
+        return RedirectResponse(f"/app/channels?{urlencode(q)}", status_code=303)
 
     @r.get("/oauth/youtube/mock-consent", response_class=HTMLResponse)
     def mock_consent(request: Request, state: str = Query(default="", max_length=200), s: Session = Depends(db, scope="function")):

@@ -77,6 +77,10 @@ class OAuthTests(unittest.TestCase):
         self.env.google.add_authorization("code-b", refresh_token="RT-B", channels=[{"id": "UCchanAAAAAAAAAAAAAAAAAA", "title": "Chan A"}])
         r = self.callback(self.b, start(self.b), "code-b")
         self.assertIn("added=0&skipped=1", r.headers["location"])
+        import urllib.parse
+
+        why = urllib.parse.parse_qs(urllib.parse.urlsplit(r.headers["location"]).query)["why"][0]
+        self.assertEqual(why, "Chan A: already connected to another workspace")    # the page names the channel and the reason
         self.assertEqual(self.b.get("/api/channels").json(), [])
 
     def test_wrong_account_on_reconnect(self) -> None:
