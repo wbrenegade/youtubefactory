@@ -270,6 +270,8 @@ function CharactersPage() {
 }
 
 // ---------------------------------------------------------------- Cartoon Studio add-on
+const CARTOON_LOGO = '/assets/brand/cartoon-studio-512.webp'
+const CartoonLogo = ({ size }: { size: number }) => <img className="addon-logo" src={CARTOON_LOGO} width={size} height={size} alt="FaceFree Cartoon Generator" />
 const SPECIES_LABEL = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Human')
 const VOICE_LABEL = (v?: string) => (v || '').replace('kokoro:', '').replace(/^[ab][fm]_/, '').replace(/^./, (c) => c.toUpperCase())
 
@@ -281,11 +283,11 @@ function CartoonsPage() {
   const data = useData<AnyRecord>('/api/cartoons')
   const [sel, setSel] = useState(''), [err, setErr] = useState('')
   const d = data.data
-  const head = <PageHead title="Cartoons" sub="Describe a show and its cast once. Each episode is written, voiced, animated and lands in Videos, ready to review and post." />
+  const head = <PageHead title={<span className="addon-title"><CartoonLogo size={44} />Cartoons</span>} sub="Describe a show and its cast once. Each episode is written, voiced, animated and lands in Videos, ready to review and post." />
   if (!d) return <div className="page-stack">{head}<Loading error={data.error} /></div>
   const a = d.addon || {}, al = d.allowance || {}
   if (!d.allowed) return <div className="page-stack">{head}{err && <div className="error-box">{err}</div>}
-    <div className="upsell"><span className="empty-icon"><Clapperboard size={24} /></span><div><h2>Cartoon Studio add-on, {a.displayPrice}</h2>
+    <div className="upsell"><CartoonLogo size={132} /><div><h2>Cartoon Studio add-on, {a.displayPrice}</h2>
       <p>{a.limits?.cartoon_episodes_per_month} animated episodes a month with your own characters, voices and music. Added to your current plan and billed separately; cancel any time in Manage billing.</p>
       {d.code !== 'ADDON' && <p className="hint">{d.reason}</p>}</div>
       {d.code === 'ADDON' && a.purchasable ? <button className="button primary" onClick={() => void buyAddon('cartoons', setErr)}><Sparkles size={15} /> Add Cartoon Studio</button>
@@ -714,7 +716,7 @@ function BillingPanel({ compact = false }: { compact?: boolean }) {
     {d.access?.reason && <div className="warn-box">{d.access.reason}</div>}{d.cancelAtPeriodEnd && <div className="info-box">Your subscription ends at the end of this period.</div>}
     {err && <div className="error-box">{err}</div>}
     <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />
-    {!compact && addons.map((a) => <div key={a.key} className="panel"><h2>{a.name} add-on <span className="tag">{a.displayPrice}</span></h2><p className="hint">{a.tagline}. Billed separately from your plan.</p>
+    {!compact && addons.map((a) => <div key={a.key} className="panel"><h2 className="addon-title">{a.key === 'cartoons' && <CartoonLogo size={40} />}{a.name} add-on <span className="tag">{a.displayPrice}</span></h2><p className="hint">{a.tagline}. Billed separately from your plan.</p>
       {a.active ? <p><b>{a.granted ? 'Included on your account.' : a.cancelAtPeriodEnd ? `Active until ${a.periodEnd ? new Date(a.periodEnd).toLocaleDateString() : 'the end of this period'}.` : 'Active.'}</b> {a.key === 'cartoons' && d.cartoonEpisodes ? `${d.cartoonEpisodes.used} of ${d.cartoonEpisodes.limit} episodes used this month.` : ''}</p>
         : !a.planEligible ? <p className="hint">Available on the Starter, Creator and Pro plans.</p>
         : a.purchasable ? <button className="button primary" onClick={() => void buyAddon(a.key, setErr)}><Sparkles size={15} /> Add {a.name}</button> : <p className="hint">Coming soon.</p>}</div>)}

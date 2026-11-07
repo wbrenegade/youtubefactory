@@ -456,3 +456,6 @@ a.list-row:hover .lr-title{color:var(--cyan)}
   .progress-steps li{font-size:13px}
   .lr-thumb{width:64px}
 }
+/* Cartoon Studio add-on logo (white square artwork: rounded so it sits well on the dark theme) */
+.addon-logo{border-radius:14px;flex:none;object-fit:cover;background:#fff}
+.addon-title{display:inline-flex;align-items:center;gap:12px}
