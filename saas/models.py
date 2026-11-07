@@ -62,6 +62,9 @@ class Workspace(Base):
     generation_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     publishing_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     enforcement_reason: Mapped[str | None] = mapped_column(String(300))
+    # rev 0007: referrals (code shared by this workspace; the workspace whose code was used at signup)
+    referral_code: Mapped[str | None] = mapped_column(String(16), unique=True)
+    referred_by: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class WorkspaceMembership(Base):
@@ -359,6 +362,7 @@ class Subscription(Base):
     status_changed_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
     last_event_created: Mapped[int] = mapped_column(Integer, nullable=False, default=0)   # out-of-order webhook protection
     updated_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    billing_interval: Mapped[str | None] = mapped_column(String(8))   # rev 0007: "month" | "year" (None = month); allowances stay monthly
 
 
 class WorkspaceAddon(Base):

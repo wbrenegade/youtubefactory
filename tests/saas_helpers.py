@@ -94,9 +94,9 @@ class SaasEnv:
         self.tmp.cleanup()
 
     # ---- helpers
-    def signup(self, email: str, password: str = "correct-horse-battery", workspace: str = "WS", invite: str = "") -> TestClient:
+    def signup(self, email: str, password: str = "correct-horse-battery", workspace: str = "WS", invite: str = "", referral: str = "") -> TestClient:
         c = self.client()
-        r = c.post("/api/auth/signup", json={"email": email, "password": password, "workspaceName": workspace, "inviteCode": invite})
+        r = c.post("/api/auth/signup", json={"email": email, "password": password, "workspaceName": workspace, "inviteCode": invite, "referralCode": referral})
         assert r.status_code == 201, r.text
         c.headers["X-CSRF-Token"] = c.cookies.get("ytf_csrf") or ""
         return c

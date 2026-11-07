@@ -29,6 +29,13 @@ class FakeStripe:
                                "success_url": success_url})
         return f"https://checkout.stripe.test/c/{sid}"
 
+    def create_payment_checkout_session(self, *, customer_id: str, price_id: str, workspace_id: str, success_url: str, cancel_url: str,
+                                        metadata: dict[str, str]) -> str:
+        sid = f"cs_test_{len(self.checkouts) + 1:04d}"
+        self.checkouts.append({"id": sid, "mode": "payment", "customer": customer_id, "price": price_id, "workspace_id": workspace_id,
+                               "metadata": dict(metadata), "success_url": success_url})
+        return f"https://checkout.stripe.test/c/{sid}"
+
     def create_portal_session(self, *, customer_id: str, return_url: str, configuration: str | None = None, flow_data: dict[str, Any] | None = None) -> str:
         self.portals.append({"customer": customer_id, "return_url": return_url, "configuration": configuration, "flow_data": flow_data})
         return f"https://billing.stripe.test/p/{customer_id}" + ("/confirm" if flow_data else "")

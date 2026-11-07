@@ -91,7 +91,7 @@ def enqueue_generation(s: Session, platform: Platform, ctx: TenantContext, *, to
                                                                               GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.kind != "character")) or 0
     unreserved_open = s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.workspace_id == ctx.workspace_id,
                                GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.credit_state == "none", GenerationJob.kind == "generate")) or 0
-    if BL.credits_used(s, ctx.workspace_id, BL.period_key(sub, platform.now())) + unreserved_open >= int(ent.limits["videos_per_month"]):
+    if BL.credits_used(s, ctx.workspace_id, BL.period_key(sub, platform.now())) + unreserved_open >= int(ent.limits["videos_per_month"]) + BL.bonus_balance(s, ctx.workspace_id):
         raise HTTPException(status_code=403, detail={"code": "CREDITS", "message": "Your remaining video credits are already committed to queued videos."})
     if open_jobs >= BL.queued_limit(platform, sub):
         raise HTTPException(status_code=429, detail={"code": "QUEUE_FULL", "message": "You already have the maximum number of videos waiting. Try again when one finishes."})

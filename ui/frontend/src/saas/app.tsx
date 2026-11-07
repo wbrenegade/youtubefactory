@@ -70,9 +70,9 @@ export function CustomerApp() {
         {cartoonsOn && link('/app/cartoons', 'Cartoons', Clapperboard, usage && !(usage.addons || []).some((a: AnyRecord) => a.key === 'cartoons' && a.active) ? <span className="tag">Add-on</span> : null)}</nav>
       {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/automation', 'Schedules', CalendarClock)}{link('/app/analytics', 'Analytics', BarChart3)}</nav>}
       <div className="side-foot">
-        {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left</span></div>
+        {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left{usage.bonusVideos ? ` +${usage.bonusVideos}` : ''}</span></div>
           <div className="meter" role="meter" aria-label="Videos left this month" aria-valuemin={0} aria-valuemax={usage.videoCreditsTotal} aria-valuenow={usage.videoCreditsRemaining}><i style={{ width: `${usage.videoCreditsTotal ? (usage.videoCreditsRemaining / usage.videoCreditsTotal) * 100 : 0}%` }} /></div>
-          <Link to="/app/settings">{usage.videoCreditsRemaining ? 'See plans' : 'Get more videos'}</Link></div>}
+          <Link to="/app/settings/billing">{usage.videoCreditsRemaining || usage.bonusVideos ? 'See plans' : 'Get more videos'}</Link></div>}
         <nav className="nav-group">{link('/app/settings', 'Settings', Settings)}{me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={18} /><span>Admin</span></NavLink>}</nav>
         <div className="account"><span className="avatar" aria-hidden="true">{initial}</span><div><b>{me.data.workspace.name}</b><small>{me.data.email}</small></div>
           <button className="icon-button" aria-label="Log out" title="Log out" onClick={() => void logout()}><LogOut size={17} /></button></div></div></aside>
@@ -81,7 +81,7 @@ export function CustomerApp() {
       {!me.data.emailVerified && <div className="info-box">Please verify your email address: check your inbox for our link. <button className="text-link" onClick={() => void api('/api/auth/verify-email/resend', { method: 'POST' }).then(() => setVerifyMsg('A new link is on its way.')).catch((e) => setVerifyMsg((e as Error).message))}>Send a new link</button>{verifyMsg && <> {verifyMsg}</>}</div>}
       {(me.data.workspace.status === 'suspended' || me.data.workspace.generationDisabled || me.data.workspace.publishingDisabled) && <div className="warn-box">Some features are paused for this workspace. Your data is safe. <Link className="text-link" to="/app/settings/support">Contact support</Link></div>}
       <Routes>
-        <Route index element={me.data.onboarded ? <HomePage onChange={() => { void ws.reload(); void videos.reload() }} /> : <Onboarding onDone={me.reload} />} />
+        <Route index element={me.data.onboarded ? <HomePage usage={usage} onChange={() => { void ws.reload(); void videos.reload() }} /> : <Onboarding onDone={me.reload} />} />
         <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage onChange={() => void videos.reload()} />} /><Route path="characters" element={<CharactersPage />} />
         {cartoonsOn && <Route path="cartoons" element={<CartoonsPage />} />}
         <Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
@@ -109,7 +109,7 @@ function Onboarding({ onDone }: { onDone: () => void }) {
 }
 
 // ---------------------------------------------------------------- home: the studio
-function HomePage({ onChange }: { onChange: () => void }) {
+function HomePage({ onChange, usage }: { onChange: () => void; usage?: AnyRecord }) {
   const jobs = useData<AnyRecord[]>('/api/jobs', 3000)
   const videos = useData<AnyRecord[]>('/api/videos', 15000)
   const active = (jobs.data || []).filter((j) => !['READY', 'FAILED', 'CANCELED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate')
@@ -118,7 +118,7 @@ function HomePage({ onChange }: { onChange: () => void }) {
   const review = (videos.data || []).filter(needsReview)
   const recent = (videos.data || []).filter((v) => !needsReview(v)).slice(0, 5)
   const changed = () => { void jobs.reload(); void videos.reload(); onChange() }
-  return <div className="page-stack"><Composer onStarted={changed} />
+  return <div className="page-stack"><GrowthPrompts usage={usage} readyCount={(videos.data || []).length} /><Composer onStarted={changed} />
     <div className="grid-side"><div className="page-stack">
       {review.length > 0 && <div className="panel"><div className="panel-head"><h2>Ready for you to review</h2><Link className="text-link" to="/app/videos">All videos</Link></div>
         <div className="list">{review.slice(0, 4).map((v) => <VideoRow key={v.id} v={v} />)}</div></div>}
@@ -277,6 +277,51 @@ const VOICE_LABEL = (v?: string) => (v || '').replace('kokoro:', '').replace(/^[
 
 async function buyAddon(key: string, setErr: (m: string) => void) {
   try { const r = await api(`/api/billing/addons/${key}/checkout`, { method: 'POST' }); window.location.href = r.url } catch (e) { setErr((e as Error).message) }
+}
+
+async function buyPack(key: string, setErr: (m: string) => void) {
+  try { const r = await api(`/api/billing/packs/${key}/checkout`, { method: 'POST' }); window.location.href = r.url } catch (e) { setErr((e as Error).message) }
+}
+
+function dismissed(key: string): boolean { try { return localStorage.getItem(`ff_hide_${key}`) === '1' } catch { return false } }
+function dismiss(key: string) { try { localStorage.setItem(`ff_hide_${key}`, '1') } catch { /* private mode */ } }
+
+/** Studio prompts: upgrade after the free video, more videos when the month runs out, and the Cartoon Studio add-on. */
+function GrowthPrompts({ usage, readyCount }: { usage?: AnyRecord; readyCount: number }) {
+  const cfg = useConfig()
+  const [err, setErr] = useState(''), [, redraw] = useState(0)
+  if (!usage) return null
+  const left = (usage.videoCreditsRemaining || 0) + (usage.bonusVideos || 0)
+  const pack = (usage.packs || []).find((p: AnyRecord) => p.purchasable)
+  const toons = (usage.addons || []).find((a: AnyRecord) => a.key === 'cartoons')
+  const hide = (k: string) => { dismiss(k); redraw((n) => n + 1) }
+  const out: ReactNode[] = []
+  if (usage.plan === 'free_trial' && (readyCount > 0 || left === 0)) {
+    out.push(<div key="up" className="panel upsell-card"><div><h2>{readyCount > 0 ? 'Your free video is ready. Keep going?' : 'You’ve used your free video'}</h2>
+      <p className="hint">Plans start at {(cfg?.plans || []).find((p: AnyRecord) => p.key === 'starter')?.displayPrice || '$19/mo'} for 4 videos a month. Yearly billing gets you 2 months free.</p></div>
+      <Link className="button primary" to="/app/settings/billing"><Sparkles size={15} /> See plans</Link></div>)
+  } else if (usage.plan !== 'free_trial' && left === 0 && pack) {
+    out.push(<div key="pack" className="panel upsell-card"><div><h2>Out of videos this month</h2><p className="hint">Get {pack.videos} more for {pack.displayPrice}. Extra videos never expire.</p></div>
+      <button className="button primary" onClick={() => void buyPack(pack.key, setErr)}><Sparkles size={15} /> Buy {pack.videos} videos</button></div>)
+  }
+  if (cfg?.flags?.cartoons && toons && !toons.active && toons.planEligible && toons.purchasable && !dismissed('cartoon_upsell')) {
+    out.push(<div key="toons" className="panel upsell-card"><CartoonLogo size={72} /><div><h2>New: Cartoon Studio</h2><p className="hint">Make animated cartoon episodes with your own cast and voices. {toons.displayPrice}, on top of your plan.</p></div>
+      <div className="btn-row"><Link className="button primary" to="/app/cartoons">Take a look</Link><button className="button ghost small" onClick={() => hide('cartoon_upsell')}>Not now</button></div></div>)
+  }
+  return out.length ? <>{out}{err && <div className="error-box">{err}</div>}</> : null
+}
+
+function ReferralPanel() {
+  const r = useData<AnyRecord>('/api/referral')
+  const [copied, setCopied] = useState(false)
+  if (!r.data) return <Loading error={r.error} />
+  const d = r.data
+  if (!d.bonusVideos) return null
+  const copy = async () => { try { await navigator.clipboard.writeText(d.link); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { /* the field stays selectable */ } }
+  return <div className="panel form-stack"><h2>Invite a friend, get {d.bonusVideos} free videos</h2>
+    <p className="hint">When someone signs up with your link and subscribes, you both get {d.bonusVideos} extra videos.{d.maxRewards ? ` Up to ${d.maxRewards} friends.` : ''}</p>
+    <div className="row"><input readOnly value={d.link} aria-label="Your invite link" onFocus={(e) => e.currentTarget.select()} /><button className="button" onClick={() => void copy()}><Copy size={15} /> {copied ? 'Copied' : 'Copy link'}</button></div>
+    <p className="hint">{d.friendsSignedUp} signed up · {d.friendsRewarded} subscribed</p></div>
 }
 
 function CartoonsPage() {
@@ -702,20 +747,24 @@ function BillingPanel({ compact = false }: { compact?: boolean }) {
   const [params] = useSearchParams()
   const [err, setErr] = useState('')
   const portal = async () => { try { const r = await api('/api/billing/portal', { method: 'POST' }); window.location.href = r.url } catch (e) { setErr((e as Error).message) } }
-  const checkout = async (plan: string) => {
-    try { const r = await api('/api/billing/checkout', { body: { plan } }); window.location.href = r.url }
+  const checkout = async (plan: string, interval: 'month' | 'year' = 'month') => {
+    try { const r = await api('/api/billing/checkout', { body: { plan, interval } }); window.location.href = r.url }
     catch (e) { setErr((e as Error).message) }
   }
   if (!b.data) return <Loading error={b.error} />
   const d = b.data
   const addons: AnyRecord[] = (d.addons || []).filter((a: AnyRecord) => a.available || a.active)
-  return <div className="form-stack">{params.get('checkout') === 'success' && <div className="ok-box">{params.get('addon') ? 'Thanks! Your add-on switches on as soon as Stripe confirms it, usually within a minute.' : 'Thanks! Your plan updates as soon as Stripe confirms it, usually within a minute.'}</div>}
-    <div className="facts"><div><span>Current plan</span><b>{d.planName}</b></div><div><span>Status</span><b style={{ textTransform: 'capitalize' }}>{d.status}</b></div><div><span>Renews</span><b>{d.periodEnd ? new Date(d.periodEnd).toLocaleDateString() : '–'}</b></div>
-      <div><span>Videos this period</span><b>{d.videoCreditsUsed} used, {d.videoCreditsRemaining} left</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Schedules</span><b>{d.automationAvailable ? 'Included' : 'Not included'}</b></div>
+  return <div className="form-stack">{params.get('checkout') === 'success' && <div className="ok-box">{params.get('pack') ? 'Thanks! Your extra videos are added as soon as Stripe confirms the payment, usually within a minute.' : params.get('addon') ? 'Thanks! Your add-on switches on as soon as Stripe confirms it, usually within a minute.' : 'Thanks! Your plan updates as soon as Stripe confirms it, usually within a minute.'}</div>}
+    <div className="facts"><div><span>Current plan</span><b>{d.planName}</b></div><div><span>Status</span><b style={{ textTransform: 'capitalize' }}>{d.status}{d.billingInterval === 'year' ? ' (yearly)' : ''}</b></div><div><span>Renews</span><b>{d.periodEnd ? new Date(d.periodEnd).toLocaleDateString() : '–'}</b></div>
+      <div><span>Videos this month</span><b>{d.videoCreditsUsed} used, {d.videoCreditsRemaining} left</b></div><div><span>Extra videos</span><b>{d.bonusVideos || 0}</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Schedules</span><b>{d.automationAvailable ? 'Included' : 'Not included'}</b></div>
       {d.stripeMode !== 'LIVE' && <div><span>Payments</span><b>{d.stripeMode}: no real charges</b></div>}</div>
     {d.access?.reason && <div className="warn-box">{d.access.reason}</div>}{d.cancelAtPeriodEnd && <div className="info-box">Your subscription ends at the end of this period.</div>}
     {err && <div className="error-box">{err}</div>}
-    <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />
+    <PlanCards current={d.plan} currentInterval={d.billingInterval} onChoose={(k, i) => void checkout(k, i)} />
+    {!compact && (d.packs || []).filter((p: AnyRecord) => p.purchasable).map((p: AnyRecord) => <div key={p.key} className="panel"><h2>Need more videos? <span className="tag">{p.displayPrice}</span></h2>
+      <p className="hint">{p.name}, paid once. They are used after your monthly videos run out and never expire.</p>
+      <div><button className="button primary" onClick={() => void buyPack(p.key, setErr)}><Sparkles size={15} /> Buy {p.videos} videos</button></div></div>)}
+    {!compact && <ReferralPanel />}
     {!compact && addons.map((a) => <div key={a.key} className="panel"><h2 className="addon-title">{a.key === 'cartoons' && <CartoonLogo size={40} />}{a.name} add-on <span className="tag">{a.displayPrice}</span></h2><p className="hint">{a.tagline}. Billed separately from your plan.</p>
       {a.active ? <p><b>{a.granted ? 'Included on your account.' : a.cancelAtPeriodEnd ? `Active until ${a.periodEnd ? new Date(a.periodEnd).toLocaleDateString() : 'the end of this period'}.` : 'Active.'}</b> {a.key === 'cartoons' && d.cartoonEpisodes ? `${d.cartoonEpisodes.used} of ${d.cartoonEpisodes.limit} episodes used this month.` : ''}</p>
         : !a.planEligible ? <p className="hint">Available on the Starter, Creator and Pro plans.</p>
@@ -782,7 +831,25 @@ function SettingsPage({ me }: { me: AnyRecord }) {
 }
 
 // ---------------------------------------------------------------- admin
+const usd = (v: unknown) => (v === null || v === undefined ? '—' : `$${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`)
+const pct = (v: unknown) => (v === null || v === undefined ? '—' : `${v}%`)
+
+function BusinessPanel({ b }: { b: AnyRecord }) {
+  return <div className="panel"><h2>Business (last 30 days)</h2><p className="hint">Estimate from list prices: no coupons, tax or refunds. Plans and add-ons you granted by hand are left out.</p>
+    <div className="kpi-row"><div className="kpi"><span>Plan MRR</span><b>{usd(b.mrrUsd)}</b></div><div className="kpi"><span>Add-on MRR</span><b>{usd(b.addonMrrUsd)}</b></div>
+      <div className="kpi"><span>Pack sales</span><b>{usd(b.packRevenue30dUsd)}</b></div><div className="kpi"><span>Provider cost</span><b>{usd(b.providerCost30dUsd)}</b></div>
+      <div className="kpi"><span>Gross margin</span><b>{usd(b.grossMargin30dUsd)} ({pct(b.grossMargin30dPct)})</b></div></div>
+    <div className="facts"><div><span>Paying workspaces</span><b>{b.payingWorkspaces} of {b.workspaces} ({pct(b.paidSharePct)})</b></div>
+      <div><span>By plan</span><b>{Object.entries(b.byPlan || {}).map(([k, v]) => `${k.replace('_', ' ')} ${v}`).join(' · ') || '—'}</b></div>
+      <div><span>Sign-ups</span><b>{b.signups30d}</b></div><div><span>New → paid</span><b>{b.newPaid30d} of {b.newWorkspaces30d} ({pct(b.trialToPaid30dPct)})</b></div>
+      <div><span>Canceled</span><b>{b.canceled30d} · {b.cancelingAtPeriodEnd} ending</b></div><div><span>Videos made</span><b>{b.videosMade30d}</b></div>
+      <div><span>Cost per video</span><b>{usd(b.costPerVideo30dUsd)}{b.costRowsUnknown30d ? ` (${b.costRowsUnknown30d} unknown)` : ''}</b></div>
+      <div><span>Add-on subscriptions</span><b>{b.addonSubscriptions}</b></div><div><span>Packs sold</span><b>{b.packsSold30d}</b></div>
+      <div><span>Referrals</span><b>{b.referredWorkspaces} signed up · {b.referralsRewarded} paid</b></div></div></div>
+}
+
 function AdminPage() {
+  const biz = useData<AnyRecord>('/api/admin/business', 60000)
   const ov = useData<AnyRecord>('/api/admin/overview', 15000), users = useData<AnyRecord[]>('/api/admin/users'), jobs = useData<AnyRecord[]>('/api/admin/jobs?state=FAILED'), rep = useData<AnyRecord>('/api/admin/reports')
   const obs = useData<AnyRecord>('/api/admin/observability', 30000), costs = useData<AnyRecord>('/api/admin/costs'), health = useData<AnyRecord>('/api/admin/health')
   const invites = useData<AnyRecord[]>('/api/admin/invites'), support = useData<AnyRecord[]>('/api/admin/support'), amb = useData<AnyRecord[]>('/api/admin/publish-attempts?state=AMBIGUOUS')
@@ -796,6 +863,7 @@ function AdminPage() {
   if (!ov.data) return <Loading error={ov.error} />
   const o = ov.data, m = obs.data
   return <div className="page-stack"><PageHead title="Admin" sub="Operator tools. Customers never see this page." /><div className="kpi-row"><div className="kpi"><span>Users</span><b>{o.users}</b></div><div className="kpi"><span>Workspaces</span><b>{o.workspaces}</b></div><div className="kpi"><span>Active subs</span><b>{o.activeSubscriptions}</b></div><div className="kpi"><span>Channels</span><b>{o.connectedChannels}</b></div><div className="kpi"><span>Active users 24h</span><b>{m?.activeUsers24h ?? '—'}</b></div></div>
+    {biz.data && <BusinessPanel b={biz.data} />}
     {m && <div className="panel"><h2>Operations</h2><div className="facts">
       <div><span>Queue depth</span><b>{m.jobs.queueDepth}</b></div><div><span>Failed (24h)</span><b>{m.jobs.failed24h}</b></div><div><span>Workers healthy</span><b>{m.workers.healthy} / {m.workers.total}</b></div>
       <div><span>Scheduler</span><b>{m.scheduler.healthy ? 'healthy' : 'NOT SEEN'}</b></div><div><span>Uploads</span><b>{Object.entries(m.uploads.byState).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</b></div>

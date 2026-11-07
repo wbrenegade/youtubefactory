@@ -459,3 +459,5 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 /* Cartoon Studio add-on logo (white square artwork: rounded so it sits well on the dark theme) */
 .addon-logo{border-radius:14px;flex:none;object-fit:cover;background:#fff}
 .addon-title{display:inline-flex;align-items:center;gap:12px}
+.upsell-card{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.upsell-card>div:first-of-type{flex:1;min-width:220px}.upsell-card h2{margin:0 0 4px}
+.interval-switch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.interval-switch .chip .tag{margin-left:6px}

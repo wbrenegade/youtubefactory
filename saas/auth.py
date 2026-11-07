@@ -55,7 +55,7 @@ class SignupResult:
     verify_token: str
 
 
-def signup(s: Session, platform: Platform, *, email: str, password: str, workspace_name: str, invite_code: str = "") -> SignupResult:
+def signup(s: Session, platform: Platform, *, email: str, password: str, workspace_name: str, invite_code: str = "", referral_code: str = "") -> SignupResult:
     mode = platform.signup_mode(s)
     email = normalize_email(email)
     problems = password_problems(password, email)
@@ -75,7 +75,10 @@ def signup(s: Session, platform: Platform, *, email: str, password: str, workspa
     status = "pending_approval" if mode == "approval" else "active"
     # platform admin is granted only AFTER the email address is verified (verify_email), never at signup
     user = User(email=email, password_hash=hash_password(password), status=status, is_platform_admin=False)
-    ws = Workspace(name=(workspace_name or "My workspace").strip()[:120] or "My workspace")
+    from . import billing as BL
+
+    referrer = BL.referrer_for_code(s, referral_code) if referral_code else None
+    ws = Workspace(name=(workspace_name or "My workspace").strip()[:120] or "My workspace", referred_by=referrer.id if referrer else None)
     s.add_all([user, ws])
     s.flush()
     s.add(WorkspaceMembership(workspace_id=ws.id, user_id=user.id, role="owner"))
@@ -85,7 +88,7 @@ def signup(s: Session, platform: Platform, *, email: str, password: str, workspa
     verify = new_token()
     s.add(AuthToken(user_id=user.id, purpose="verify_email", token_hash=token_hash(verify), expires_at=platform.now() + timedelta(hours=VERIFY_HOURS)))
     EM.send_verification(s, platform, user, f"{platform.settings.public_base_url}/verify-email?token={verify}")
-    audit(s, "user.signup", actor=user.id, workspace_id=ws.id, target_type="user", target_id=user.id, details={"mode": mode, "status": status})
+    audit(s, "user.signup", actor=user.id, workspace_id=ws.id, target_type="user", target_id=user.id, details={"mode": mode, "status": status, "referred": bool(referrer)})
     return SignupResult(user, ws, status, verify)
 
 

@@ -296,7 +296,7 @@ class ClipBillingTests(unittest.TestCase):
     def test_plans(self) -> None:
         plans = {p["key"]: p for p in json.loads(Path("saas/plans.json").read_text(encoding="utf-8"))["plans"]}
         self.assertEqual({k for k, p in plans.items() if p["features"]["ai_clips"]}, {"creator", "pro"})
-        self.assertEqual((plans["creator"]["limits"]["ai_clip_units_per_month"], plans["pro"]["limits"]["ai_clip_units_per_month"]), (24, 60))
+        self.assertEqual((plans["creator"]["limits"]["ai_clip_units_per_month"], plans["pro"]["limits"]["ai_clip_units_per_month"]), (12, 30))
 
     def test_starter_gets_no_clips(self) -> None:
         self.env.set_plan(self.ws, "starter")
@@ -314,16 +314,16 @@ class ClipBillingTests(unittest.TestCase):
     def test_pro_gets_twelve_kling_clips_and_the_allowance_shrinks(self) -> None:
         self.env.set_plan(self.ws, "pro")
         self.assertEqual(self._run()[1](), {"model": "kling", "max_clips": 12, "budget": 6.72, "units_per_clip": 1})
-        self._use(55, 0.0, "a")
+        self._use(25, 0.0, "a")
         self.assertEqual(self._run()[1]()["max_clips"], 5)
         body = self.c.get("/api/clips").json()
-        self.assertEqual(body["allowance"], {"limit": 60, "used": 55, "remaining": 5})
+        self.assertEqual(body["allowance"], {"limit": 30, "used": 25, "remaining": 5})
         self._use(5, 0.0, "b")
         self.assertIn("no AI clips left", self._run()[1]()["skip"])
 
     def test_seedance_takes_four_units_per_clip(self) -> None:
         self.env.set_plan(self.ws, "creator")
-        self.assertEqual(self._run("seedance")[1]()["max_clips"], 6)   # 24 units / 4
+        self.assertEqual(self._run("seedance")[1]()["max_clips"], 3)   # 12 units / 4
 
     def test_a_topic_can_turn_clips_off(self) -> None:
         self.env.set_plan(self.ws, "pro")

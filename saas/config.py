@@ -60,6 +60,8 @@ class SaasSettings:
     stripe_allow_live: bool = False
     stripe_prices: dict[str, str] = field(default_factory=dict)       # plan key -> Stripe price id (from env, never hardcoded)
     stripe_addon_prices: dict[str, str] = field(default_factory=dict)  # add-on key -> Stripe price id (YTF_STRIPE_PRICE_ADDON_<KEY>)
+    stripe_annual_prices: dict[str, str] = field(default_factory=dict)  # plan key -> yearly Stripe price id (YTF_STRIPE_PRICE_<PLAN>_ANNUAL)
+    stripe_pack_prices: dict[str, str] = field(default_factory=dict)    # pack key -> one-time Stripe price id (YTF_STRIPE_PRICE_PACK_<KEY>)
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = ""
@@ -288,6 +290,8 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         stripe_plan_change_configuration=e.get("STRIPE_PLAN_CHANGE_CONFIGURATION", ""),
         stripe_allow_live=_bool(e.get("STRIPE_ALLOW_LIVE"), False), stripe_prices=prices,
         stripe_addon_prices={k: e[f"YTF_STRIPE_PRICE_ADDON_{k.upper()}"] for k in load_addons() if e.get(f"YTF_STRIPE_PRICE_ADDON_{k.upper()}")},
+        stripe_annual_prices={p: e[f"YTF_STRIPE_PRICE_{p.upper()}_ANNUAL"] for p in ("starter", "creator", "pro") if e.get(f"YTF_STRIPE_PRICE_{p.upper()}_ANNUAL")},
+        stripe_pack_prices={k: e[f"YTF_STRIPE_PRICE_PACK_{k.upper()}"] for k in load_packs() if e.get(f"YTF_STRIPE_PRICE_PACK_{k.upper()}")},
         google_client_id=e.get("GOOGLE_CLIENT_ID", ""), google_client_secret=e.get("GOOGLE_CLIENT_SECRET", ""), google_redirect_uri=e.get("GOOGLE_REDIRECT_URI", ""),
         storage_backend=(e.get("STORAGE_BACKEND") or "local").lower(), storage_local_root=e.get("STORAGE_LOCAL_ROOT", ""),
         s3_endpoint=e.get("OBJECT_STORAGE_ENDPOINT", ""), s3_bucket=e.get("OBJECT_STORAGE_BUCKET", ""), s3_region=e.get("OBJECT_STORAGE_REGION", ""),
@@ -355,3 +359,15 @@ def load_addons(path: Path | None = None) -> dict[str, dict[str, Any]]:
     """Add-ons bought on top of a plan (plans.json "addons"). Prices come from YTF_STRIPE_PRICE_ADDON_<KEY>, never from the file."""
     data = json.loads((path or (Path(__file__).parent / "plans.json")).read_text(encoding="utf-8"))
     return {a["key"]: a for a in data.get("addons") or []}
+
+
+def load_packs(path: Path | None = None) -> dict[str, dict[str, Any]]:
+    """One-off extra-video packs (plans.json "packs"). Prices come from YTF_STRIPE_PRICE_PACK_<KEY>, never from the file."""
+    data = json.loads((path or (Path(__file__).parent / "plans.json")).read_text(encoding="utf-8"))
+    return {p["key"]: p for p in data.get("packs") or []}
+
+
+def load_referral(path: Path | None = None) -> dict[str, Any]:
+    """Referral reward (plans.json "referral"): bonus videos for the referrer and the friend on the friend's first paid invoice."""
+    data = json.loads((path or (Path(__file__).parent / "plans.json")).read_text(encoding="utf-8"))
+    return dict(data.get("referral") or {"bonus_videos": 0, "max_rewards_per_referrer": 0})

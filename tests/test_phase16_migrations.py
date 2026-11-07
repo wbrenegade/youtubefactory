@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0006_cartoon_studio"   # Phase 25 (Cartoon Studio add-on)
+HEAD = "0007_growth"   # Phase 26 (annual plans, referrals)
 
 
 class MigrationChecks:

@@ -12,7 +12,7 @@ from typing import Any, Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import DEFAULT_FLAGS, SaasSettings, load_addons, load_plans
+from .config import DEFAULT_FLAGS, SaasSettings, load_addons, load_packs, load_plans, load_referral
 from .crypto import CredentialCipher
 from .db import Database
 from .models import AuditEvent, Notification, PlatformSetting, utcnow
@@ -32,6 +32,8 @@ class Platform:
     engine_factory: Callable[[], Any]
     plans: dict[str, dict[str, Any]] = field(default_factory=load_plans)
     addons: dict[str, dict[str, Any]] = field(default_factory=load_addons)   # plans.json "addons" (Cartoon Studio)
+    packs: dict[str, dict[str, Any]] = field(default_factory=load_packs)     # plans.json "packs" (extra-video packs)
+    referral: dict[str, Any] = field(default_factory=load_referral)          # plans.json "referral"
     clock: Callable[[], datetime] = utcnow
     email_provider: Any = None          # None: built from settings (saas/email.py); tests inject a fake transport
     image_transport: Any = None         # None: real OpenAI image requests (characters); tests inject a fake transport
@@ -79,7 +81,7 @@ def audit(s: Session, action: str, *, actor: str | None = None, workspace_id: st
 
 NOTIFICATION_KINDS = {"video_ready": "Video ready", "needs_review": "Needs your review", "upload_complete": "Upload complete",
                       "scheduled_publish": "Scheduled publish", "automation_stopped": "Automation stopped", "billing_problem": "Billing problem",
-                      "youtube_disconnected": "YouTube disconnected"}
+                      "youtube_disconnected": "YouTube disconnected", "bonus_videos": "Extra videos"}
 
 
 def notify(s: Session, workspace_id: str, kind: str, title: str, body: str = "", link: str | None = None, dedupe_key: str | None = None) -> bool:

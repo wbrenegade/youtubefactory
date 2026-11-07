@@ -180,14 +180,18 @@ def create_app(platform: Platform) -> FastAPI:
     @r.get("/public/config")
     def public_config(s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         plans = [{"key": p["key"], "name": p["name"], "tagline": p["tagline"], "purchasable": p["purchasable"], "displayPrice": p.get("display_price"),
-                  "limits": p["limits"], "features": p["features"], "checkoutAvailable": bool(platform.settings.stripe_prices.get(p["key"]))}
+                  "limits": p["limits"], "features": p["features"], "checkoutAvailable": bool(platform.settings.stripe_prices.get(p["key"])),
+                  "annualDisplayPrice": p.get("annual_display_price"), "annualCheckoutAvailable": bool(platform.settings.stripe_annual_prices.get(p["key"]))}
                  for p in platform.plans.values()]
         m = platform.maintenance(s)
         legal = {"operatorName": platform.settings.operator_name, "supportEmail": platform.settings.support_email}
         addons = [{"key": a["key"], "name": a["name"], "tagline": a.get("tagline", ""), "displayPrice": a.get("display_price"), "limits": a.get("limits", {}),
                    "eligiblePlans": a.get("eligible_plans", []), "checkoutAvailable": bool(platform.settings.stripe_addon_prices.get(a["key"]))}
                   for a in platform.addons.values() if platform.flag(s, a.get("flag") or a["key"])]
-        return {"banner": platform.settings.banner(), "plans": plans, "addons": addons, "signupMode": platform.signup_mode(s), "flags": platform.flags(s), "legal": legal,
+        packs = [{"key": k, "name": p["name"], "videos": p["videos"], "displayPrice": p.get("display_price"),
+                  "checkoutAvailable": bool(platform.settings.stripe_pack_prices.get(k))} for k, p in platform.packs.items()]
+        return {"banner": platform.settings.banner(), "plans": plans, "addons": addons, "packs": packs,
+                "referralBonusVideos": int(platform.referral.get("bonus_videos") or 0), "signupMode": platform.signup_mode(s), "flags": platform.flags(s), "legal": legal,
                 "maintenance": {"enabled": bool(m.get("enabled")), "message": m.get("message") or ""},
                 "youtubePrivateLock": platform.settings.youtube_private_lock}
 
@@ -197,11 +201,12 @@ def create_app(platform: Platform) -> FastAPI:
         password: str = Field(max_length=256)
         workspaceName: str = Field(default="", max_length=120)
         inviteCode: str = Field(default="", max_length=100)
+        referralCode: str = Field(default="", max_length=32)
 
     @r.post("/auth/signup", status_code=201)
     def signup_route(body: SignupIn, request: Request, response: Response, s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         rate("signup", ip(request))
-        res = AU.signup(s, platform, email=body.email, password=body.password, workspace_name=body.workspaceName, invite_code=body.inviteCode)
+        res = AU.signup(s, platform, email=body.email, password=body.password, workspace_name=body.workspaceName, invite_code=body.inviteCode, referral_code=body.referralCode)
         if res.status == "active":
             new = AU.create_session(s, platform, res.user, res.workspace.id, ip=ip(request), user_agent=request.headers.get("user-agent", ""))
             set_session_cookies(response, new)
@@ -1043,11 +1048,12 @@ def create_app(platform: Platform) -> FastAPI:
 
     class CheckoutIn(BaseModel):
         plan: str = Field(max_length=32)
+        interval: str = Field(default="month", max_length=8)
 
     @r.post("/billing/checkout")
     def checkout(body: CheckoutIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         ctx.require_role("owner")
-        return {"url": BL.start_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, plan_key=body.plan), "mode": platform.settings.stripe_mode}
+        return {"url": BL.start_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, plan_key=body.plan, interval=body.interval), "mode": platform.settings.stripe_mode}
 
     @r.post("/billing/addons/{addon_key}/checkout")
     def addon_checkout(addon_key: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -1055,6 +1061,17 @@ def create_app(platform: Platform) -> FastAPI:
         ctx.require_role("owner")
         return {"url": BL.start_addon_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, addon_key=addon_key[:32]),
                 "mode": platform.settings.stripe_mode}
+
+    @r.post("/billing/packs/{pack_key}/checkout")
+    def pack_checkout(pack_key: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Buy an extra-video pack (one-time Stripe payment). The videos are added when Stripe confirms the payment."""
+        ctx.require_role("owner")
+        return {"url": BL.start_pack_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, pack_key=pack_key[:32]),
+                "mode": platform.settings.stripe_mode}
+
+    @r.get("/referral")
+    def referral(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return BL.referral_summary(s, platform, ctx.workspace_id)
 
     @r.post("/billing/portal")
     def portal(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -1085,6 +1102,11 @@ def create_app(platform: Platform) -> FastAPI:
                 "storageBytes": int(s.scalar(select(func.coalesce(func.sum(Asset.size_bytes), 0))) or 0),
                 "workers": [{"id": w.worker_id, "kind": w.kind, "lastSeen": w.last_seen, "job": w.current_job_id} for w in s.scalars(select(WorkerHeartbeat))],
                 "maintenance": platform.maintenance(s), "flags": platform.flags(s), "signupMode": platform.signup_mode(s), "banner": platform.settings.banner()}
+
+    @a.get("/business")
+    def admin_business(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        audit(s, "admin.view_business", actor=ctx.user_id)
+        return BL.business_metrics(s, platform)
 
     @a.get("/users")
     def admin_users(ctx: TenantContext = Depends(admin_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
@@ -1249,7 +1271,8 @@ def create_app(platform: Platform) -> FastAPI:
                 "worker": {"ok": fresh("worker")}, "scheduler": {"ok": fresh("scheduler")},
                 "email": {"mode": st.email_mode.upper(), "provider": st.email_provider, "providerConfigured": bool(st.email_smtp_host or st.email_provider_key),
                           "failures": int(s.scalar(select(func.count()).select_from(EmailOutbox).where(EmailOutbox.status == "failed")) or 0)},
-                "stripe": {"mode": st.stripe_mode, "webhookSecretConfigured": bool(st.stripe_webhook_secret), "pricesConfigured": sorted(st.stripe_prices)},
+                "stripe": {"mode": st.stripe_mode, "webhookSecretConfigured": bool(st.stripe_webhook_secret), "pricesConfigured": sorted(st.stripe_prices),
+                           "annualPricesConfigured": sorted(st.stripe_annual_prices), "packPricesConfigured": sorted(st.stripe_pack_prices)},
                 "google": {"youtubeMode": st.youtube_label, "clientConfigured": bool(st.google_client_id and st.google_client_secret),
                            "redirectUri": YT.redirect_uri(platform), "redirectValid": valid_callback(YT.redirect_uri(platform), st.public_base_url),
                            "redirectHttps": YT.redirect_uri(platform).startswith("https://"), "realTestChannelsAllowlisted": len(st.youtube_real_test_channel_ids),

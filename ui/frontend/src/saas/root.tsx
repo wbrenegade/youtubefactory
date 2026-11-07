@@ -16,8 +16,12 @@ export function EnvBanner() {
     {cfg.maintenance?.enabled && <span className="env-maint">MAINTENANCE: {cfg.maintenance.message || 'new videos paused'}</span>}</div>
 }
 
+const REF_KEY = 'ff_ref'
+export function savedReferral(): string { try { return localStorage.getItem(REF_KEY) || '' } catch { return '' } }
+
 export function SaasRoot() {
   const [cfg, setCfg] = useState<AnyRecord | null>(null)
+  useEffect(() => { const ref = new URLSearchParams(window.location.search).get('ref'); if (ref && /^[A-Za-z0-9]{4,16}$/.test(ref)) { try { localStorage.setItem(REF_KEY, ref.toUpperCase()) } catch { /* private mode */ } } }, [])
   useEffect(() => { api('/api/public/config').then(setCfg).catch(() => setCfg({ banner: { environment: 'UNKNOWN', stripe: '?', youtube: '?' }, plans: [] })) }, [])
   return <ConfigCtx.Provider value={cfg}><EnvBanner />
     <Routes>
@@ -57,15 +61,23 @@ function PublicPage({ children }: { children: ReactNode }) {
   return <div className="pub"><PublicNav /><main className="pub-main">{children}</main><PublicFooter /></div>
 }
 
-export function PlanCards({ onChoose, current }: { onChoose?: (key: string) => void; current?: string }) {
+export function PlanCards({ onChoose, current, currentInterval = 'month' }: { onChoose?: (key: string, interval: 'month' | 'year') => void; current?: string; currentInterval?: string }) {
   const cfg = useConfig()
   const plans = (cfg?.plans || []).filter((p: AnyRecord) => p.purchasable)
   const featured = plans.length >= 3 ? plans[Math.floor(plans.length / 2)].key : ''
-  return <div className="plan-grid">{plans.map((p: AnyRecord) => {
+  const annualOffered = plans.some((p: AnyRecord) => p.annualCheckoutAvailable)
+  const [interval, setInterval] = useState<'month' | 'year'>(currentInterval === 'year' ? 'year' : 'month')
+  const yearly = annualOffered && interval === 'year'
+  return <div className="form-stack">{annualOffered && <div className="interval-switch" role="group" aria-label="Billing period">
+      <button className={`chip ${!yearly ? 'on' : ''}`} aria-pressed={!yearly} onClick={() => setInterval('month')}>Monthly</button>
+      <button className={`chip ${yearly ? 'on' : ''}`} aria-pressed={yearly} onClick={() => setInterval('year')}>Yearly <span className="tag">2 months free</span></button></div>}
+    <div className="plan-grid">{plans.map((p: AnyRecord) => {
     const isFeatured = !current && p.key === featured
-    return <div key={p.key} className={`plan-card ${current === p.key ? 'current' : ''} ${isFeatured ? 'featured' : ''}`}>
-      {current === p.key ? <span className="plan-badge">Your plan</span> : isFeatured && <span className="plan-badge">Most popular</span>}
-      <div><div className="plan-name">{p.name}</div><div className="plan-price">{p.displayPrice}</div></div><p>{p.tagline}</p>
+    const isCurrent = current === p.key && (currentInterval === 'year') === yearly
+    const available = yearly ? p.annualCheckoutAvailable : p.checkoutAvailable
+    return <div key={p.key} className={`plan-card ${isCurrent ? 'current' : ''} ${isFeatured ? 'featured' : ''}`}>
+      {isCurrent ? <span className="plan-badge">Your plan</span> : isFeatured && <span className="plan-badge">Most popular</span>}
+      <div><div className="plan-name">{p.name}</div><div className="plan-price">{yearly && p.annualDisplayPrice ? p.annualDisplayPrice : p.displayPrice}</div></div><p>{p.tagline}</p>
       <ul><li><Check size={15} /> {p.limits.videos_per_month} videos a month</li>
         <li><Check size={15} /> {p.features.ai_characters ? 'Stock, AI images and your own AI characters' : p.features.ai_visuals_allowed ? 'Stock photos, clips and AI images' : 'Stock photos and video clips'}</li>
         <li><Check size={15} /> {p.limits.connected_channels} YouTube channel{p.limits.connected_channels === 1 ? '' : 's'}</li>
@@ -73,10 +85,10 @@ export function PlanCards({ onChoose, current }: { onChoose?: (key: string) => v
         <li><Check size={15} /> {p.features.automation_enabled ? `Posting schedules (${p.limits.automation_profiles})` : 'Make videos when you want'}</li>
         <li><Check size={15} /> {p.features.advanced_analytics ? 'Advanced analytics' : 'Analytics'}</li>
         <li><Check size={15} /> {p.limits.concurrent_jobs} video{p.limits.concurrent_jobs === 1 ? '' : 's'} in the works at once</li></ul>
-      {onChoose ? <button className={`button ${isFeatured || current !== p.key ? 'primary' : ''}`} disabled={current === p.key || !p.checkoutAvailable} onClick={() => onChoose(p.key)}>{current === p.key ? 'Current plan' : p.checkoutAvailable ? `Switch to ${p.name}` : 'Not available yet'}</button>
+      {onChoose ? <button className={`button ${isFeatured || !isCurrent ? 'primary' : ''}`} disabled={isCurrent || !available} onClick={() => onChoose(p.key, yearly ? 'year' : 'month')}>{isCurrent ? 'Current plan' : available ? (current === p.key ? `Switch to ${yearly ? 'yearly' : 'monthly'}` : `Switch to ${p.name}`) : 'Not available yet'}</button>
         : <Link className={`button ${isFeatured ? 'primary' : ''}`} to="/signup">Start free</Link>}
     </div>
-  })}</div>
+  })}</div></div>
 }
 
 const DEMO_TOPICS = ['Why do cats knead blankets?', 'How did the pyramids get built?', 'What makes a car shake at 60 mph?']
@@ -154,7 +166,7 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     try {
       if (mode === 'login') { await api('/api/auth/login', { body: { email, password } }); navigate(safeNext(params.get('next'))) }
       else {
-        const r = await api('/api/auth/signup', { body: { email, password, workspaceName: ws, inviteCode: invite } })
+        const r = await api('/api/auth/signup', { body: { email, password, workspaceName: ws, inviteCode: invite, referralCode: params.get('ref') || savedReferral() } })
         if (r.status === 'active') navigate('/app'); else setMsg(r.message)
       }
     } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
@@ -162,6 +174,7 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const draft = legalReady(cfg) ? '' : ' (draft)'
   return <PublicPage><div className="auth-wrap"><div className="auth-card"><h1>{mode === 'login' ? 'Welcome back' : 'Make your first video free'}</h1>
     <p className="sub">{mode === 'login' ? 'Log in to your studio.' : 'Create an account. No card needed.'}</p>
+    {mode === 'signup' && (params.get("ref") || savedReferral()) && (cfg?.referralBonusVideos ?? 0) > 0 && cfg && <div className="ok-box">A friend invited you: you both get {cfg.referralBonusVideos} extra videos when you subscribe.</div>}
     <form onSubmit={submit} className="form-stack">
       <label>Email<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
       <label>Password{mode === 'signup' && <span className="optional">At least 10 characters</span>}<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'signup' ? 10 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required /></label>

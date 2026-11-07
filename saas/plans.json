@@ -1,23 +1,28 @@
 {
-  "note": "Plan limits and features. Charged prices come from Stripe price ids referenced by environment variables (YTF_STRIPE_PRICE_<PLAN>), never from this file. 'display_price' is only the label shown on the pricing page: keep it in step with the Stripe prices. ai_clip_units_per_month: AI video clips per billing period (a Kling clip takes 1 unit, a Seedance clip 4; data/visual_policy.json providers.ai_video); max_spend_usd_per_month includes that allowance at Kling's price.",
+  "note": "Plan limits and features. Charged prices come from Stripe price ids referenced by environment variables (YTF_STRIPE_PRICE_<PLAN>), never from this file. 'display_price' is only the label shown on the pricing page: keep it in step with the Stripe prices. ai_clip_units_per_month: AI video clips per billing period (a Kling clip takes 1 unit, a Seedance clip 4; data/visual_policy.json providers.ai_video); max_spend_usd_per_month includes that allowance at Kling's price and stays at about 70% of the plan price (worst case ~$2 per video + $0.56 per clip). Annual prices come from YTF_STRIPE_PRICE_<PLAN>_ANNUAL; an annual plan keeps MONTHLY allowances. price_usd_month/price_usd_year are only used for the admin revenue estimate.",
   "plans": [
     {"key": "free_trial", "name": "Free Trial", "tagline": "Try your first video free", "purchasable": false, "display_price": "Free",
      "limits": {"videos_per_month": 1, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 2, "max_spend_usd_per_month": 3, "ai_clip_units_per_month": 0},
      "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false, "ai_clips": false}},
-    {"key": "starter", "name": "Starter", "tagline": "For trying the platform", "purchasable": true, "display_price": "$19/mo",
+    {"key": "starter", "name": "Starter", "tagline": "For trying the platform", "purchasable": true, "display_price": "$19/mo", "annual_display_price": "$190/yr", "price_usd_month": 19, "price_usd_year": 190,
      "limits": {"videos_per_month": 4, "connected_channels": 1, "automation_profiles": 0, "concurrent_jobs": 1, "storage_gb": 10, "max_spend_usd_per_month": 10, "ai_clip_units_per_month": 0},
      "features": {"analytics": true, "advanced_analytics": false, "automation_enabled": false, "priority_queue": false, "ai_visuals_allowed": false, "stock_visuals": true, "ai_characters": false, "ai_clips": false}},
-    {"key": "creator", "name": "Creator", "tagline": "For consistent creators", "purchasable": true, "display_price": "$49/mo",
-     "limits": {"videos_per_month": 12, "connected_channels": 2, "automation_profiles": 2, "concurrent_jobs": 2, "storage_gb": 50, "max_spend_usd_per_month": 47, "ai_clip_units_per_month": 24},
+    {"key": "creator", "name": "Creator", "tagline": "For consistent creators", "purchasable": true, "display_price": "$49/mo", "annual_display_price": "$490/yr", "price_usd_month": 49, "price_usd_year": 490,
+     "limits": {"videos_per_month": 12, "connected_channels": 2, "automation_profiles": 2, "concurrent_jobs": 2, "storage_gb": 50, "max_spend_usd_per_month": 34, "ai_clip_units_per_month": 12},
      "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": false, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": false, "ai_clips": true}},
-    {"key": "pro", "name": "Pro", "tagline": "For multi-channel creators", "purchasable": true, "display_price": "$129/mo",
-     "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200, "max_spend_usd_per_month": 117, "ai_clip_units_per_month": 60},
+    {"key": "pro", "name": "Pro", "tagline": "For multi-channel creators", "purchasable": true, "display_price": "$129/mo", "annual_display_price": "$1,290/yr", "price_usd_month": 129, "price_usd_year": 1290,
+     "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200, "max_spend_usd_per_month": 90, "ai_clip_units_per_month": 30},
      "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": true, "ai_clips": true}}
   ],
   "addons_note": "Add-ons are bought separately (their own Stripe subscription, price id from YTF_STRIPE_PRICE_ADDON_<KEY>) on top of an eligible plan. cartoon_episodes_per_month: Cartoon Studio episodes per add-on billing period; max_spend_usd_per_month: provider cost cap for the add-on (script writing; rendering is local CPU).",
   "addons": [
-    {"key": "cartoons", "name": "Cartoon Studio", "tagline": "Animated cartoon episodes with your own cast", "display_price": "$15/mo",
+    {"key": "cartoons", "name": "Cartoon Studio", "tagline": "Animated cartoon episodes with your own cast", "display_price": "$15/mo", "price_usd_month": 15,
      "eligible_plans": ["starter", "creator", "pro"], "flag": "cartoons",
      "limits": {"cartoon_episodes_per_month": 10, "max_spend_usd_per_month": 5}}
-  ]
+  ],
+  "packs_note": "One-off extra-video packs (Stripe one-time price YTF_STRIPE_PRICE_PACK_<KEY>). Bonus videos never expire and are used only after the monthly allowance runs out; paid plans only.",
+  "packs": [
+    {"key": "video5", "name": "5 extra videos", "videos": 5, "display_price": "$15", "price_usd": 15}
+  ],
+  "referral": {"bonus_videos": 3, "max_rewards_per_referrer": 20}
 }
