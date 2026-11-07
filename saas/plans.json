@@ -13,5 +13,11 @@
     {"key": "pro", "name": "Pro", "tagline": "For multi-channel creators", "purchasable": true, "display_price": "$129/mo",
      "limits": {"videos_per_month": 30, "connected_channels": 5, "automation_profiles": 10, "concurrent_jobs": 3, "storage_gb": 200, "max_spend_usd_per_month": 117, "ai_clip_units_per_month": 60},
      "features": {"analytics": true, "advanced_analytics": true, "automation_enabled": true, "priority_queue": true, "ai_visuals_allowed": true, "stock_visuals": true, "ai_characters": true, "ai_clips": true}}
+  ],
+  "addons_note": "Add-ons are bought separately (their own Stripe subscription, price id from YTF_STRIPE_PRICE_ADDON_<KEY>) on top of an eligible plan. cartoon_episodes_per_month: Cartoon Studio episodes per add-on billing period; max_spend_usd_per_month: provider cost cap for the add-on (script writing; rendering is local CPU).",
+  "addons": [
+    {"key": "cartoons", "name": "Cartoon Studio", "tagline": "Animated cartoon episodes with your own cast", "display_price": "$15/mo",
+     "eligible_plans": ["starter", "creator", "pro"], "flag": "cartoons",
+     "limits": {"cartoon_episodes_per_month": 10, "max_spend_usd_per_month": 5}}
   ]
 }

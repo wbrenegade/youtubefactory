@@ -12,7 +12,7 @@ from typing import Any, Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import DEFAULT_FLAGS, SaasSettings, load_plans
+from .config import DEFAULT_FLAGS, SaasSettings, load_addons, load_plans
 from .crypto import CredentialCipher
 from .db import Database
 from .models import AuditEvent, Notification, PlatformSetting, utcnow
@@ -31,9 +31,11 @@ class Platform:
     google: Any
     engine_factory: Callable[[], Any]
     plans: dict[str, dict[str, Any]] = field(default_factory=load_plans)
+    addons: dict[str, dict[str, Any]] = field(default_factory=load_addons)   # plans.json "addons" (Cartoon Studio)
     clock: Callable[[], datetime] = utcnow
     email_provider: Any = None          # None: built from settings (saas/email.py); tests inject a fake transport
     image_transport: Any = None         # None: real OpenAI image requests (characters); tests inject a fake transport
+    cartoon_engine_factory: Callable[[], Any] | None = None   # None: the real Cartoon Studio engine (saas/cartoons.py); tests inject a fake
 
     def __post_init__(self) -> None:
         from .quota import MeteredGoogle

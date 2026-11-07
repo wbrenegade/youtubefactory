@@ -184,7 +184,10 @@ def create_app(platform: Platform) -> FastAPI:
                  for p in platform.plans.values()]
         m = platform.maintenance(s)
         legal = {"operatorName": platform.settings.operator_name, "supportEmail": platform.settings.support_email}
-        return {"banner": platform.settings.banner(), "plans": plans, "signupMode": platform.signup_mode(s), "flags": platform.flags(s), "legal": legal,
+        addons = [{"key": a["key"], "name": a["name"], "tagline": a.get("tagline", ""), "displayPrice": a.get("display_price"), "limits": a.get("limits", {}),
+                   "eligiblePlans": a.get("eligible_plans", []), "checkoutAvailable": bool(platform.settings.stripe_addon_prices.get(a["key"]))}
+                  for a in platform.addons.values() if platform.flag(s, a.get("flag") or a["key"])]
+        return {"banner": platform.settings.banner(), "plans": plans, "addons": addons, "signupMode": platform.signup_mode(s), "flags": platform.flags(s), "legal": legal,
                 "maintenance": {"enabled": bool(m.get("enabled")), "message": m.get("message") or ""},
                 "youtubePrivateLock": platform.settings.youtube_private_lock}
 
@@ -410,6 +413,75 @@ def create_app(platform: Platform) -> FastAPI:
         t.clip_model = checked_clip_model(s, ctx, body.clipModel)
         return topic_json(t)
 
+    # ---------------------------------------------------------------- Cartoon Studio add-on (saas/cartoons.py)
+    class CartoonShowIn(BaseModel):
+        title: str = Field(default="", max_length=100)
+        concept: str = Field(default="", max_length=2000)
+        notes: str = Field(default="", max_length=1500)
+        audience: str = Field(default="family", max_length=20)
+        tone: list[str] = Field(default_factory=list, max_length=4)
+        locations: list[str] = Field(default_factory=list, max_length=5)
+        music: str = Field(default="", max_length=10)
+        characters: list[dict[str, Any]] = Field(default_factory=list, max_length=4)
+
+    class CartoonEpisodeIn(BaseModel):
+        description: str = Field(min_length=4, max_length=2000)
+        title: str = Field(default="", max_length=100)
+        scenesText: str = Field(default="", max_length=4000)
+        length: str = Field(default="standard", max_length=16)
+        channelId: str | None = Field(default=None, max_length=36)
+        requestId: str = Field(min_length=1, max_length=80)
+
+    @r.get("/cartoons")
+    def cartoons(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Cartoon Studio add-on: whether it can be used or bought, this period's episode allowance, and what a show may contain."""
+        from scripts.cartoon_studio.facefree import options
+
+        from . import cartoons as CT
+
+        d = BL.can_use_cartoons(s, platform, ctx.workspace_id)
+        return {"allowed": d.ok, "reason": d.reason, "code": d.code, "addon": BL.addon_state(s, platform, ctx.workspace_id, "cartoons"),
+                "allowance": BL.cartoon_allowance(s, platform, ctx.workspace_id), "options": options(),
+                "shows": [CT.public_show(x) for x in CT.list_shows(s, ctx)]}
+
+    @r.post("/cartoons/shows", status_code=201)
+    def cartoon_show_create(body: CartoonShowIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import cartoons as CT
+
+        rate("cartoon_show", ctx.workspace_id)
+        return CT.public_show(CT.create_show(s, platform, ctx, body.model_dump()), [])
+
+    @r.get("/cartoons/shows/{show_id}")
+    def cartoon_show(show_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import cartoons as CT
+
+        show = CT.owned_show(s, ctx, show_id)
+        return CT.public_show(show, CT.show_episodes(s, ctx, show.id))
+
+    @r.put("/cartoons/shows/{show_id}")
+    def cartoon_show_update(show_id: str, body: CartoonShowIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import cartoons as CT
+
+        rate("cartoon_show", ctx.workspace_id)
+        show = CT.update_show(s, platform, ctx, show_id, body.model_dump())
+        return CT.public_show(show, CT.show_episodes(s, ctx, show.id))
+
+    @r.delete("/cartoons/shows/{show_id}")
+    def cartoon_show_delete(show_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import cartoons as CT
+
+        CT.delete_show(s, platform, ctx, show_id)
+        return {"ok": True}
+
+    @r.post("/cartoons/shows/{show_id}/episodes", status_code=202)
+    def cartoon_episode(show_id: str, body: CartoonEpisodeIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import cartoons as CT
+
+        rate("generate", ctx.workspace_id)
+        job = CT.enqueue_episode(s, platform, ctx, show_id=show_id, data={"description": body.description, "title": body.title,
+                                 "scenesText": body.scenesText, "length": body.length}, idempotency_key=body.requestId, channel_id=body.channelId)
+        return job_json(s, ctx, job)
+
     @r.get("/clips")
     def clips(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         """AI video clips (Creator/Pro): the models a topic can choose and this billing period's allowance."""
@@ -467,19 +539,26 @@ def create_app(platform: Platform) -> FastAPI:
         return job_json(s, ctx, job)
 
     def topic_titles(s: Session, ctx: TenantContext, jobs_: list[GenerationJob]) -> dict[str, str]:
+        """Job id -> the title shown for it: its topic's title, or for a cartoon episode (no topic) its video's title."""
+        out: dict[str, str] = {}
         ids = {j.topic_id for j in jobs_ if j.topic_id}
-        if not ids:
-            return {}
-        return dict(s.execute(select(Topic.id, Topic.title).where(Topic.workspace_id == ctx.workspace_id, Topic.id.in_(ids))).all())
+        if ids:
+            topics = dict(s.execute(select(Topic.id, Topic.title).where(Topic.workspace_id == ctx.workspace_id, Topic.id.in_(ids))).all())
+            out.update({j.id: topics[j.topic_id] for j in jobs_ if j.topic_id in topics})
+        vids = {j.video_id for j in jobs_ if j.kind == "cartoon" and j.video_id}
+        if vids:
+            titles = dict(s.execute(select(Video.id, Video.title).where(Video.workspace_id == ctx.workspace_id, Video.id.in_(vids))).all())
+            out.update({j.id: titles[j.video_id] for j in jobs_ if j.kind == "cartoon" and j.video_id in titles})
+        return out
 
     def job_json(s: Session, ctx: TenantContext, j: GenerationJob) -> dict[str, Any]:
-        return JB.public_job(j, topic_titles(s, ctx, [j]).get(j.topic_id or ""))
+        return JB.public_job(j, topic_titles(s, ctx, [j]).get(j.id))
 
     @r.get("/jobs")
     def jobs(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
         js = list(list_owned(s, GenerationJob, ctx, order_by=GenerationJob.queued_at.desc(), limit=100))
         titles = topic_titles(s, ctx, js)
-        return [JB.public_job(j, titles.get(j.topic_id or "")) for j in js]
+        return [JB.public_job(j, titles.get(j.id)) for j in js]
 
     @r.get("/jobs/{job_id}")
     def job(job_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -969,6 +1048,13 @@ def create_app(platform: Platform) -> FastAPI:
     def checkout(body: CheckoutIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         ctx.require_role("owner")
         return {"url": BL.start_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, plan_key=body.plan), "mode": platform.settings.stripe_mode}
+
+    @r.post("/billing/addons/{addon_key}/checkout")
+    def addon_checkout(addon_key: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Buy an add-on (Cartoon Studio) on its own Stripe subscription. Cancel or change it in Manage billing (Stripe portal)."""
+        ctx.require_role("owner")
+        return {"url": BL.start_addon_checkout(s, platform, workspace_id=ctx.workspace_id, email=ctx.email, addon_key=addon_key[:32]),
+                "mode": platform.settings.stripe_mode}
 
     @r.post("/billing/portal")
     def portal(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:

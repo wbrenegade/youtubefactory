@@ -68,6 +68,7 @@ def build_platform(settings: SaasSettings | None = None, *, engine: str | None =
         work = Path(settings.work_root or "saas-work") / "fake-engine"
         # the fake engine calls no paid provider: its true measured cost is $0.00 (tests inject their own costs)
         platform.engine_factory = lambda: FakeEngine(work, cost_per_paid_stage=0.0)
+        platform.cartoon_engine_factory = lambda: FakeEngine(work, cost_per_paid_stage=0.0)   # no CPU render outside SaaS mode
     if settings.mode == "saas":
         os.environ["YTF_OUTBOUND_GUARD"] = "1"   # SSRF guard for every factory HTTP fetch (scripts/youtube_factory/phase3/net.py)
         if hasattr(platform.storage, "assert_private") and os.environ.get("STORAGE_PRIVACY_CHECK", "1") != "0":

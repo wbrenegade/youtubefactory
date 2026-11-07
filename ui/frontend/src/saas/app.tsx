@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Camera, Check, ChevronRight, Copy, CreditCard, Download, Film, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, BarChart3, Bell, CalendarClock, Camera, Check, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { Brand, PlanCards, useConfig } from './root'
 
@@ -49,6 +49,7 @@ export function CustomerApp() {
   const ws = useData<AnyRecord>(me.data ? '/api/workspace' : '', 20000)
   const videos = useData<AnyRecord[]>(me.data ? '/api/videos' : '', 20000)
   const yt = useYouTubeConnect()
+  const cartoonsOn = useConfig()?.flags?.cartoons === true
   const [open, setOpen] = useState(false), [verifyMsg, setVerifyMsg] = useState('')
   useEffect(() => { if (me.error && /log in|401/i.test(me.error)) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`) }, [me.error])
   useEffect(() => { setOpen(false) }, [location.pathname])
@@ -65,7 +66,8 @@ export function CustomerApp() {
     <aside className="side" aria-label="App navigation"><Brand to="/app" />
       <Link className="button primary block new-video" to="/app"><Sparkles size={16} /> New video</Link>
       <nav className="nav-group">{link('/app', 'Studio', Wand2)}{link('/app/videos', 'Videos', Film, toReview ? <span className="nav-count" title={`${toReview} to review`}>{toReview}</span> : null)}
-        {link('/app/topics', 'Topics', Lightbulb)}{link('/app/characters', 'Characters', Smile, usage && !usage.features?.ai_characters ? <span className="tag">Pro</span> : null)}</nav>
+        {link('/app/topics', 'Topics', Lightbulb)}{link('/app/characters', 'Characters', Smile, usage && !usage.features?.ai_characters ? <span className="tag">Pro</span> : null)}
+        {cartoonsOn && link('/app/cartoons', 'Cartoons', Clapperboard, usage && !(usage.addons || []).some((a: AnyRecord) => a.key === 'cartoons' && a.active) ? <span className="tag">Add-on</span> : null)}</nav>
       {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/automation', 'Schedules', CalendarClock)}{link('/app/analytics', 'Analytics', BarChart3)}</nav>}
       <div className="side-foot">
         {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left</span></div>
@@ -81,6 +83,7 @@ export function CustomerApp() {
       <Routes>
         <Route index element={me.data.onboarded ? <HomePage onChange={() => { void ws.reload(); void videos.reload() }} /> : <Onboarding onDone={me.reload} />} />
         <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage onChange={() => void videos.reload()} />} /><Route path="characters" element={<CharactersPage />} />
+        {cartoonsOn && <Route path="cartoons" element={<CartoonsPage />} />}
         <Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
         <Route path="settings/*" element={<SettingsPage me={me.data} />} />{me.data.isAdmin && <Route path="admin" element={<AdminPage />} />}
       </Routes></main></div>
@@ -264,6 +267,90 @@ function CharactersPage() {
           <div className="character-actions">{c.status !== 'drawing' && <button className="button small" onClick={() => void act(`/api/characters/${c.id}/redraw`, 'POST')}><RefreshCw size={14} /> Redraw</button>}
             <button className="button small danger-quiet" onClick={() => { if (confirm(`Delete ${c.name}? Topics that use it go back to no character.`)) void act(`/api/characters/${c.id}`, 'DELETE') }}><Trash2 size={14} /> Delete</button></div></div>)}</div>
           <span className="hint">To use a character, open More options when you start a video.</span></>}</div></div>}</div>
+}
+
+// ---------------------------------------------------------------- Cartoon Studio add-on
+const SPECIES_LABEL = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Human')
+const VOICE_LABEL = (v?: string) => (v || '').replace('kokoro:', '').replace(/^[ab][fm]_/, '').replace(/^./, (c) => c.toUpperCase())
+
+async function buyAddon(key: string, setErr: (m: string) => void) {
+  try { const r = await api(`/api/billing/addons/${key}/checkout`, { method: 'POST' }); window.location.href = r.url } catch (e) { setErr((e as Error).message) }
+}
+
+function CartoonsPage() {
+  const data = useData<AnyRecord>('/api/cartoons')
+  const [sel, setSel] = useState(''), [err, setErr] = useState('')
+  const d = data.data
+  const head = <PageHead title="Cartoons" sub="Describe a show and its cast once. Each episode is written, voiced, animated and lands in Videos, ready to review and post." />
+  if (!d) return <div className="page-stack">{head}<Loading error={data.error} /></div>
+  const a = d.addon || {}, al = d.allowance || {}
+  if (!d.allowed) return <div className="page-stack">{head}{err && <div className="error-box">{err}</div>}
+    <div className="upsell"><span className="empty-icon"><Clapperboard size={24} /></span><div><h2>Cartoon Studio add-on, {a.displayPrice}</h2>
+      <p>{a.limits?.cartoon_episodes_per_month} animated episodes a month with your own characters, voices and music. Added to your current plan and billed separately; cancel any time in Manage billing.</p>
+      {d.code !== 'ADDON' && <p className="hint">{d.reason}</p>}</div>
+      {d.code === 'ADDON' && a.purchasable ? <button className="button primary" onClick={() => void buyAddon('cartoons', setErr)}><Sparkles size={15} /> Add Cartoon Studio</button>
+        : <Link to="/app/settings" className="button primary">See plans</Link>}</div></div>
+  const shows: AnyRecord[] = d.shows || []
+  const current = shows.find((x) => x.id === sel)
+  return <div className="page-stack">{head}
+    <div className="facts"><div><span>Episodes this month</span><b>{al.used} used, {al.remaining} left</b></div><div><span>Shows</span><b>{shows.length}</b></div>
+      <div><span>Add-on</span><b>{a.granted ? 'Included' : a.cancelAtPeriodEnd ? 'Ends this period' : 'Active'}</b></div></div>
+    <div className="grid-side-l">
+      <div className="panel">{current ? <EpisodeForm show={current} options={d.options} onBack={() => setSel('')} onChanged={() => void data.reload()} />
+        : <NewShowForm options={d.options} onCreated={(id) => { setSel(id); void data.reload() }} />}</div>
+      <div className="panel"><h2>Your shows</h2>{!shows.length ? <Empty icon={<Clapperboard size={22} />} title="No shows yet"><p>Create one on the left: a concept and up to four characters.</p></Empty> :
+        <div className="character-grid">{shows.map((x) => <button key={x.id} className={`character-card ${x.id === sel ? 'active' : ''}`} onClick={() => setSel(x.id)} style={{ textAlign: 'left' }}>
+          <b>{x.title}</b><small>{x.logline || x.concept}</small>
+          <small>{(x.characters || []).map((c: AnyRecord) => `${c.name} (${SPECIES_LABEL(c.look?.species)})`).join(', ')}</small></button>)}</div>}</div></div></div>
+}
+
+function NewShowForm({ options, onCreated }: { options: AnyRecord; onCreated: (id: string) => void }) {
+  const [title, setTitle] = useState(''), [concept, setConcept] = useState(''), [audience, setAudience] = useState('family'), [tone, setTone] = useState('comedic')
+  const [cast, setCast] = useState<{ name: string; description: string }[]>([{ name: '', description: '' }, { name: '', description: '' }])
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  const setChar = (i: number, k: 'name' | 'description', v: string) => setCast(cast.map((c, j) => (j === i ? { ...c, [k]: v } : c)))
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg('')
+    try {
+      const r = await api('/api/cartoons/shows', { body: { title, concept, audience, tone: [tone], characters: cast.filter((c) => c.name.trim()) } })
+      onCreated(r.id)
+    } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) }
+  }
+  return <form className="form-stack" onSubmit={submit}><h2>New show</h2>
+    <label>Show title<input value={title} maxLength={100} placeholder="Pip and Bolt" onChange={(e) => setTitle(e.target.value)} required /></label>
+    <label>Concept<textarea rows={3} value={concept} minLength={10} maxLength={2000} placeholder="A nervous robot and a confident fox run a tiny bakery that gets very strange orders." onChange={(e) => setConcept(e.target.value)} required /></label>
+    <label>Audience<select value={audience} onChange={(e) => setAudience(e.target.value)}>{Object.entries(options?.audiences || {}).map(([k, v]) => <option key={k} value={k}>{String(v)}</option>)}</select></label>
+    <label>Tone<select value={tone} onChange={(e) => setTone(e.target.value)}>{(options?.tones || []).map((t: string) => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}</select></label>
+    <fieldset className="form-stack"><legend>Cast (1 to {options?.maxCast || 4})</legend>
+      {cast.map((c, i) => <div key={i} className="form-stack"><input value={c.name} maxLength={24} placeholder={`Character ${i + 1} name`} onChange={(e) => setChar(i, 'name', e.target.value)} required={i === 0} />
+        <input value={c.description} maxLength={600} placeholder="Who are they? e.g. a grumpy cat who loves jazz" onChange={(e) => setChar(i, 'description', e.target.value)} /></div>)}
+      {cast.length < (options?.maxCast || 4) && <button type="button" className="button small" onClick={() => setCast([...cast, { name: '', description: '' }])}>Add a character</button>}</fieldset>
+    <span className="hint">Characters can be people or cartoon animals (cat, dog, fox, bear, bunny, robot, alien and more): mention it in the description. Use original characters only.</span>
+    <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Wand2 size={15} />} Create show</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
+}
+
+function EpisodeForm({ show, options, onBack, onChanged }: { show: AnyRecord; options: AnyRecord; onBack: () => void; onChanged: () => void }) {
+  const navigate = useNavigate()
+  const detail = useData<AnyRecord>(`/api/cartoons/shows/${show.id}`, 15000)
+  const [description, setDescription] = useState(''), [title, setTitle] = useState(''), [length, setLength] = useState('standard')
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [rid] = useState(requestId())
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg('')
+    try { const j = await api('/api/cartoons/shows/' + show.id + '/episodes', { body: { description, title, length, requestId: rid } }); onChanged(); navigate(`/app/videos/${j.videoId}`) }
+    catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) }
+  }
+  const remove = async () => { if (!confirm(`Delete ${show.title}? Finished episodes stay in Videos.`)) return; try { await api(`/api/cartoons/shows/${show.id}`, { method: 'DELETE' }); onChanged(); onBack() } catch (e) { setMsg((e as Error).message) } }
+  const eps: AnyRecord[] = detail.data?.episodes || []
+  return <div className="form-stack"><button className="text-link" onClick={onBack}>← All shows</button><h2>{show.title}</h2>{show.logline && <p className="hint">{show.logline}</p>}
+    <div className="facts">{(show.characters || []).map((c: AnyRecord) => <div key={c.name}><span>{SPECIES_LABEL(c.look?.species)} · voice {VOICE_LABEL(c.voice)}</span><b>{c.name}</b></div>)}</div>
+    <form className="form-stack" onSubmit={submit}><h2>New episode</h2>
+      <label>What happens?<textarea rows={4} value={description} minLength={4} maxLength={2000} placeholder="A customer orders a cake that has to float, and Pip tries helium." onChange={(e) => setDescription(e.target.value)} required /></label>
+      <label>Title (optional)<input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label>Length<select value={length} onChange={(e) => setLength(e.target.value)}>{(options?.lengths || ['short', 'standard']).map((l: string) => <option key={l} value={l}>{l === 'short' ? 'Short (about 45 seconds)' : 'Standard (about 1.5 minutes)'}</option>)}</select></label>
+      <span className="hint">Uses one episode from this month’s Cartoon Studio allowance. Rendering takes about 10 minutes; you’ll get a notification when it’s ready.</span>
+      <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Clapperboard size={15} />} Make episode</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
+    {eps.length > 0 && <><h2>Episodes</h2><div className="form-stack">{eps.map((e) => <Link key={e.id} className="text-link" to={e.videoId ? `/app/videos/${e.videoId}` : '#'}>{e.title || e.description.slice(0, 60)}</Link>)}</div></>}
+    <div><button className="button small danger-quiet" onClick={() => void remove()}><Trash2 size={14} /> Delete show</button></div></div>
 }
 
 // ---------------------------------------------------------------- videos
@@ -619,13 +706,19 @@ function BillingPanel({ compact = false }: { compact?: boolean }) {
   }
   if (!b.data) return <Loading error={b.error} />
   const d = b.data
-  return <div className="form-stack">{params.get('checkout') === 'success' && <div className="ok-box">Thanks! Your plan updates as soon as Stripe confirms it, usually within a minute.</div>}
+  const addons: AnyRecord[] = (d.addons || []).filter((a: AnyRecord) => a.available || a.active)
+  return <div className="form-stack">{params.get('checkout') === 'success' && <div className="ok-box">{params.get('addon') ? 'Thanks! Your add-on switches on as soon as Stripe confirms it, usually within a minute.' : 'Thanks! Your plan updates as soon as Stripe confirms it, usually within a minute.'}</div>}
     <div className="facts"><div><span>Current plan</span><b>{d.planName}</b></div><div><span>Status</span><b style={{ textTransform: 'capitalize' }}>{d.status}</b></div><div><span>Renews</span><b>{d.periodEnd ? new Date(d.periodEnd).toLocaleDateString() : '–'}</b></div>
       <div><span>Videos this period</span><b>{d.videoCreditsUsed} used, {d.videoCreditsRemaining} left</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Schedules</span><b>{d.automationAvailable ? 'Included' : 'Not included'}</b></div>
       {d.stripeMode !== 'LIVE' && <div><span>Payments</span><b>{d.stripeMode}: no real charges</b></div>}</div>
     {d.access?.reason && <div className="warn-box">{d.access.reason}</div>}{d.cancelAtPeriodEnd && <div className="info-box">Your subscription ends at the end of this period.</div>}
     {err && <div className="error-box">{err}</div>}
-    <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />{!compact && <div><button className="button" onClick={() => void portal()}><CreditCard size={15} /> Manage billing and invoices</button></div>}</div>
+    <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />
+    {!compact && addons.map((a) => <div key={a.key} className="panel"><h2>{a.name} add-on <span className="tag">{a.displayPrice}</span></h2><p className="hint">{a.tagline}. Billed separately from your plan.</p>
+      {a.active ? <p><b>{a.granted ? 'Included on your account.' : a.cancelAtPeriodEnd ? `Active until ${a.periodEnd ? new Date(a.periodEnd).toLocaleDateString() : 'the end of this period'}.` : 'Active.'}</b> {a.key === 'cartoons' && d.cartoonEpisodes ? `${d.cartoonEpisodes.used} of ${d.cartoonEpisodes.limit} episodes used this month.` : ''}</p>
+        : !a.planEligible ? <p className="hint">Available on the Starter, Creator and Pro plans.</p>
+        : a.purchasable ? <button className="button primary" onClick={() => void buyAddon(a.key, setErr)}><Sparkles size={15} /> Add {a.name}</button> : <p className="hint">Coming soon.</p>}</div>)}
+    {!compact && <div><button className="button" onClick={() => void portal()}><CreditCard size={15} /> Manage billing and invoices</button></div>}</div>
 }
 
 function NotificationPrefs() {

@@ -131,7 +131,7 @@ def retry_job(s: Session, platform: Platform, ctx: TenantContext, job_id: str) -
     if job.kind == "publish":
         raise HTTPException(status_code=409, detail="Uploads with an uncertain result are never retried automatically. Check YouTube first.")
     if job.credit_state not in ("reserved", "committed"):
-        BL.can_generate_video(s, platform, ctx.workspace_id).raise_if_denied()
+        (BL.can_make_cartoon if job.kind == "cartoon" else BL.can_generate_video)(s, platform, ctx.workspace_id).raise_if_denied()
     job.state, job.lease_owner, job.lease_expires_at, job.paid_stage_in_flight = "QUEUED", None, None, None
     job.cancel_requested, job.public_message, job.finished_at, job.updated_at = False, None, None, platform.now()
     if job.video_id:
@@ -146,15 +146,16 @@ def drop_job(s: Session, platform: Platform, ctx: TenantContext, job_id: str) ->
     """The customer gives up on a stopped video: its credit comes back (the provider cost already spent still counts toward the
     monthly spend cap) and the topic can be used again. Try again stays the way to keep the work done so far."""
     job = get_owned(s, GenerationJob, job_id, ctx)
-    if job.kind != "generate" or job.state not in ("NEEDS_ATTENTION", "FAILED"):
+    if job.kind not in ("generate", "cartoon") or job.state not in ("NEEDS_ATTENTION", "FAILED"):
         raise HTTPException(status_code=409, detail="Only a stopped video can be dropped.")
+    pre = "CARTOON_EPISODE" if job.kind == "cartoon" else "VIDEO_GENERATION"
     if job.credit_state == "reserved":
         BL.release_credit(s, platform, job, "dropped by the customer after a stop")
     elif job.credit_state == "committed":
-        BL.ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type="VIDEO_GENERATION_RELEASED", idempotency_key=f"drop:{job.id}",
-                  reason="dropped by the customer after a stop", pkey=BL.job_period(s, job.id))
+        BL.ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type=f"{pre}_RELEASED", idempotency_key=f"drop:{job.id}",
+                  reason="dropped by the customer after a stop", pkey=BL.job_period(s, job.id, pre))
         job.credit_state = "released"
-    _finish(s, platform, job, "CANCELED", "Dropped. Your video credit was returned.")
+    _finish(s, platform, job, "CANCELED", "Dropped. Your cartoon episode was returned." if job.kind == "cartoon" else "Dropped. Your video credit was returned.")
     if job.topic_id:
         t = s.get(Topic, job.topic_id)
         if t is not None and t.workspace_id == job.workspace_id and t.status == "in_production":
@@ -346,13 +347,20 @@ class DBJobQueue:
             if cap and (s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.state.in_(BL.ACTIVE_JOB_STATES))) or 0) >= cap:
                 return None   # private-beta capacity cap (all workspaces together)
             now = p.now()
-            cands = s.execute(select(GenerationJob.id, GenerationJob.workspace_id).where(
+            cands = s.execute(select(GenerationJob.id, GenerationJob.workspace_id, GenerationJob.kind).where(
                 GenerationJob.state == "QUEUED", GenerationJob.cancel_requested.is_(False),
                 (GenerationJob.not_before.is_(None)) | (GenerationJob.not_before <= now)).order_by(
                 GenerationJob.priority.desc(), GenerationJob.queued_at).limit(25)).all()
-            for job_id, ws in cands:
+            cartoons_running = None
+            for job_id, ws, kind in cands:
                 if not BL.can_start_job(s, p, ws).ok:
                     continue
+                if kind == "cartoon":   # CPU-heavy renders on the shared worker: at most platform_max_concurrent_cartoons at once
+                    if cartoons_running is None:
+                        cartoons_running = s.scalar(select(func.count()).select_from(GenerationJob).where(
+                            GenerationJob.kind == "cartoon", GenerationJob.state.in_(BL.ACTIVE_JOB_STATES))) or 0
+                    if cartoons_running >= p.settings.platform_max_concurrent_cartoons:
+                        continue
                 attempt_id = str(uuid.uuid4())
                 res = s.execute(update(GenerationJob).where(GenerationJob.id == job_id, GenerationJob.state == "QUEUED").values(
                     state="STARTING", lease_owner=worker_id, attempt_id=attempt_id, attempt=GenerationJob.attempt + 1,
@@ -372,7 +380,7 @@ def _finish(s: Session, platform: Platform, job: GenerationJob, state: str, mess
     s.add(JobEvent(job_id=job.id, workspace_id=job.workspace_id, state=state, message=message[:500], attempt_id=job.attempt_id))
     if job.video_id:
         v = s.get(Video, job.video_id)
-        if v is not None and job.kind == "generate":
+        if v is not None and job.kind in ("generate", "cartoon"):
             v.status = {"READY": "ready", "NEEDS_ATTENTION": "needs_attention", "FAILED": "failed", "CANCELED": "failed"}.get(state, v.status)
 
 
@@ -485,6 +493,17 @@ class Worker:
                     from .characters import execute_character_job
 
                     execute_character_job(self.platform, job_id, attempt_id, self.worker_id)
+                elif kind == "cartoon":
+                    from .cartoons import CartoonEngine
+
+                    factory = self.platform.cartoon_engine_factory
+                    self.execute(job_id, attempt_id, engine=factory() if factory else CartoonEngine(self.platform))
+                    with self.platform.db.session() as s:
+                        done = s.get(GenerationJob, job_id)
+                        if done is not None and done.state == "READY":   # the episode is in storage now; drop its work files
+                            from .cartoons import cleanup_work
+
+                            cleanup_work(self.platform, done.workspace_id, job_id)
                 else:
                     self.execute(job_id, attempt_id)
         finally:
@@ -504,6 +523,10 @@ class Worker:
         acc = BL.access_state(self.platform, sub)
         if not acc["canGenerate"] and job.credit_state == "none":
             return acc["reason"]
+        if job.kind == "cartoon" and job.credit_state == "none":
+            d = BL.can_use_cartoons(s, self.platform, job.workspace_id)
+            if not d.ok:
+                return d.reason
         if job.source == "automation":
             d = BL.can_run_automation(s, self.platform, job.workspace_id)
             if not d.ok and job.credit_state == "none":
@@ -514,7 +537,7 @@ class Worker:
                 return "The channel for this video is no longer connected."
         return None
 
-    def execute(self, job_id: str, attempt_id: str) -> None:
+    def execute(self, job_id: str, attempt_id: str, engine: Any = None) -> None:
         p = self.platform
         with p.db.session() as s:
             job = s.get(GenerationJob, job_id)
@@ -525,7 +548,7 @@ class Worker:
                 return
         run = JobRun(p, job_id, attempt_id, self.worker_id)
         try:
-            out = p.engine_factory().run(run)
+            out = (engine or p.engine_factory()).run(run)
             with p.db.session() as s:
                 job = run._job(s)
                 if not out.video_path or not Path(out.video_path).is_file():

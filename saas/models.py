@@ -361,6 +361,55 @@ class Subscription(Base):
     updated_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
 
 
+class WorkspaceAddon(Base):
+    """A paid add-on (plans.json "addons", e.g. Cartoon Studio) on its OWN Stripe subscription, separate from the plan's (revision 0006).
+    granted = given by an operator without Stripe (webhooks then leave it alone)."""
+    __tablename__ = "workspace_addons"
+    __table_args__ = (UniqueConstraint("workspace_id", "addon_key", name="uq_workspace_addons_workspace_key"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    addon_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="none")  # none|active|trialing|past_due|canceled|unpaid|incomplete|expired
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    current_period_start: Mapped[datetime | None] = mapped_column(TS)
+    current_period_end: Mapped[datetime | None] = mapped_column(TS)
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    granted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status_changed_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    last_event_created: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+
+
+class CartoonShow(Base):
+    """Cartoon Studio add-on: a customer's show bible (concept, audience, tone, cast with looks and Kokoro voices) (revision 0006)."""
+    __tablename__ = "cartoon_shows"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(100), nullable=False)
+    bible: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class CartoonEpisode(Base):
+    """One requested episode of a show; it becomes a normal Video (approve/download/publish) made by a 'cartoon' job (revision 0006)."""
+    __tablename__ = "cartoon_episodes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    show_id: Mapped[str] = mapped_column(ForeignKey("cartoon_shows.id", ondelete="CASCADE"), nullable=False, index=True)
+    video_id: Mapped[str | None] = mapped_column(String(36))
+    job_id: Mapped[str | None] = mapped_column(String(36))
+    title: Mapped[str | None] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    scenes_text: Mapped[str | None] = mapped_column(Text)
+    length: Mapped[str] = mapped_column(String(16), nullable=False, default="standard")
+    summary: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+
+
 class UsageLedger(Base):
     """Append-only. Rows are never updated or deleted; credits are derived from these events."""
     __tablename__ = "usage_ledger"

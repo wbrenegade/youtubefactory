@@ -83,6 +83,10 @@ def main() -> int:
         "PLATFORM_MAX_DAILY_SPEND_USD": old.get("PLATFORM_MAX_DAILY_SPEND_USD", "20"),
         "PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD": old.get("PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD", "20"),   # ~14 AI-image videos at $1.40
         "PLATFORM_MAX_AI_CLIP_SPEND_PER_DAY_USD": old.get("PLATFORM_MAX_AI_CLIP_SPEND_PER_DAY_USD", "0"),   # 0 = no AI clips; a 12-clip Kling video is $8.40
+        # Cartoon Studio add-on (off until set): its own Stripe price; 0 episodes/day = none start; one CPU render at a time
+        "FEATURE_CARTOONS": old.get("FEATURE_CARTOONS", "false"), "YTF_STRIPE_PRICE_ADDON_CARTOONS": old.get("YTF_STRIPE_PRICE_ADDON_CARTOONS", ""),
+        "PLATFORM_MAX_CARTOON_EPISODES_PER_DAY": old.get("PLATFORM_MAX_CARTOON_EPISODES_PER_DAY", "0"),
+        "PLATFORM_MAX_CONCURRENT_CARTOONS": old.get("PLATFORM_MAX_CONCURRENT_CARTOONS", "1"),
         "PLATFORM_MAX_TOTAL_SPEND_USD": old.get("PLATFORM_MAX_TOTAL_SPEND_USD", "100"),
         "PLATFORM_MAX_PAID_GENERATIONS_PER_DAY": old.get("PLATFORM_MAX_PAID_GENERATIONS_PER_DAY", "10"),
         "BETA_MAX_USERS": old.get("BETA_MAX_USERS", "50"), "BETA_MAX_CONCURRENT_JOBS": "1", "BETA_MAX_DAILY_GENERATIONS": old.get("BETA_MAX_DAILY_GENERATIONS", "10"),

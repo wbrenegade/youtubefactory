@@ -32,7 +32,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .models import AutomationProfile, Channel, GenerationJob, Subscription, UsageLedger, WebhookEvent, Workspace
+from .models import AutomationProfile, Channel, GenerationJob, Subscription, UsageLedger, WebhookEvent, Workspace, WorkspaceAddon
 from .platform import Platform, audit, notify
 
 ACTIVE_JOB_STATES = ("STARTING", "RESEARCHING", "SCRIPTING", "NARRATION", "VISUALS", "RENDERING", "QC", "PUBLISHING")
@@ -116,7 +116,9 @@ def usage_summary(s: Session, platform: Platform, workspace_id: str) -> dict[str
             "videoCreditsUsed": used, "videoCreditsTotal": allowed, "videoCreditsRemaining": max(0, allowed - used),
             "channelLimit": ent.limits["connected_channels"], "channelsConnected": channels,
             "automationAvailable": bool(ent.features.get("automation_enabled")) and platform.flag(s, "automation"),
-            "limits": ent.limits, "features": ent.features, "stripeMode": platform.settings.stripe_mode}
+            "limits": ent.limits, "features": ent.features, "stripeMode": platform.settings.stripe_mode,
+            "addons": [addon_state(s, platform, workspace_id, k) for k in platform.addons],
+            "cartoonEpisodes": cartoon_allowance(s, platform, workspace_id)}
 
 
 @dataclass
@@ -180,10 +182,12 @@ def _cost_rows(s: Session, since: datetime | None, workspace_id: str | None = No
     return list(s.scalars(q))
 
 
-def conservative_spend(s: Session, platform: Platform, since: datetime | None, workspace_id: str | None = None) -> float:
-    """For GUARDS only: an unknown cost counts as the per-video maximum (fail closed). Reports never use this number."""
+def conservative_spend(s: Session, platform: Platform, since: datetime | None, workspace_id: str | None = None, *, plan_only: bool = False) -> float:
+    """For GUARDS only: an unknown cost counts as the per-video maximum (fail closed). Reports never use this number.
+    plan_only leaves out Cartoon Studio add-on costs (the add-on has its own monthly cap, cartoon_spend)."""
     cap = float(platform.settings.platform_max_cost_per_video_usd)
-    return round(sum((r.cost_usd if r.cost_usd is not None else cap) for r in _cost_rows(s, since, workspace_id)), 6)
+    return round(sum((r.cost_usd if r.cost_usd is not None else cap) for r in _cost_rows(s, since, workspace_id)
+                     if not (plan_only and _is_cartoon_cost(r))), 6)
 
 
 def _period_start(sub: Subscription, now: datetime) -> datetime:
@@ -198,7 +202,7 @@ def workspace_spend_capped(s: Session, platform: Platform, workspace_id: str) ->
     Fail closed like the platform guards: an unknown cost counts as the per-video maximum."""
     sub = subscription_for(s, workspace_id)
     limit = float(entitlements(platform, sub).limits.get("max_spend_usd_per_month") or 0)
-    return bool(limit) and conservative_spend(s, platform, _period_start(sub, platform.now()), workspace_id) >= limit
+    return bool(limit) and conservative_spend(s, platform, _period_start(sub, platform.now()), workspace_id, plan_only=True) >= limit
 
 
 def ai_image_spend(s: Session, platform: Platform, since: datetime | None) -> float:
@@ -227,7 +231,12 @@ def paid_work_blocked(s: Session, platform: Platform, job: GenerationJob | None 
         return "daily paid generation cap reached"
     if ai_image_spend(s, platform, today) >= st.platform_max_ai_image_spend_per_day_usd:
         return "daily AI image spend cap reached"
-    if job is not None and workspace_spend_capped(s, platform, job.workspace_id):
+    if job is not None and job.kind == "cartoon":
+        if not already_counted and cartoon_episodes_today(s, platform) >= st.platform_max_cartoon_episodes_per_day:
+            return "daily cartoon episode cap reached"
+        if cartoon_spend_capped(s, platform, job.workspace_id):
+            return "Cartoon Studio spend cap for this billing period reached"
+    elif job is not None and workspace_spend_capped(s, platform, job.workspace_id):
         return "workspace spend cap for this billing period reached"
     return None
 
@@ -337,6 +346,166 @@ def ai_clip_budget_today(s: Session, platform: Platform) -> float:
     return max(0.0, round(cap - ai_clip_spend(s, platform, _day_start(platform)), 4)) if cap > 0 else 0.0
 
 
+# ---------------------------------------------------------------- add-ons (Cartoon Studio)
+#
+# An add-on is bought on its OWN Stripe subscription (one price, quantity 1), never as a second item on the plan's subscription:
+# plan changes (plan_change_url) and plan webhooks rely on the plan subscription having exactly one item. Add-on webhook events are
+# recognized by the checkout's metadata.addon, by an add-on price id, or by the add-on's stored subscription id, and only ever change
+# the WorkspaceAddon row. Access follows the plan rules: active/trialing = on, past_due = on during the grace days, canceled = on
+# until the paid period ends. The add-on also needs an eligible plan with generation access, and its site-wide flag.
+
+ADDON_STATUSES = ("active", "trialing", "past_due", "canceled", "unpaid", "incomplete", "expired")
+CARTOON_EVENTS = ("CARTOON_EPISODE_RESERVED", "CARTOON_EPISODE_COMMITTED", "CARTOON_EPISODE_RELEASED")
+
+
+def addon_row(s: Session, workspace_id: str, key: str) -> WorkspaceAddon | None:
+    return s.scalar(select(WorkspaceAddon).where(WorkspaceAddon.workspace_id == workspace_id, WorkspaceAddon.addon_key == key))
+
+
+def _addon_row_for_update(s: Session, platform: Platform, workspace_id: str, key: str) -> WorkspaceAddon:
+    row = addon_row(s, workspace_id, key)
+    if row is None:
+        row = WorkspaceAddon(workspace_id=workspace_id, addon_key=key, status="none", status_changed_at=platform.now(), updated_at=platform.now())
+        s.add(row)
+        s.flush()
+    return row
+
+
+def addon_active(platform: Platform, row: WorkspaceAddon | None) -> bool:
+    if row is None:
+        return False
+    if row.granted:
+        return True
+    now = platform.now()
+    if row.status in FULL_STATES:
+        return True
+    if row.status == "past_due":
+        return now < _aware(row.status_changed_at) + timedelta(days=platform.settings.past_due_grace_days)
+    if row.status == "canceled":
+        end = _aware(row.current_period_end)
+        return bool(end and now < end)
+    return False
+
+
+def addon_state(s: Session, platform: Platform, workspace_id: str, key: str) -> dict[str, Any]:
+    spec = platform.addons[key]
+    row = addon_row(s, workspace_id, key)
+    sub = subscription_for(s, workspace_id)
+    return {"key": key, "name": spec["name"], "tagline": spec.get("tagline", ""), "displayPrice": spec.get("display_price"),
+            "available": platform.flag(s, spec.get("flag") or key), "eligiblePlans": list(spec.get("eligible_plans") or []),
+            "planEligible": sub.plan_key in (spec.get("eligible_plans") or []), "purchasable": bool(platform.settings.stripe_addon_prices.get(key)),
+            "status": row.status if row else "none", "active": addon_active(platform, row), "granted": bool(row and row.granted),
+            "periodEnd": row.current_period_end if row else None, "cancelAtPeriodEnd": bool(row and row.cancel_at_period_end),
+            "limits": dict(spec.get("limits") or {})}
+
+
+def can_use_cartoons(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """Cartoon Studio add-on: site flag + an eligible paid plan with generation access + an active add-on."""
+    spec = platform.addons.get("cartoons")
+    if spec is None or not platform.flag(s, "cartoons"):
+        return Decision(False, "Cartoon Studio isn't available yet.", "FEATURE_OFF")
+    sub = subscription_for(s, workspace_id)
+    if sub.plan_key not in (spec.get("eligible_plans") or []):
+        return Decision(False, "Cartoon Studio is an add-on for the Starter, Creator and Pro plans.", "PLAN")
+    acc = access_state(platform, sub)
+    if not acc["canGenerate"]:
+        return Decision(False, acc["reason"], "SUBSCRIPTION")
+    if not addon_active(platform, addon_row(s, workspace_id, "cartoons")):
+        return Decision(False, "Add Cartoon Studio to your plan to make cartoon episodes.", "ADDON")
+    return Decision(True)
+
+
+def cartoon_period_start(s: Session, platform: Platform, workspace_id: str) -> datetime:
+    """The add-on's own billing period (a granted or not-yet-billed add-on counts per calendar month)."""
+    row = addon_row(s, workspace_id, "cartoons")
+    start = _aware(row.current_period_start) if row is not None and not row.granted else None
+    now = platform.now()
+    return start if start and start <= now else now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def cartoon_episodes_used(s: Session, platform: Platform, workspace_id: str) -> int:
+    """Episodes used this add-on period: a job counts while its latest CARTOON_EPISODE event is RESERVED or COMMITTED."""
+    since = cartoon_period_start(s, platform, workspace_id)
+    latest: dict[str, str] = {}
+    for job_id, etype in s.execute(select(UsageLedger.job_id, UsageLedger.event_type).where(
+            UsageLedger.workspace_id == workspace_id, UsageLedger.event_type.in_(CARTOON_EVENTS), UsageLedger.created_at >= since).order_by(UsageLedger.id)).all():
+        latest[job_id] = etype
+    return sum(1 for e in latest.values() if e != "CARTOON_EPISODE_RELEASED")
+
+
+def cartoon_allowance(s: Session, platform: Platform, workspace_id: str) -> dict[str, int]:
+    limit = int((platform.addons.get("cartoons") or {}).get("limits", {}).get("cartoon_episodes_per_month") or 0)
+    used = cartoon_episodes_used(s, platform, workspace_id)
+    return {"limit": limit, "used": used, "remaining": max(0, limit - used)}
+
+
+def _is_cartoon_cost(r: UsageLedger) -> bool:
+    return "cartoon_script" in (r.cost_breakdown or {})
+
+
+def cartoon_spend(s: Session, platform: Platform, workspace_id: str, since: datetime | None) -> float:
+    """For GUARDS only: a cartoon job whose cost is unknown counts as the whole add-on spend cap (fail closed)."""
+    cap = float((platform.addons.get("cartoons") or {}).get("limits", {}).get("max_spend_usd_per_month") or 0)
+    return round(sum((r.cost_usd if r.cost_usd is not None else cap) for r in _cost_rows(s, since, workspace_id) if _is_cartoon_cost(r)), 6)
+
+
+def cartoon_spend_capped(s: Session, platform: Platform, workspace_id: str) -> bool:
+    cap = float((platform.addons.get("cartoons") or {}).get("limits", {}).get("max_spend_usd_per_month") or 0)
+    return bool(cap) and cartoon_spend(s, platform, workspace_id, cartoon_period_start(s, platform, workspace_id)) >= cap
+
+
+def cartoon_episodes_today(s: Session, platform: Platform) -> int:
+    return int(s.scalar(select(func.count(func.distinct(UsageLedger.job_id))).where(UsageLedger.event_type == "CARTOON_EPISODE_RESERVED",
+                                                                                   UsageLedger.created_at >= _day_start(platform))) or 0)
+
+
+def can_make_cartoon(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """Starting a new cartoon episode: platform/workspace checks, the add-on, its allowance, its spend cap and the daily platform cap."""
+    m = platform.maintenance(s)
+    if m.get("enabled"):
+        return Decision(False, m.get("message") or "FaceFree is under maintenance. New videos can be started again shortly.", "MAINTENANCE")
+    if not platform.flag(s, "manual_generation"):
+        return Decision(False, "Video generation is temporarily unavailable.", "FEATURE_OFF")
+    ws = s.get(Workspace, workspace_id)
+    if ws is None or ws.status != "active":
+        return Decision(False, "This workspace is not active.", "WORKSPACE_INACTIVE")
+    if ws.generation_disabled:
+        return Decision(False, "Video generation is disabled for this workspace. Contact support.", "ENFORCEMENT")
+    d = can_use_cartoons(s, platform, workspace_id)
+    if not d.ok:
+        return d
+    if cartoon_allowance(s, platform, workspace_id)["remaining"] <= 0:
+        return Decision(False, "You have used all Cartoon Studio episodes for this billing period.", "CREDITS")
+    if cartoon_spend_capped(s, platform, workspace_id):
+        return Decision(False, "Cartoon Studio has reached its spending limit for this billing period. Contact support if you need more.", "SPEND_CAP")
+    if cartoon_episodes_today(s, platform) >= platform.settings.platform_max_cartoon_episodes_per_day:
+        return Decision(False, "Cartoon Studio has reached today's episode limit. Please try again tomorrow.", "PLATFORM_CAP")
+    return Decision(True)
+
+
+def grant_addon(s: Session, platform: Platform, workspace_id: str, key: str, *, actor: str | None = None) -> WorkspaceAddon:
+    """Operator-only: switch an add-on on without Stripe. Webhooks then never change it (like grant_plan)."""
+    if key not in platform.addons:
+        raise ValueError(f"unknown add-on {key!r}")
+    row = _addon_row_for_update(s, platform, workspace_id, key)
+    if row.status != "active":
+        row.status_changed_at = platform.now()
+    row.granted, row.status, row.updated_at = True, "active", platform.now()
+    audit(s, "admin.addon_granted", workspace_id=workspace_id, details={"addon": key})
+    return row
+
+
+def remove_addon_grant(s: Session, platform: Platform, workspace_id: str, key: str, *, actor: str | None = None) -> bool:
+    row = addon_row(s, workspace_id, key)
+    if row is None or not row.granted:
+        return False
+    row.granted, row.updated_at = False, platform.now()
+    if not row.stripe_subscription_id:
+        row.status, row.status_changed_at = "none", platform.now()
+    audit(s, "admin.addon_grant_removed", workspace_id=workspace_id, details={"addon": key})
+    return True
+
+
 # ---------------------------------------------------------------- usage ledger (append-only)
 
 def ledger(s: Session, platform: Platform, *, workspace_id: str, event_type: str, idempotency_key: str, job_id: str | None = None,
@@ -351,33 +520,41 @@ def ledger(s: Session, platform: Platform, *, workspace_id: str, event_type: str
     return True
 
 
-def job_period(s: Session, job_id: str) -> str | None:
+def _credit_prefix(job: GenerationJob) -> str:
+    """A cartoon job uses a Cartoon Studio episode from the add-on allowance, never a video credit."""
+    return "CARTOON_EPISODE" if job.kind == "cartoon" else "VIDEO_GENERATION"
+
+
+def job_period(s: Session, job_id: str, prefix: str = "VIDEO_GENERATION") -> str | None:
     """A job's credit always belongs to the period of its FIRST reservation (retries never move it)."""
-    return s.scalar(select(UsageLedger.period_key).where(UsageLedger.job_id == job_id, UsageLedger.event_type == "VIDEO_GENERATION_RESERVED")
+    return s.scalar(select(UsageLedger.period_key).where(UsageLedger.job_id == job_id, UsageLedger.event_type == f"{prefix}_RESERVED")
                     .order_by(UsageLedger.id).limit(1))
 
 
 def reserve_credit(s: Session, platform: Platform, job: GenerationJob) -> None:
     if job.credit_state in ("reserved", "committed"):
         return
-    ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type="VIDEO_GENERATION_RESERVED",
-           idempotency_key=f"reserve:{job.id}:{job.attempt_id}", reason="paid production starting", pkey=job_period(s, job.id))
+    pre = _credit_prefix(job)
+    ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type=f"{pre}_RESERVED", unit="episode" if pre == "CARTOON_EPISODE" else "video",
+           idempotency_key=f"reserve:{job.id}:{job.attempt_id}", reason="paid production starting", pkey=job_period(s, job.id, pre))
     job.credit_state = "reserved"
 
 
 def commit_credit(s: Session, platform: Platform, job: GenerationJob, reason: str) -> None:
     if job.credit_state != "reserved":
         return
-    ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type="VIDEO_GENERATION_COMMITTED",
-           idempotency_key=f"commit:{job.id}:{job.attempt_id}", reason=reason, pkey=job_period(s, job.id))
+    pre = _credit_prefix(job)
+    ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type=f"{pre}_COMMITTED", unit="episode" if pre == "CARTOON_EPISODE" else "video",
+           idempotency_key=f"commit:{job.id}:{job.attempt_id}", reason=reason, pkey=job_period(s, job.id, pre))
     job.credit_state = "committed"
 
 
 def release_credit(s: Session, platform: Platform, job: GenerationJob, reason: str) -> None:
     if job.credit_state != "reserved":
         return
-    ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type="VIDEO_GENERATION_RELEASED",
-           idempotency_key=f"release:{job.id}:{job.attempt_id}", reason=reason, pkey=job_period(s, job.id))
+    pre = _credit_prefix(job)
+    ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type=f"{pre}_RELEASED", unit="episode" if pre == "CARTOON_EPISODE" else "video",
+           idempotency_key=f"release:{job.id}:{job.attempt_id}", reason=reason, pkey=job_period(s, job.id, pre))
     job.credit_state = "released"
 
 
@@ -416,10 +593,12 @@ class HttpStripeGateway:
     def create_customer(self, *, email: str, workspace_id: str) -> str:
         return self._post("customers", {"email": email, "metadata": {"workspace_id": workspace_id}})["id"]
 
-    def create_checkout_session(self, *, customer_id: str, price_id: str, workspace_id: str, success_url: str, cancel_url: str) -> str:
+    def create_checkout_session(self, *, customer_id: str, price_id: str, workspace_id: str, success_url: str, cancel_url: str,
+                                metadata: dict[str, str] | None = None) -> str:
+        meta = {"workspace_id": workspace_id, **(metadata or {})}   # add-ons: {"addon": key} on the session AND its subscription
         return self._post("checkout/sessions", {"mode": "subscription", "customer": customer_id, "client_reference_id": workspace_id,
                                                 "line_items": [{"price": price_id, "quantity": 1}], "success_url": success_url, "cancel_url": cancel_url,
-                                                "metadata": {"workspace_id": workspace_id}, "subscription_data": {"metadata": {"workspace_id": workspace_id}}})["url"]
+                                                "metadata": meta, "subscription_data": {"metadata": meta}})["url"]
 
     def _get(self, path: str) -> dict[str, Any]:
         import httpx
@@ -534,6 +713,33 @@ def plan_change_url(s: Session, platform: Platform, sub: Subscription, plan_key:
     return url
 
 
+def start_addon_checkout(s: Session, platform: Platform, *, workspace_id: str, email: str, addon_key: str) -> str:
+    """Stripe Checkout for an add-on: its OWN subscription (the plan's subscription is never touched)."""
+    spec = platform.addons.get(addon_key)
+    if spec is None:
+        raise HTTPException(status_code=404, detail="Unknown add-on.")
+    name = spec["name"]
+    if not platform.flag(s, spec.get("flag") or addon_key):
+        raise HTTPException(status_code=403, detail={"code": "FEATURE_OFF", "message": f"{name} isn't available yet."})
+    sub = subscription_for(s, workspace_id)
+    if sub.plan_key not in (spec.get("eligible_plans") or []) or not access_state(platform, sub)["canGenerate"]:
+        raise HTTPException(status_code=403, detail={"code": "PLAN", "message": f"{name} is an add-on for the Starter, Creator and Pro plans. Choose a plan first."})
+    row = addon_row(s, workspace_id, addon_key)
+    if row is not None and (row.granted or (row.stripe_subscription_id and row.status in MANAGED_STATUSES)):
+        raise HTTPException(status_code=409, detail=f"{name} is already on your account. Use Manage billing to change or cancel it.")
+    price = platform.settings.stripe_addon_prices.get(addon_key)
+    if not price:
+        raise HTTPException(status_code=503, detail="Billing for this add-on is not configured yet.")
+    if not sub.stripe_customer_id:
+        sub.stripe_customer_id = platform.stripe.create_customer(email=email, workspace_id=workspace_id)
+    base = platform.settings.public_base_url
+    url = platform.stripe.create_checkout_session(customer_id=sub.stripe_customer_id, price_id=price, workspace_id=workspace_id,
+                                                   success_url=f"{base}/app/settings/billing?addon={addon_key}&checkout=success",
+                                                   cancel_url=f"{base}/app/settings/billing?addon={addon_key}&checkout=cancel", metadata={"addon": addon_key})
+    audit(s, "billing.addon_checkout_started", workspace_id=workspace_id, details={"addon": addon_key})
+    return url
+
+
 def portal_url(s: Session, platform: Platform, workspace_id: str) -> str:
     sub = subscription_for(s, workspace_id)
     if not sub.stripe_customer_id:
@@ -636,6 +842,12 @@ def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> st
     obj = ((event.get("data") or {}).get("object")) or {}
     status = "ignored"
     sub = _workspace_for(s, obj)
+    addon = _addon_for_event(s, platform, etype, obj, sub)
+    if addon is not None:   # an add-on's own subscription: only its WorkspaceAddon row changes, never the plan
+        status = _apply_addon_event(s, platform, addon[0], addon[1], etype, obj, created, eid)
+        s.add(WebhookEvent(id=eid, type=etype, created=created, status=status, detail=f"add-on {addon[1]}"))
+        audit(s, f"billing.webhook.{etype}", workspace_id=addon[0], target_type="stripe_event", target_id=eid, details={"status": status, "addon": addon[1]})
+        return status
     if sub is not None and granted_plan(s, platform, sub.workspace_id):
         s.add(WebhookEvent(id=eid, type=etype, created=created, status="ignored", detail="workspace has an operator-granted plan"))
         return "ignored"
@@ -686,6 +898,77 @@ def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> st
     if sub is not None:
         audit(s, f"billing.webhook.{etype}", workspace_id=sub.workspace_id, target_type="stripe_event", target_id=eid, details={"status": status})
     return status
+
+
+def _invoice_subscription(obj: dict[str, Any]) -> str | None:
+    """An invoice's subscription id (API 2025-03-31.basil+ moved it under parent.subscription_details)."""
+    parent = obj.get("parent") if isinstance(obj.get("parent"), dict) else {}
+    sid = obj.get("subscription") or ((parent.get("subscription_details") or {}).get("subscription"))
+    return sid if isinstance(sid, str) else None
+
+
+def _addon_for_event(s: Session, platform: Platform, etype: str, obj: dict[str, Any], sub: Subscription | None) -> tuple[str, str] | None:
+    """(workspace_id, add-on key) when the event belongs to an add-on subscription, else None (a plan event)."""
+    by_price = {v: k for k, v in platform.settings.stripe_addon_prices.items()}
+    meta_key = (obj.get("metadata") or {}).get("addon")
+    if etype == "checkout.session.completed":
+        return (sub.workspace_id, meta_key) if meta_key in platform.addons and sub is not None else None
+    if etype.startswith("customer.subscription."):
+        sid = obj.get("id")
+        row = s.scalar(select(WorkspaceAddon).where(WorkspaceAddon.stripe_subscription_id == sid)) if sid else None
+        if row is not None:
+            return row.workspace_id, row.addon_key
+        prices = [((it.get("price") or {}).get("id")) for it in ((obj.get("items") or {}).get("data") or [])]
+        key = meta_key if meta_key in platform.addons else next((by_price[p] for p in prices if p in by_price), None)
+        return (sub.workspace_id, key) if key and sub is not None else None
+    if etype in ("invoice.paid", "invoice.payment_failed"):
+        sid = _invoice_subscription(obj)
+        row = s.scalar(select(WorkspaceAddon).where(WorkspaceAddon.stripe_subscription_id == sid)) if sid else None
+        return (row.workspace_id, row.addon_key) if row is not None else None
+    return None
+
+
+def _apply_addon_event(s: Session, platform: Platform, workspace_id: str, key: str, etype: str, obj: dict[str, Any], created: int, eid: str) -> str:
+    row = _addon_row_for_update(s, platform, workspace_id, key)
+    if row.granted:
+        return "ignored"
+    if etype == "checkout.session.completed":
+        if obj.get("subscription"):
+            row.stripe_subscription_id = obj["subscription"]
+        row.updated_at = platform.now()
+        return "processed"
+    if etype.startswith("customer.subscription."):
+        if created < (row.last_event_created or 0):
+            return "stale"
+        new_status = "canceled" if etype == "customer.subscription.deleted" else str(obj.get("status") or row.status)
+        if new_status == "incomplete_expired":
+            new_status = "expired"
+        if new_status not in ADDON_STATUSES:
+            new_status = "incomplete"
+        if new_status != row.status:
+            row.status_changed_at = platform.now()
+        row.status = new_status
+        row.stripe_subscription_id = obj.get("id") or row.stripe_subscription_id
+        items = ((obj.get("items") or {}).get("data")) or []
+        item0 = items[0] if items else {}
+        row.current_period_start = _dt(obj.get("current_period_start") or item0.get("current_period_start")) or row.current_period_start
+        row.current_period_end = _dt(obj.get("current_period_end") or item0.get("current_period_end")) or row.current_period_end
+        row.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
+        if etype == "customer.subscription.deleted":
+            row.current_period_end = _dt(obj.get("ended_at")) or _dt(obj.get("canceled_at")) or platform.now()
+        row.last_event_created, row.updated_at = created, platform.now()
+        return "processed"
+    if etype == "invoice.payment_failed":
+        if row.status in FULL_STATES and created >= (row.last_event_created or 0):
+            row.status, row.status_changed_at = "past_due", platform.now()
+        notify(s, workspace_id, "billing_problem", "Payment problem", f"We could not process the latest payment for {platform.addons[key]['name']}. "
+               "Update your billing details to keep using it.", link="/app/settings/billing", dedupe_key=f"billing_failed:{eid}")
+        return "processed"
+    if etype == "invoice.paid":
+        if row.status in ("past_due", "unpaid") and created >= (row.last_event_created or 0):
+            row.status, row.status_changed_at = "active", platform.now()
+        return "processed"
+    return "ignored"
 
 
 def _owner_email(s: Session, workspace_id: str) -> str | None:

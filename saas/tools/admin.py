@@ -6,6 +6,8 @@
     python -m saas.tools.admin pause-scheduler | resume-scheduler
     python -m saas.tools.admin grant-plan --email you@example.com --plan pro   # no Stripe billing; webhooks leave it alone
     python -m saas.tools.admin remove-grant --email you@example.com
+    python -m saas.tools.admin grant-addon --email you@example.com --addon cartoons   # add-on without Stripe
+    python -m saas.tools.admin remove-addon-grant --email you@example.com --addon cartoons
 
 No invite is ever created automatically by deployment; an operator runs create-invite deliberately.
 """
@@ -46,6 +48,12 @@ def main(argv: list[str]) -> int:
     g.add_argument("--plan", required=True)
     rg = sp.add_parser("remove-grant", help="end a grant-plan; Stripe (or the free trial) decides the plan again")
     rg.add_argument("--email", required=True)
+    ga = sp.add_parser("grant-addon", help="switch an add-on (e.g. cartoons) on for the account's own workspace without Stripe")
+    ga.add_argument("--email", required=True)
+    ga.add_argument("--addon", required=True)
+    ra = sp.add_parser("remove-addon-grant", help="end a grant-addon; Stripe decides the add-on again")
+    ra.add_argument("--email", required=True)
+    ra.add_argument("--addon", required=True)
     a = ap.parse_args(argv)
     import os
 
@@ -78,6 +86,25 @@ def main(argv: list[str]) -> int:
             user.status = "active"
             audit(s, "admin.user_approved", target_type="user", target_id=user.id, details={"via": "cli"})
             print(json.dumps({"id": user.id, "status": user.status}))
+        elif a.cmd in ("grant-addon", "remove-addon-grant"):
+            from saas.billing import grant_addon, remove_addon_grant
+            from saas.models import User, WorkspaceMembership
+
+            user = s.scalar(select(User).where(User.email == a.email.strip().lower()))
+            ws = None if user is None else s.scalar(select(WorkspaceMembership.workspace_id).where(
+                WorkspaceMembership.user_id == user.id, WorkspaceMembership.role == "owner"))
+            if ws is None:
+                print("Refusing: no account with that email owns a workspace.", file=sys.stderr)
+                return 2
+            if a.cmd == "remove-addon-grant":
+                print(json.dumps({"workspace": ws, "addon": a.addon, "grantRemoved": remove_addon_grant(s, platform, ws, a.addon)}))
+            else:
+                try:
+                    row = grant_addon(s, platform, ws, a.addon)
+                except ValueError as exc:
+                    print(f"Refusing: {exc}", file=sys.stderr)
+                    return 2
+                print(json.dumps({"workspace": ws, "addon": row.addon_key, "status": row.status, "granted": row.granted}))
         elif a.cmd in ("grant-plan", "remove-grant"):
             from saas.billing import grant_plan, remove_grant
             from saas.models import User, WorkspaceMembership

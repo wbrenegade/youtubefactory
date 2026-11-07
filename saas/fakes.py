@@ -22,9 +22,11 @@ class FakeStripe:
         self.customers.append({"id": cid, "email": email, "workspace_id": workspace_id})
         return cid
 
-    def create_checkout_session(self, *, customer_id: str, price_id: str, workspace_id: str, success_url: str, cancel_url: str) -> str:
+    def create_checkout_session(self, *, customer_id: str, price_id: str, workspace_id: str, success_url: str, cancel_url: str,
+                                metadata: dict[str, str] | None = None) -> str:
         sid = f"cs_test_{len(self.checkouts) + 1:04d}"
-        self.checkouts.append({"id": sid, "customer": customer_id, "price": price_id, "workspace_id": workspace_id})
+        self.checkouts.append({"id": sid, "customer": customer_id, "price": price_id, "workspace_id": workspace_id, "metadata": dict(metadata or {}),
+                               "success_url": success_url})
         return f"https://checkout.stripe.test/c/{sid}"
 
     def create_portal_session(self, *, customer_id: str, return_url: str, configuration: str | None = None, flow_data: dict[str, Any] | None = None) -> str:

@@ -27,6 +27,7 @@ DEFAULT_FLAGS = {
     "ai_visuals": False,       # BETA: off until explicitly enabled
     "ai_characters": False,    # BETA (Pro): recurring AI characters; off until explicitly enabled
     "ai_clips": False,         # BETA (Creator/Pro): AI video clips animated from approved AI stills (fal.ai); off until explicitly enabled
+    "cartoons": False,         # Cartoon Studio add-on (paid separately): 2D cartoon episodes rendered on the worker's CPU; off until explicitly enabled
 }
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -58,6 +59,7 @@ class SaasSettings:
     stripe_plan_change_configuration: str = ""   # portal configuration with plan switching on; empty = FaceFree creates one
     stripe_allow_live: bool = False
     stripe_prices: dict[str, str] = field(default_factory=dict)       # plan key -> Stripe price id (from env, never hardcoded)
+    stripe_addon_prices: dict[str, str] = field(default_factory=dict)  # add-on key -> Stripe price id (YTF_STRIPE_PRICE_ADDON_<KEY>)
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = ""
@@ -107,6 +109,8 @@ class SaasSettings:
     platform_max_paid_generations_per_day: int = 20
     platform_max_ai_image_spend_per_day_usd: float = 2.0
     platform_max_ai_clip_spend_per_day_usd: float = 0.0               # 0 = AI clips never run (fail closed until set)
+    platform_max_cartoon_episodes_per_day: int = 0                     # Cartoon Studio, all workspaces together; 0 = none start (fail closed until set)
+    platform_max_concurrent_cartoons: int = 1                          # cartoon renders running at once (CPU-heavy on the shared worker)
     platform_max_total_spend_usd: float = 0.0                         # 0 = no lifetime cap (staging must set one)
     beta_max_users: int = 0                                            # 0 = no cap
     beta_max_total_channels: int = 0
@@ -283,6 +287,7 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         stripe_secret_key=e.get("STRIPE_SECRET_KEY", ""), stripe_webhook_secret=e.get("STRIPE_WEBHOOK_SECRET", ""),
         stripe_plan_change_configuration=e.get("STRIPE_PLAN_CHANGE_CONFIGURATION", ""),
         stripe_allow_live=_bool(e.get("STRIPE_ALLOW_LIVE"), False), stripe_prices=prices,
+        stripe_addon_prices={k: e[f"YTF_STRIPE_PRICE_ADDON_{k.upper()}"] for k in load_addons() if e.get(f"YTF_STRIPE_PRICE_ADDON_{k.upper()}")},
         google_client_id=e.get("GOOGLE_CLIENT_ID", ""), google_client_secret=e.get("GOOGLE_CLIENT_SECRET", ""), google_redirect_uri=e.get("GOOGLE_REDIRECT_URI", ""),
         storage_backend=(e.get("STORAGE_BACKEND") or "local").lower(), storage_local_root=e.get("STORAGE_LOCAL_ROOT", ""),
         s3_endpoint=e.get("OBJECT_STORAGE_ENDPOINT", ""), s3_bucket=e.get("OBJECT_STORAGE_BUCKET", ""), s3_region=e.get("OBJECT_STORAGE_REGION", ""),
@@ -307,6 +312,8 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         platform_max_paid_generations_per_day=int(e.get("PLATFORM_MAX_PAID_GENERATIONS_PER_DAY") or 20),
         platform_max_ai_image_spend_per_day_usd=float(e.get("PLATFORM_MAX_AI_IMAGE_SPEND_PER_DAY_USD") or 2.0),
         platform_max_ai_clip_spend_per_day_usd=float(e.get("PLATFORM_MAX_AI_CLIP_SPEND_PER_DAY_USD") or 0.0),
+        platform_max_cartoon_episodes_per_day=int(e.get("PLATFORM_MAX_CARTOON_EPISODES_PER_DAY") or 0),
+        platform_max_concurrent_cartoons=max(1, int(e.get("PLATFORM_MAX_CONCURRENT_CARTOONS") or 1)),
         platform_max_total_spend_usd=float(e.get("PLATFORM_MAX_TOTAL_STAGING_SPEND_USD") or e.get("PLATFORM_MAX_TOTAL_SPEND_USD") or 0),
         beta_max_users=int(e.get("BETA_MAX_USERS") or 0), beta_max_total_channels=int(e.get("BETA_MAX_TOTAL_CHANNELS") or 0),
         beta_max_concurrent_jobs=int(e.get("BETA_MAX_CONCURRENT_JOBS") or 0), beta_max_daily_generations=int(e.get("BETA_MAX_DAILY_GENERATIONS") or 0),
@@ -342,3 +349,9 @@ def load_plans(path: Path | None = None) -> dict[str, dict[str, Any]]:
     """Plan definitions (limits/features). Prices are NOT here: they come from Stripe price ids in the environment."""
     data = json.loads((path or (Path(__file__).parent / "plans.json")).read_text(encoding="utf-8"))
     return {p["key"]: p for p in data["plans"]}
+
+
+def load_addons(path: Path | None = None) -> dict[str, dict[str, Any]]:
+    """Add-ons bought on top of a plan (plans.json "addons"). Prices come from YTF_STRIPE_PRICE_ADDON_<KEY>, never from the file."""
+    data = json.loads((path or (Path(__file__).parent / "plans.json")).read_text(encoding="utf-8"))
+    return {a["key"]: a for a in data.get("addons") or []}
