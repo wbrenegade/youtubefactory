@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject, type SyntheticEvent } from 'react'
-import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, Camera, CalendarClock, Check, Copy, Download, Film, Home, ImagePlus, Library, LoaderCircle, LogOut, Play, Radio, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Wand2, X, Youtube } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
+import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Activity, BarChart3, Bell, CalendarClock, Camera, Check, ChevronRight, Copy, CreditCard, Download, Film, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
-import { PlanCards, useConfig } from './root'
+import { Brand, PlanCards, useConfig } from './root'
 
 function useData<T = AnyRecord>(path: string, pollMs = 0) {
   const [data, setData] = useState<T | null>(null), [error, setError] = useState('')
@@ -16,27 +16,71 @@ const useYouTubeConnect = () => useConfig()?.flags?.youtube_connect !== false
 
 const DOMAINS: [string, string][] = [['general_education', 'General education'], ['automotive', 'Automotive'], ['technology', 'Technology'], ['science', 'Science'],
   ['history', 'History'], ['home_repair', 'Home repair'], ['personal_finance', 'Personal finance']]
+const DOMAIN_LABEL: Record<string, string> = Object.fromEntries(DOMAINS)
 
+// ---------------------------------------------------------------- small shared pieces
+function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  return <div className="page-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{children && <div className="page-head-actions">{children}</div>}</div>
+}
+
+function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+  return <div className="empty"><span className="empty-icon">{icon}</span><b>{title}</b>{children}</div>
+}
+
+function Loading({ error }: { error?: string }) {
+  return error ? <div className="error-box" role="alert">{error}</div> : <div className="saas-loading"><LoaderCircle className="spin" size={18} /> Loading…</div>
+}
+
+/** One place that turns a video's state into words and a tone. */
+function videoStatus(v: AnyRecord): [string, string] {
+  if (v.status === 'ready') return v.accepted ? ['Approved', 'ok'] : ['Ready to review', 'warn']
+  const m: Record<string, [string, string]> = { generating: ['Being made', 'live'], in_production: ['Being made', 'live'], approved: ['Approved', 'ok'], publishing: ['Uploading', 'info'],
+    published: ['Posted', 'ok'], publish_unknown: ['Upload uncertain', 'bad'], needs_attention: ['Needs attention', 'warn'], failed: ['Failed', 'bad'] }
+  return m[v.status] || [v.status, '']
+}
+function StatusPill({ video }: { video: AnyRecord }) { const [l, t] = videoStatus(video); return <span className={`pill ${t}`}>{l}</span> }
+const needsReview = (v: AnyRecord) => v.status === 'ready' && !v.accepted
+const fmtDuration = (s?: number | null) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '')
+
+// ---------------------------------------------------------------- shell
 export function CustomerApp() {
-  const navigate = useNavigate()
+  const navigate = useNavigate(), location = useLocation()
   const me = useData<AnyRecord>('/api/auth/me')
+  const ws = useData<AnyRecord>(me.data ? '/api/workspace' : '', 20000)
+  const videos = useData<AnyRecord[]>(me.data ? '/api/videos' : '', 20000)
   const yt = useYouTubeConnect()
+  const [open, setOpen] = useState(false), [verifyMsg, setVerifyMsg] = useState('')
   useEffect(() => { if (me.error && /log in|401/i.test(me.error)) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`) }, [me.error])
-  if (!me.data) return <div className="saas-loading"><LoaderCircle className="spin" size={18} /> Loading…</div>
+  useEffect(() => { setOpen(false) }, [location.pathname])
+  if (!me.data) return <div className="saas-loading">{me.error && !/log in|401/i.test(me.error) ? me.error : <><LoaderCircle className="spin" size={18} /> Loading your studio…</>}</div>
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined); navigate('/login') }
-  const nav = ([['/app', 'Home', Home], ['/app/topics', 'Topics', Library], ['/app/videos', 'Videos', Film], ['/app/characters', 'Characters', Smile], ['/app/automation', 'Schedules', CalendarClock],
-    ['/app/analytics', 'Analytics', BarChart3], ['/app/channels', 'Channels', Radio], ['/app/settings', 'Settings', Settings]] as [string, string, any][])
-    .filter(([to]) => yt || !['/app/automation', '/app/analytics', '/app/channels'].includes(to))
-  return <div className="saas-shell"><aside className="saas-side"><Link to="/app" className="brand"><img className="brand-logo" src="/assets/brand/icon-128.png" alt="" /><span className="brand-name">Face<span>Free</span></span></Link>
-    <nav>{nav.map(([to, label, Icon]) => <NavLink key={to} end={to === '/app'} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} /><span>{label}</span></NavLink>)}
-      {me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={17} /><span>Admin</span></NavLink>}</nav>
-    <div className="saas-side-foot"><small>{me.data.workspace.name}</small><small>{me.data.email}</small><button className="button small" onClick={() => void logout()}><LogOut size={13} /> Log out</button></div></aside>
-    <main className="saas-main">{me.data.workspace.status === 'deletion_pending' && <div className="warn-box">This workspace is scheduled for deletion. Cancel in Settings → Account.</div>}
-      {!me.data.emailVerified && <div className="info-box">Please verify your email address (check your inbox). <button className="text-link" onClick={() => void api('/api/auth/verify-email/resend', { method: 'POST' }).then(() => alert('A new link is on its way.')).catch((e) => alert((e as Error).message))}>Send a new link</button></div>}
-      {(me.data.workspace.status === 'suspended' || me.data.workspace.generationDisabled || me.data.workspace.publishingDisabled) && <div className="warn-box">Some features are paused for this workspace. Your data is safe. Contact support from Settings.</div>}
+  const toReview = (videos.data || []).filter(needsReview).length
+  const usage = ws.data?.usage
+  const link = (to: string, label: string, Icon: any, extra?: ReactNode) => <NavLink key={to} end={to === '/app'} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18} /><span>{label}</span>{extra}</NavLink>
+  const initial = (me.data.workspace.name || me.data.email || '?').trim().charAt(0).toUpperCase()
+  return <div className={`shell ${open ? 'open' : ''}`}>
+    <header className="topbar"><button className="icon-button" aria-label="Open menu" onClick={() => setOpen(true)}><Menu size={20} /></button><Brand to="/app" />
+      <Link className="button primary small" to="/app"><Sparkles size={15} /> New video</Link></header>
+    <div className="scrim" onClick={() => setOpen(false)} />
+    <aside className="side" aria-label="App navigation"><Brand to="/app" />
+      <Link className="button primary block new-video" to="/app"><Sparkles size={16} /> New video</Link>
+      <nav className="nav-group">{link('/app', 'Studio', Wand2)}{link('/app/videos', 'Videos', Film, toReview ? <span className="nav-count" title={`${toReview} to review`}>{toReview}</span> : null)}
+        {link('/app/topics', 'Topics', Lightbulb)}{link('/app/characters', 'Characters', Smile, usage && !usage.features?.ai_characters ? <span className="tag">Pro</span> : null)}</nav>
+      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/automation', 'Schedules', CalendarClock)}{link('/app/analytics', 'Analytics', BarChart3)}</nav>}
+      <div className="side-foot">
+        {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left</span></div>
+          <div className="meter" role="meter" aria-label="Videos left this month" aria-valuemin={0} aria-valuemax={usage.videoCreditsTotal} aria-valuenow={usage.videoCreditsRemaining}><i style={{ width: `${usage.videoCreditsTotal ? (usage.videoCreditsRemaining / usage.videoCreditsTotal) * 100 : 0}%` }} /></div>
+          <Link to="/app/settings">{usage.videoCreditsRemaining ? 'See plans' : 'Get more videos'}</Link></div>}
+        <nav className="nav-group">{link('/app/settings', 'Settings', Settings)}{me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={18} /><span>Admin</span></NavLink>}</nav>
+        <div className="account"><span className="avatar" aria-hidden="true">{initial}</span><div><b>{me.data.workspace.name}</b><small>{me.data.email}</small></div>
+          <button className="icon-button" aria-label="Log out" title="Log out" onClick={() => void logout()}><LogOut size={17} /></button></div></div></aside>
+    <main className="main">
+      {me.data.workspace.status === 'deletion_pending' && <div className="warn-box">This workspace is scheduled for deletion. <Link className="text-link" to="/app/settings/account">Cancel it in Settings</Link></div>}
+      {!me.data.emailVerified && <div className="info-box">Please verify your email address: check your inbox for our link. <button className="text-link" onClick={() => void api('/api/auth/verify-email/resend', { method: 'POST' }).then(() => setVerifyMsg('A new link is on its way.')).catch((e) => setVerifyMsg((e as Error).message))}>Send a new link</button>{verifyMsg && <> {verifyMsg}</>}</div>}
+      {(me.data.workspace.status === 'suspended' || me.data.workspace.generationDisabled || me.data.workspace.publishingDisabled) && <div className="warn-box">Some features are paused for this workspace. Your data is safe. <Link className="text-link" to="/app/settings/support">Contact support</Link></div>}
       <Routes>
-        <Route index element={me.data.onboarded ? <HomePage /> : <Onboarding onDone={me.reload} />} />
-        <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage />} /><Route path="characters" element={<CharactersPage />} />
+        <Route index element={me.data.onboarded ? <HomePage onChange={() => { void ws.reload(); void videos.reload() }} /> : <Onboarding onDone={me.reload} />} />
+        <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage onChange={() => void videos.reload()} />} /><Route path="characters" element={<CharactersPage />} />
         <Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
         <Route path="settings/*" element={<SettingsPage me={me.data} />} />{me.data.isAdmin && <Route path="admin" element={<AdminPage />} />}
       </Routes></main></div>
@@ -45,81 +89,117 @@ export function CustomerApp() {
 // ---------------------------------------------------------------- onboarding
 function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0), yt = useYouTubeConnect()
-  const steps = yt ? ['Welcome', 'Plan', 'Connect YouTube', 'Channel profile', 'First topic', 'Generate'] : ['Welcome', 'Plan', 'First topic', 'Generate']
+  const steps = yt ? ['Welcome', 'Plan', 'Connect YouTube', 'Channel profile', 'First video'] : ['Welcome', 'Plan', 'First video']
   const cur = steps[step]
   const finish = async () => { await api('/api/onboarding/complete', { method: 'POST' }); onDone() }
-  return <div className="onboard"><div className="onboard-steps">{steps.map((s, i) => <span key={s} className={i === step ? 'cur' : i < step ? 'done' : ''}>{i < step ? <Check size={12} /> : i + 1} {s}</span>)}</div>
-    <div className="panel onboard-body">
-      {cur === 'Welcome' && <><h1>Welcome to FaceFree</h1><p>{yt ? 'We’ll set up your plan, connect YouTube, and make your first video.' : 'We’ll set up your plan and make your first video. When it’s ready you download it and upload it to your channel in YouTube Studio.'} You can skip any step.</p></>}
-      {cur === 'Plan' && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
-      {cur === 'Connect YouTube' && <><h2>Connect YouTube</h2><ConnectButton /><p className="muted">Optional. Without it you download each video and upload it yourself. You can also do this later from Channels.</p></>}
-      {cur === 'Channel profile' && <><h2>Pick your channel and its topic profile</h2><ChannelList /></>}
-      {cur === 'First topic' && <FirstTopicStep onSaved={() => setStep(step + 1)} />}
-      {cur === 'Generate' && <><h2>Generate your first video</h2><CreateVideo /></>}
-      <div className="wizard-nav">{step > 0 ? <button className="button" onClick={() => setStep(step - 1)}>Back</button> : <span />}<div className="wizard-nav-right">
-        {step < steps.length - 1 && <button className="button" onClick={() => setStep(step + 1)}>Skip</button>}
-        {step < steps.length - 1 ? <button className="button primary" onClick={() => setStep(step + 1)}>Continue</button> : <button className="button primary" onClick={() => void finish()}>Go to dashboard</button>}</div></div>
-    </div></div>
+  return <div className="onboard"><ol className="onboard-steps" aria-label="Setup steps">{steps.map((s, i) => <li key={s} className={i === step ? 'cur' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Check size={12} /> : i + 1}</span>{s}</li>)}</ol>
+    {cur === 'First video' ? <Composer title="Make your first video" sub="Type the question your video should answer. You can leave while it is being made; we’ll email you when it’s ready." onStarted={() => void finish()} />
+      : <div className="panel onboard-body">
+        {cur === 'Welcome' && <><h1>Welcome to FaceFree</h1><p className="hint" style={{ fontSize: 16 }}>{yt ? 'In a couple of minutes you’ll have a plan, a connected channel and your first video on the way.' : 'In a minute you’ll have your first video on the way. When it’s ready you download it and upload it to your channel in YouTube Studio.'} You can skip any step.</p></>}
+        {cur === 'Plan' && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
+        {cur === 'Connect YouTube' && <><h2>Connect YouTube</h2><p className="hint">Optional. Without it you download each video and upload it yourself. You can also do this later from Channels.</p><div><ConnectButton /></div></>}
+        {cur === 'Channel profile' && <><h2>Pick your channel’s topic type</h2><p className="hint">This sets the research rules and tone for videos made for that channel.</p><ChannelList /></>}
+      </div>}
+    <div className="wizard-nav">{step > 0 ? <button className="button ghost" onClick={() => setStep(step - 1)}>Back</button> : <span />}<div className="wizard-nav-right">
+      {step < steps.length - 1 ? <><button className="button ghost" onClick={() => setStep(step + 1)}>Skip</button><button className="button primary" onClick={() => setStep(step + 1)}>Continue</button></>
+        : <button className="button" onClick={() => void finish()}>Skip to my studio</button>}</div></div></div>
 }
 
-function FirstTopicStep({ onSaved }: { onSaved: () => void }) {
-  const topics = useData<AnyRecord[]>('/api/topics')
-  const existing = topics.data || []
-  if (existing.length) return <><h2>Your topics</h2><p className="muted">You already have {existing.length === 1 ? 'a topic' : `${existing.length} topics`}. Continue to generate a video, or add another from Topics later.</p>
-    {existing.slice(0, 5).map((t) => <div key={t.id} className="row"><span>{t.title}</span><em>{t.status}</em></div>)}</>
-  return <><h2>Create your first topic</h2><NewTopic onCreated={onSaved} /></>
-}
-
-// ---------------------------------------------------------------- home / create video
-function HomePage() {
+// ---------------------------------------------------------------- home: the studio
+function HomePage({ onChange }: { onChange: () => void }) {
   const jobs = useData<AnyRecord[]>('/api/jobs', 3000)
-  const videos = useData<AnyRecord[]>('/api/videos')
+  const videos = useData<AnyRecord[]>('/api/videos', 15000)
   const active = (jobs.data || []).filter((j) => !['READY', 'FAILED', 'CANCELED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate')
   const stopped = (jobs.data || []).filter((j) => ['FAILED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate').slice(0, 3)  // retry reuses the job's credit
   const shown = [...active, ...stopped]
-  return <div className="page-stack"><div className="panel create-card"><h1>Create a Video</h1><CreateVideo onStarted={jobs.reload} /></div>
-    <div className="saas-grid"><div className="panel"><h2>Current generation</h2>{shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} onChange={jobs.reload} />) : <p className="muted">Nothing is generating.</p>}</div>
-      <div className="panel"><h2>Recent videos</h2>{(videos.data || []).slice(0, 5).map((v) => <Link key={v.id} className="row-link" to={`/app/videos/${v.id}`}><Film size={15} /><span>{v.title}</span><em>{v.status}</em></Link>)}{!videos.data?.length && <p className="muted">No videos yet.</p>}</div>
-      <Notifications /></div></div>
+  const review = (videos.data || []).filter(needsReview)
+  const recent = (videos.data || []).filter((v) => !needsReview(v)).slice(0, 5)
+  const changed = () => { void jobs.reload(); void videos.reload(); onChange() }
+  return <div className="page-stack"><Composer onStarted={changed} />
+    <div className="grid-side"><div className="page-stack">
+      {review.length > 0 && <div className="panel"><div className="panel-head"><h2>Ready for you to review</h2><Link className="text-link" to="/app/videos">All videos</Link></div>
+        <div className="list">{review.slice(0, 4).map((v) => <VideoRow key={v.id} v={v} />)}</div></div>}
+      <div className="panel"><div className="panel-head"><h2>In the works</h2></div>
+        {shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} onChange={changed} />)
+          : <Empty icon={<Film size={22} />} title="Nothing is being made">{jobs.data ? <p>Type a topic above and press Make video. It usually takes under an hour.</p> : null}</Empty>}</div>
+      {recent.length > 0 && <div className="panel"><div className="panel-head"><h2>Recent videos</h2><Link className="text-link" to="/app/videos">All videos</Link></div><div className="list">{recent.map((v) => <VideoRow key={v.id} v={v} />)}</div></div>}
+    </div><Notifications /></div></div>
 }
 
-function CreateVideo({ onStarted }: { onStarted?: () => void }) {
+function VideoRow({ v }: { v: AnyRecord }) {
+  return <Link className="list-row" to={`/app/videos/${v.id}`}><span className="lr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={18} />}</span>
+    <span className="lr-main"><span className="lr-title">{v.title}</span><span className="lr-sub">{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{v.durationSeconds ? `, ${Math.max(1, Math.round(v.durationSeconds / 60))} min` : ''}</span></span><StatusPill video={v} /></Link>
+}
+
+/** The one place to start a video: type a new topic or pick a saved one, then Make video. */
+function Composer({ onStarted, title = 'What should your next video explain?', sub }: { onStarted?: () => void; title?: string; sub?: string }) {
   const yt = useYouTubeConnect()
+  const [params] = useSearchParams()
   const topics = useData<AnyRecord[]>('/api/topics'), channels = useData<AnyRecord[]>(yt ? '/api/channels' : ''), ws = useData<AnyRecord>('/api/workspace')
-  const [topicId, setTopicId] = useState(''), [channelId, setChannelId] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  const chars = useData<AnyRecord>('/api/characters'), clips = useData<AnyRecord>('/api/clips')
+  const [text, setText] = useState(''), [topicId, setTopicId] = useState(params.get('topic') || ''), [domain, setDomain] = useState('general_education'), [channelId, setChannelId] = useState('')
+  const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const ready = (topics.data || []).filter((t) => t.status === 'ready')
+  const connected = (channels.data || []).filter((c) => c.status === 'connected')
+  const readyChars = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const usage = ws.data?.usage
+  useEffect(() => { const t = ready.find((x) => x.id === topicId); if (t && !text) setText(t.title) }, [topics.data])
+  const pick = (t: AnyRecord) => { if (topicId === t.id) { setTopicId(''); setText('') } else { setTopicId(t.id); setText(t.title); setErr(''); setMsg('') } }
+  const edit = (v: string) => { setText(v); if (topicId && v !== ready.find((x) => x.id === topicId)?.title) setTopicId('') }
+  const canGo = text.trim().length >= 8 && !busy && !!usage?.access?.canGenerate
   const go = async () => {
-    setBusy(true); setMsg('')
-    try { await api('/api/generate', { body: { topicId, channelId: channelId || null, requestId: requestId() } }); setMsg('Queued. You can leave this page.'); onStarted?.(); void topics.reload() }
-    catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+    if (!canGo) return
+    setBusy(true); setMsg(''); setErr('')
+    try {
+      let id = topicId
+      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null } }); id = t.id; setTopicId(id) }
+      await api('/api/generate', { body: { topicId: id, channelId: channelId || null, requestId: requestId() } })
+      setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes('')
+      onStarted?.(); void topics.reload(); void ws.reload()
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
-  return <div className="create-steps">
-    <div className="create-step"><span className="eyebrow">STEP 1 — TOPIC</span><select value={topicId} onChange={(e) => setTopicId(e.target.value)}><option value="">Choose a topic…</option>{ready.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select><Link to="/app/topics" className="text-link">Create a new topic</Link></div>
-    {yt ? <div className="create-step"><span className="eyebrow">STEP 2 — CHANNEL</span><select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel (download and upload it yourself)</option>{(channels.data || []).filter((c) => c.status === 'connected').map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
-      : <div className="create-step"><span className="eyebrow">STEP 2 — REVIEW</span><small className="muted">When it’s ready, watch it, approve it, then download the MP4, thumbnail and description to upload in YouTube Studio.</small></div>}
-    <div className="create-step"><span className="eyebrow">STEP 3 — GENERATE</span><button className="generate-button" disabled={!topicId || busy || !usage?.access?.canGenerate} onClick={() => void go()}>{busy ? <LoaderCircle className="spin" size={20} /> : <Wand2 size={20} />} GENERATE VIDEO</button>
-      <small className="muted">{usage ? `${usage.videoCreditsRemaining} of ${usage.videoCreditsTotal} video credits left this period. ${usage.access?.reason || ''}` : ''}</small>{msg && <small>{msg}</small>}</div></div>
+  const onKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void go() } }
+  return <section className="composer" aria-labelledby="composer-title"><h1 id="composer-title">{title}</h1>{sub && <p className="composer-sub">{sub}</p>}
+    <div className="composer-input"><label htmlFor="composer-text" className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Video topic</label>
+      <textarea id="composer-text" rows={2} maxLength={240} value={text} placeholder="Why does my car shake at 60 mph?" onChange={(e) => edit(e.target.value)} onKeyDown={onKey} /></div>
+    {ready.length > 0 && <div className="saved-topics"><span className="hint">Or pick a saved topic</span><div className="chips">{ready.slice(0, 8).map((t) => <button type="button" key={t.id} className={`chip ${topicId === t.id ? 'on' : ''}`} aria-pressed={topicId === t.id} onClick={() => pick(t)}>{topicId === t.id && <Check size={14} />}<span>{t.title}</span></button>)}</div></div>}
+    <div className="composer-row">
+      {!topicId && <label className="field">Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+      {yt && <label className="field">Post to<select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel: I’ll download it</option>{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
+    </div>
+    {!topicId && (readyChars.length > 0 || clips.data?.allowed || true) && <details className="more-options"><summary><ChevronRight size={16} /> More options</summary><div className="form-stack">
+      {readyChars.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{readyChars.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+      {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
+        <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
+      <label>Notes for the writer <span className="optional">Optional</span><textarea rows={2} value={notes} placeholder="Angle, audience, things to cover or avoid" onChange={(e) => setNotes(e.target.value)} /></label></div></details>}
+    {usage && !usage.access?.canGenerate && <div className="warn-box">{usage.access?.reason || 'You can’t make a new video right now.'} <Link className="text-link" to="/app/settings">See plans</Link></div>}
+    {err && <div className="error-box" role="alert">{err}</div>}{msg && <div className="ok-box" role="status">{msg}</div>}
+    <div className="composer-go"><span className="credits">{usage ? <><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} videos left this month</> : ''}</span>
+      <button className="button primary large" disabled={!canGo} onClick={() => void go()}>{busy ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />} Make video</button></div></section>
 }
 
-const FRIENDLY_STEPS = ['Researching', 'Writing', 'Creating narration', 'Finding visuals', 'Rendering', 'Checking quality']
+const FRIENDLY_STEPS = ['Research', 'Script', 'Narration', 'Visuals', 'Render', 'Quality check']
 function JobProgress({ job, onChange }: { job: AnyRecord; onChange: () => void }) {
   const cancel = async () => { await api(`/api/jobs/${job.id}/cancel`, { method: 'POST' }).catch(() => undefined); onChange() }
   const [retryMsg, setRetryMsg] = useState('')
   const retry = async () => { setRetryMsg(''); try { await api(`/api/jobs/${job.id}/retry`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const drop = async () => { if (!window.confirm('Drop this video and get your video credit back? The work done so far is discarded.')) return; setRetryMsg(''); try { await api(`/api/jobs/${job.id}/drop`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const isStopped = ['FAILED', 'NEEDS_ATTENTION'].includes(job.state)
-  const heading = <>{job.title ? <><b className="job-title">{job.title}</b><span className="eyebrow">{job.label}</span></> : <b>{job.label}</b>}</>
-  if (isStopped) return <div className="job-card">{heading}{job.message && <small className="muted">{job.message}</small>}
-    <div className="job-actions"><button className="button small" onClick={() => void retry()}><RefreshCw size={13} /> Try again</button>
-      {job.kind === 'generate' && <button className="button small danger-quiet" onClick={() => void drop()}><X size={13} /> Drop it, return my credit</button>}</div>{retryMsg && <small>{retryMsg}</small>}</div>
-  return <div className="job-card">{heading}<ol className="gen-steps">{(job.steps || []).map((s: AnyRecord, i: number) => <li key={s.key} className={`gen-step ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`}><span className="gen-dot">{s.state === 'done' ? <Check size={12} /> : s.state === 'active' ? <LoaderCircle className="spin" size={12} /> : null}</span><span>{FRIENDLY_STEPS[i] || s.label}</span></li>)}</ol>
-    {job.message && <small className="muted">{job.message}</small>}{!job.cancelRequested && <button className="button small" onClick={() => void cancel()}><X size={13} /> Cancel</button>}</div>
+  const queued = job.state === 'QUEUED'
+  const head = <div className="job-top"><div><div className="job-title">{job.title || job.label}</div>{job.title && !isStopped && <div className="job-sub">{queued ? 'Waiting for a free slot' : job.label}</div>}</div>
+    <span className={`pill ${isStopped ? 'warn' : queued ? 'info' : 'live'}`}>{isStopped ? 'Stopped' : queued ? 'Queued' : 'Making'}</span></div>
+  if (isStopped) return <div className="job stopped">{head}{job.message && <p className="hint">{job.message}</p>}
+    <div className="job-actions"><button className="button small primary" onClick={() => void retry()}><RefreshCw size={14} /> Try again</button>
+      {job.kind === 'generate' && <button className="button small danger-quiet" onClick={() => void drop()}><X size={14} /> Drop it and return my credit</button>}</div>{retryMsg && <p className="hint">{retryMsg}</p>}</div>
+  return <div className="job">{head}<div className="timeline" role="list">{(job.steps || []).map((s: AnyRecord, i: number) => <div role="listitem" key={s.key} className={`tl-seg ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`} aria-label={`${FRIENDLY_STEPS[i] || s.label}: ${s.state}`}><i /><span>{FRIENDLY_STEPS[i] || s.label}</span></div>)}</div>
+    {job.message && <p className="hint">{job.message}</p>}{!job.cancelRequested ? <div className="job-actions"><button className="button small ghost" onClick={() => void cancel()}><X size={14} /> Cancel</button></div> : <p className="hint">Canceling…</p>}</div>
 }
 
 function Notifications() {
   const n = useData<AnyRecord[]>('/api/notifications', 15000)
-  return <div className="panel"><h2><Bell size={15} /> Notifications</h2>{(n.data || []).slice(0, 8).map((x) => <div key={x.id} className={`notif ${x.read ? 'read' : ''}`}><b>{x.title}</b><small>{x.body}</small></div>)}{!n.data?.length && <p className="muted">Nothing new.</p>}</div>
+  return <div className="panel"><div className="panel-head"><h2><Bell size={17} /> Updates</h2></div>{(n.data || []).slice(0, 8).map((x) => <div key={x.id} className={`notif ${x.read ? 'read' : ''}`}><b>{x.title}</b><small>{x.body}</small></div>)}
+    {n.data && !n.data.length && <p className="hint">Nothing new. You’ll see finished videos and anything that needs you here.</p>}</div>
 }
 
 // ---------------------------------------------------------------- topics
@@ -128,21 +208,29 @@ function NewTopic({ onCreated }: { onCreated?: () => void }) {
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const clips = useData<AnyRecord>('/api/clips')
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null } }); setTitle(''); setNotes(''); setMsg('Saved.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
-  return <form className="form-stack" onSubmit={submit}><label>Topic / video idea<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
-    <label>Profile<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null } }); setTitle(''); setNotes(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
+  return <form className="form-stack" onSubmit={submit}><label>Topic or question<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
+    <label>Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
     {ready.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{ready.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
-      <small className="muted">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</small></label>}
-    <label>Notes <span className="optional">Optional</span><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save Topic</button>{msg && <small>{msg}</small>}</form>
+      <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
+    <label>Notes for the writer <span className="optional">Optional</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save topic</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
 }
+
+const TOPIC_STATUS: Record<string, [string, string]> = { ready: ['Not made yet', 'info'], in_production: ['Being made', 'live'], used: ['Made', 'ok'] }
 
 function TopicsPage() {
   const topics = useData<AnyRecord[]>('/api/topics'), chars = useData<AnyRecord>('/api/characters')
   const names: Record<string, string> = Object.fromEntries((chars.data?.characters || []).map((c: AnyRecord) => [c.id, c.name]))
   const del = async (id: string) => { await api(`/api/topics/${id}`, { method: 'DELETE' }).catch((e) => alert((e as Error).message)); void topics.reload() }
-  return <div className="page-stack"><h1>Topics</h1><div className="saas-grid"><div className="panel"><h2>New topic</h2><NewTopic onCreated={topics.reload} /></div>
-    <div className="panel span-2"><h2>Your topics</h2>{(topics.data || []).map((t) => <div key={t.id} className="row"><span>{t.title}{t.characterId && names[t.characterId] && <small className="muted"> · with {names[t.characterId]}</small>}{t.clipModel && <small className="muted"> · {t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`}</small>}</span><em>{t.status}</em>{t.status === 'ready' && <button className="icon-button" aria-label="Delete topic" onClick={() => void del(t.id)}><X size={14} /></button>}</div>)}</div></div></div>
+  return <div className="page-stack"><PageHead title="Topics" sub="Save ideas for later. Pick one in the Studio, or press Make video next to it." />
+    <div className="grid-side-l"><div className="panel"><h2>Save a topic</h2><NewTopic onCreated={topics.reload} /></div>
+      <div className="panel"><div className="panel-head"><h2>Your topics</h2></div>
+        {!topics.data ? <Loading error={topics.error} /> : !topics.data.length ? <Empty icon={<Lightbulb size={22} />} title="No topics yet"><p>Save questions your audience asks. Each one becomes a video.</p></Empty>
+          : <div className="list">{topics.data.map((t) => { const [l, tone] = TOPIC_STATUS[t.status] || [t.status, '']
+            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : ''].filter(Boolean).join(', ')
+            return <div key={t.id} className="list-row"><span className="lr-main"><span className="lr-title" title={t.title}>{t.title}</span><span className="lr-sub">{extras}</span></span><span className={`pill ${tone}`}>{l}</span>
+              {t.status === 'ready' && <><Link className="button small" to={`/app?topic=${t.id}`}><Sparkles size={14} /> Make video</Link><button className="icon-button" aria-label={`Delete ${t.title}`} title="Delete" onClick={() => void del(t.id)}><Trash2 size={16} /></button></>}</div> })}</div>}</div></div></div>
 }
 
 // ---------------------------------------------------------------- characters (Pro)
@@ -152,7 +240,8 @@ function CharactersPage() {
   const chars = useData<AnyRecord>('/api/characters', 4000)
   const [name, setName] = useState(''), [description, setDescription] = useState(''), [style, setStyle] = useState('illustrated'), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const d = chars.data
-  if (!d) return <p className="muted">{chars.error || 'Loading…'}</p>
+  const head = <PageHead title="Characters" sub="Design a recurring host or mascot once. FaceFree draws it, then puts the same character into the AI scenes of every video you give it." />
+  if (!d) return <div className="page-stack">{head}<Loading error={chars.error} /></div>
   const list: AnyRecord[] = d.characters || []
   const create = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg('')
@@ -160,31 +249,42 @@ function CharactersPage() {
     catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) }
   }
   const act = async (path: string, method: string) => { try { await api(path, { method }) } catch (e) { alert((e as Error).message) } void chars.reload() }
-  return <div className="page-stack"><h1>Characters</h1>
-    <p className="muted">Design a recurring host or mascot once. FaceFree draws it, then puts the same character into the AI scenes of every video you give it.</p>
-    {!d.allowed ? <div className="panel"><h2>Included in Pro</h2><p>{d.reason}</p><Link to="/app/settings" className="button primary">See plans</Link></div> : <div className="saas-grid">
-      <div className="panel"><h2>New character</h2>{list.length >= d.max ? <p className="muted">You have {d.max} characters, the most you can keep. Delete one to make another.</p> :
+  return <div className="page-stack">{head}
+    {!d.allowed ? <div className="upsell"><span className="empty-icon"><Smile size={24} /></span><div><h2>Characters come with Pro</h2><p>{d.reason}</p></div><Link to="/app/settings" className="button primary">See plans</Link></div> : <div className="grid-side-l">
+      <div className="panel"><h2>New character</h2>{list.length >= d.max ? <p className="hint">You have {d.max} characters, the most you can keep. Delete one to make another.</p> :
         <form className="form-stack" onSubmit={create}><label>Name<input value={name} minLength={2} maxLength={60} placeholder="Professor Pixel" onChange={(e) => setName(e.target.value)} required /></label>
           <label>Look and personality<textarea rows={4} value={description} minLength={10} maxLength={600} placeholder="A friendly robot teacher with a round teal body, big round glasses and a yellow bow tie" onChange={(e) => setDescription(e.target.value)} required /></label>
           <label>Style<select value={style} onChange={(e) => setStyle(e.target.value)}>{(d.styles || []).map((st: string) => <option key={st} value={st}>{STYLE_LABELS[st] || st}</option>)}</select></label>
-          <small className="muted">Describe an original character, not a real person or an existing film or cartoon character. Drawing it uses one AI image from your plan’s AI budget.</small>
-          <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={14} /> : <Wand2 size={14} />} Draw character</button>{msg && <small>{msg}</small>}</form>}</div>
-      <div className="panel span-2"><h2>Your characters</h2>{!list.length && <p className="muted">No characters yet.</p>}
-        <div className="character-grid">{list.map((c) => <div key={c.id} className="character-card">
+          <span className="hint">Describe an original character, not a real person or an existing film or cartoon character. Drawing it uses one AI image from your plan’s AI budget.</span>
+          <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Wand2 size={15} />} Draw character</button>{msg && <p className="hint" role="status">{msg}</p>}</form>}</div>
+      <div className="panel"><h2>Your characters</h2>{!list.length ? <Empty icon={<Smile size={22} />} title="No characters yet"><p>Draw one on the left. To use it, pick it when you start a video.</p></Empty> :
+        <><div className="character-grid">{list.map((c) => <div key={c.id} className="character-card">
           {c.imageUrl ? <img src={c.imageUrl} alt={c.name} /> : <div className="character-placeholder">{c.status === 'drawing' ? <><LoaderCircle className="spin" size={18} /> Drawing…</> : 'No image'}</div>}
-          <b>{c.name}</b><small className="muted">{STYLE_LABELS[c.style] || c.style}</small>{c.message && <small>{c.message}</small>}
-          <div className="character-actions">{c.status !== 'drawing' && <button className="button small" onClick={() => void act(`/api/characters/${c.id}/redraw`, 'POST')}><RefreshCw size={13} /> Redraw</button>}
-            <button className="button small" onClick={() => { if (confirm(`Delete ${c.name}? Topics that use it go back to no character.`)) void act(`/api/characters/${c.id}`, 'DELETE') }}><X size={13} /> Delete</button></div></div>)}</div>
-        <small className="muted">To use a character, pick it when you create a topic.</small></div></div>}</div>
+          <b>{c.name}</b><small>{STYLE_LABELS[c.style] || c.style}</small>{c.message && <small>{c.message}</small>}
+          <div className="character-actions">{c.status !== 'drawing' && <button className="button small" onClick={() => void act(`/api/characters/${c.id}/redraw`, 'POST')}><RefreshCw size={14} /> Redraw</button>}
+            <button className="button small danger-quiet" onClick={() => { if (confirm(`Delete ${c.name}? Topics that use it go back to no character.`)) void act(`/api/characters/${c.id}`, 'DELETE') }}><Trash2 size={14} /> Delete</button></div></div>)}</div>
+          <span className="hint">To use a character, open More options when you start a video.</span></>}</div></div>}</div>
 }
 
 // ---------------------------------------------------------------- videos
+const VIDEO_FILTERS: [string, string, (v: AnyRecord) => boolean][] = [['all', 'All', () => true], ['review', 'To review', needsReview],
+  ['approved', 'Approved', (v) => (v.status === 'ready' && v.accepted) || v.status === 'approved'], ['posted', 'Posted', (v) => v.status === 'published'],
+  ['making', 'In progress', (v) => ['generating', 'in_production', 'publishing'].includes(v.status)]]
+
 function VideosPage() {
   const videos = useData<AnyRecord[]>('/api/videos', 8000)
-  const [open, setOpen] = useState<AnyRecord | null>(null)
-  return <div className="page-stack"><h1>Videos</h1><div className="video-tiles">{(videos.data || []).map((v) => <button type="button" key={v.id} className="video-tile" onClick={() => setOpen(v)} title={v.title}>
-    <div className="cr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={20} />}{v.status === 'ready' || v.status === 'published' || v.status === 'approved' ? <span className="play-badge"><Play size={14} /></span> : null}</div>
-    <div className="vc-body"><b>{v.title}</b><small>{v.status}</small></div></button>)}</div>{!videos.data?.length && <p className="muted">No videos yet.</p>}
+  const [open, setOpen] = useState<AnyRecord | null>(null), [filter, setFilter] = useState('all')
+  const all = videos.data || []
+  const fn = VIDEO_FILTERS.find(([k]) => k === filter)![2]
+  const shown = all.filter(fn)
+  return <div className="page-stack"><PageHead title="Videos" sub="Everything you’ve made. Open one to watch, approve, download or post it."><Link className="button primary" to="/app"><Sparkles size={16} /> New video</Link></PageHead>
+    {!videos.data ? <Loading error={videos.error} /> : !all.length ? <div className="panel"><Empty icon={<Film size={22} />} title="No videos yet"><p>Your finished videos show up here.</p><Link className="button primary" to="/app">Make your first video</Link></Empty></div> : <>
+      <div className="tabs" role="tablist">{VIDEO_FILTERS.map(([k, l, f]) => { const n = all.filter(f).length; return (k === 'all' || n > 0) && <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} <em>{n}</em></button> })}</div>
+      <div className="video-tiles">{shown.map((v) => <button type="button" key={v.id} className="video-tile" onClick={() => setOpen(v)} title={v.title}>
+        <div className="vt-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={26} />}<StatusPill video={v} />
+          {v.durationSeconds ? <span className="vt-dur">{fmtDuration(v.durationSeconds)}</span> : null}{v.videoUrl !== null && ['ready', 'published', 'approved'].includes(v.status) && <span className="vt-play"><Play size={16} /></span>}</div>
+        <div className="vt-body"><b>{v.title}</b><small>{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small></div></button>)}</div>
+      {!shown.length && <p className="hint">No videos in this group.</p>}</>}
     {open && <VideoModal video={open} onClose={() => setOpen(null)} />}</div>
 }
 
@@ -192,32 +292,33 @@ function VideoModal({ video, onClose }: { video: AnyRecord; onClose: () => void 
   const v = useData<AnyRecord>(`/api/videos/${video.id}`)
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   const d = v.data
-  return <div className="video-modal-backdrop" onClick={onClose}><div className="video-modal" role="dialog" aria-modal="true" aria-label={video.title} onClick={(e) => e.stopPropagation()}>
-    <div className="video-modal-head"><b>{video.title}</b><button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
-    {d?.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} autoPlay /> : <p className="muted">{v.error || (d ? `The video is not ready yet (${d.status}).` : 'Loading…')}</p>}
-    <div className="video-modal-foot"><small className="muted">{video.status}</small><Link className="button small primary" to={`/app/videos/${video.id}`}>Approve, download &amp; details</Link></div></div></div>
+  return <div className="modal-backdrop" onClick={onClose}><div className="video-modal" role="dialog" aria-modal="true" aria-label={video.title} onClick={(e) => e.stopPropagation()}>
+    <div className="vm-head"><b>{video.title}</b><button type="button" className="icon-button" aria-label="Close" onClick={onClose} autoFocus><X size={18} /></button></div>
+    {d?.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} autoPlay /> : <div className="player-empty"><p>{v.error || (d ? 'This video isn’t ready to watch yet.' : 'Loading…')}</p></div>}
+    <div className="vm-foot"><StatusPill video={video} /><Link className="button primary" to={`/app/videos/${video.id}`}>{needsReview(video) ? 'Review and approve' : 'Open video'}</Link></div></div></div>
 }
 
 const CATEGORIES: [string, string][] = [['27', 'Education'], ['28', 'Science & Technology'], ['26', 'Howto & Style'], ['2', 'Autos & Vehicles'], ['22', 'People & Blogs'],
   ['24', 'Entertainment'], ['25', 'News & Politics'], ['19', 'Travel & Events'], ['15', 'Pets & Animals'], ['17', 'Sports'], ['1', 'Film & Animation'], ['10', 'Music'], ['20', 'Gaming'], ['23', 'Comedy'], ['29', 'Nonprofits & Activism']]
 const ATTEMPT_LABEL: Record<string, string> = { QUEUED: 'Waiting to upload', VALIDATING: 'Checking', UPLOADING: 'Uploading', PROCESSING: 'YouTube is processing', SCHEDULED: 'Scheduled',
-  PUBLISHED: 'Posted', FAILED: 'Not posted', AMBIGUOUS: 'Uncertain — needs reconciling', CANCELED: 'Canceled' }
+  PUBLISHED: 'Posted', FAILED: 'Not posted', AMBIGUOUS: 'Uncertain: needs checking', CANCELED: 'Canceled' }
 
 function DownloadPanel({ id }: { id: string }) {
   const p = useData<AnyRecord>(`/api/videos/${id}/package`)
   const [copied, setCopied] = useState('')
   const copy = async (label: string, text: string) => { try { await navigator.clipboard.writeText(text); setCopied(label) } catch { setCopied('') } }
-  if (!p.data) return p.error ? <p className="muted">{p.error}</p> : null
+  if (!p.data) return p.error ? <div className="error-box">{p.error}</div> : null
   const d = p.data
-  return <div className="panel download-panel"><h2><Download size={16} /> Download for YouTube</h2>
-    <p className="muted">Upload it yourself in YouTube Studio. No channel connection needed.</p>
-    <div className="row">{d.videoDownloadUrl && <a className="button primary" href={d.videoDownloadUrl} download><Download size={14} /> Download MP4</a>}
-      {d.thumbnailDownloadUrl && <a className="button" href={d.thumbnailDownloadUrl} download><Download size={14} /> Download thumbnail</a>}</div>
-    <label>Title<div className="row"><input readOnly value={d.title} /><button className="button small" onClick={() => void copy('title', d.title)}><Copy size={13} /> {copied === 'title' ? 'Copied' : 'Copy'}</button></div></label>
-    <label>Description<textarea readOnly rows={6} value={d.description} /><button className="button small" disabled={!d.description} onClick={() => void copy('description', d.description)}><Copy size={13} /> {copied === 'description' ? 'Copied' : 'Copy description'}</button></label>
-    {!!d.tags?.length && <label>Tags<div className="row"><input readOnly value={d.tags.join(', ')} /><button className="button small" onClick={() => void copy('tags', d.tags.join(', '))}><Copy size={13} /> {copied === 'tags' ? 'Copied' : 'Copy'}</button></div></label>}
+  const copyBtn = (label: string, text: string, word = 'Copy') => <button className="button small" disabled={!text} onClick={() => void copy(label, text)}>{copied === label ? <Check size={14} /> : <Copy size={14} />} {copied === label ? 'Copied' : word}</button>
+  return <div className="panel download-panel"><div className="panel-head"><h2><Download size={18} /> Download for YouTube</h2></div>
+    <p className="hint">Upload it yourself in YouTube Studio. No channel connection needed.</p>
+    <div className="download-row">{d.videoDownloadUrl && <a className="button primary" href={d.videoDownloadUrl} download><Download size={15} /> Download MP4</a>}
+      {d.thumbnailDownloadUrl && <a className="button" href={d.thumbnailDownloadUrl} download><Download size={15} /> Download thumbnail</a>}</div>
+    <label>Title<div className="copy-row"><input readOnly value={d.title} />{copyBtn('title', d.title)}</div></label>
+    <label>Description<textarea readOnly rows={6} value={d.description} /><div>{copyBtn('description', d.description, 'Copy description')}</div></label>
+    {!!d.tags?.length && <label>Tags<div className="copy-row"><input readOnly value={d.tags.join(', ')} />{copyBtn('tags', d.tags.join(', '))}</div></label>}
     <h3>How to upload</h3><ol className="upload-steps">{(d.steps || []).map((s: string) => <li key={s}>{s}</li>)}</ol>
-    <small className="muted">Links expire after a few minutes. Reload the page for fresh ones.</small></div>
+    <span className="hint">Download links expire after a few minutes. Reload the page for fresh ones.</span></div>
 }
 
 /** Signed links change on every poll; swapping src would restart the player, so keep the first link until it fails (expired) and then resume on the newest one. */
@@ -233,7 +334,6 @@ function StableVideo({ url, poster, autoPlay, videoRef }: { url: string; poster?
 
 const MAX_THUMB_UPLOAD = 25 * 1024 * 1024
 
-/** Pick the thumbnail: grab the frame the player is paused on, upload an image, or go back to the rendered original. */
 function ChannelChoice({ video, onChanged }: { video: AnyRecord; onChanged: () => void }) {
   const channels = useData<AnyRecord[]>('/api/channels')
   const connected = (channels.data || []).filter((c) => c.status === 'connected')
@@ -241,13 +341,14 @@ function ChannelChoice({ video, onChanged }: { video: AnyRecord; onChanged: () =
   const current = connected.find((c) => c.id === video.channelId)
   const save = async (channelId: string) => { setErr(''); try { await api(`/api/videos/${video.id}/channel`, { body: { channelId } }); onChanged() } catch (e) { setErr((e as Error).message) } }
   if (!channels.data) return null
-  if (!connected.length) return <small className="muted">Posting needs a connected channel. <Link to="/app/channels" className="text-link">Connect one on the Channels page</Link>, or download the video below and upload it yourself.</small>
+  if (!connected.length) return <div className="info-box">Posting needs a connected channel. <Link to="/app/channels" className="text-link">Connect one</Link>, or download the video and upload it yourself.</div>
   const value = pick || video.channelId || connected[0].id
-  return <label>Channel<span className="row"><select value={value} onChange={(e) => setPick(e.target.value)}>{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-    {(!current || value !== video.channelId) && <button className="button small" type="button" onClick={() => void save(value)}>Use this channel</button>}</span>
-    {!current && <small className="muted">This video isn’t linked to a channel yet. Pick one, then click “Use this channel”.</small>}{err && <small>{err}</small>}</label>
+  return <div className="channel-choice">Channel<div className="copy-row"><select value={value} onChange={(e) => setPick(e.target.value)} aria-label="Channel">{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+    {(!current || value !== video.channelId) && <button className="button small" type="button" onClick={() => void save(value)}>Use this channel</button>}</div>
+    {!current && <span className="hint">This video isn’t linked to a channel yet. Pick one, then press Use this channel.</span>}{err && <span className="hint">{err}</span>}</div>
 }
 
+/** Pick the thumbnail: grab the frame the player is paused on, upload an image, or go back to the rendered original. */
 function ThumbnailPanel({ video, videoRef, onChanged }: { video: AnyRecord; videoRef: RefObject<HTMLVideoElement | null>; onChanged: () => void }) {
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -284,19 +385,28 @@ function ThumbnailPanel({ video, videoRef, onChanged }: { video: AnyRecord; vide
     try { await api(`/api/videos/${video.id}/thumbnail`, { method: 'DELETE' }); setMsg('Back to the original thumbnail.'); onChanged() }
     catch (e) { setMsg((e as Error).message) } finally { setBusy('') }
   }
-  return <div className="panel thumb-panel"><h2>Thumbnail</h2>
-    <div className="thumb-row">{video.thumbnailUrl ? <img className="thumb-current" src={video.thumbnailUrl} alt="Current thumbnail" /> : <div className="thumb-current thumb-empty"><Film size={20} /></div>}
+  return <div className="panel"><h2>Thumbnail</h2>
+    <div className="thumb-row">{video.thumbnailUrl ? <img className="thumb-current" src={video.thumbnailUrl} alt="Current thumbnail" /> : <div className="thumb-current thumb-empty"><Film size={22} /></div>}
       <div className="thumb-actions">
-        <button type="button" className="button" disabled={!!busy || !video.videoUrl} onClick={grab}>{busy === 'frame' ? <LoaderCircle size={14} className="spin" /> : <Camera size={14} />} Use the paused frame</button>
-        <button type="button" className="button" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'upload' ? <LoaderCircle size={14} className="spin" /> : <ImagePlus size={14} />} Upload an image</button>
-        {video.customThumbnail && <button type="button" className="button" disabled={!!busy} onClick={() => void reset()}><RotateCcw size={14} /> Use the original</button>}
+        <button type="button" className="button" disabled={!!busy || !video.videoUrl} onClick={grab}>{busy === 'frame' ? <LoaderCircle size={15} className="spin" /> : <Camera size={15} />} Use the paused frame</button>
+        <button type="button" className="button" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'upload' ? <LoaderCircle size={15} className="spin" /> : <ImagePlus size={15} />} Upload an image</button>
+        {video.customThumbnail && <button type="button" className="button ghost" disabled={!!busy} onClick={() => void reset()}><RotateCcw size={15} /> Use the original</button>}
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
       </div></div>
-    <small className="muted">Pause the video on any moment and click Use the paused frame, or upload your own image. It is cropped to 16:9 (1280×720) for YouTube.</small>
-    {msg && <p className="thumb-msg">{msg}</p>}</div>
+    <span className="hint">Pause the video on any moment and press Use the paused frame, or upload your own image. It is cropped to 16:9 (1280×720) for YouTube.</span>
+    {msg && <p className="hint" role="status">{msg}</p>}</div>
 }
 
-function VideoPage() {
+function VideoProgress({ d, yt }: { d: AnyRecord; yt: boolean }) {
+  const made = ['ready', 'approved', 'publishing', 'published', 'publish_unknown'].includes(d.status)
+  const approved = d.accepted || ['publishing', 'published'].includes(d.status)
+  const posted = d.status === 'published'
+  const steps: [string, boolean][] = [['Made', made], ['Approved', approved], [yt ? 'Posted' : 'Downloaded and uploaded by you', posted]]
+  const cur = steps.findIndex(([, ok]) => !ok)
+  return <ol className="progress-steps" aria-label="Video progress">{steps.map(([l, ok], i) => <li key={l} className={ok ? 'done' : i === cur ? 'cur' : ''} aria-current={i === cur ? 'step' : undefined}><span className="dot">{ok ? <Check size={14} /> : i + 1}</span>{l}</li>)}</ol>
+}
+
+function VideoPage({ onChange }: { onChange?: () => void }) {
   const { id = '' } = useParams()
   const v = useData<AnyRecord>(`/api/videos/${id}`, 5000)
   const yt = useYouTubeConnect()
@@ -307,10 +417,10 @@ function VideoPage() {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', containsSyntheticMedia: true })
   const [msg, setMsg] = useState(''), [watched, setWatched] = useState(false), [checklist, setChecklist] = useState<AnyRecord | null>(null)
   useEffect(() => { if (v.data && !form.title) setForm((f) => ({ ...f, title: v.data!.title?.slice(0, 100) || '' })) }, [v.data])
-  if (!v.data) return <p className="muted">{v.error || 'Loading…'}</p>
+  if (!v.data) return <div className="page-stack"><Link to="/app/videos" className="back-link">← Videos</Link><Loading error={v.error} /></div>
   const body = () => ({ title: form.title, description: form.description, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean), categoryId: form.categoryId,
     visibility: form.visibility, publishAt: form.when === 'schedule' ? form.publishAt : null, timezone: form.timezone, containsSyntheticMedia: form.containsSyntheticMedia, requestId: requestId() })
-  const approve = async () => { try { const r = await api(`/api/videos/${id}/approve`, { method: 'POST' }); if (r.autopostMessage) setMsg(r.autopostMessage); void v.reload() } catch (e) { setMsg((e as Error).message) } }
+  const approve = async () => { try { const r = await api(`/api/videos/${id}/approve`, { method: 'POST' }); if (r.autopostMessage) setMsg(r.autopostMessage); void v.reload(); onChange?.() } catch (e) { setMsg((e as Error).message) } }
   const check = async () => { try { setChecklist(await api(`/api/videos/${id}/publish/check`, { body: body() })) } catch (e) { setMsg((e as Error).message) } }
   const post = async () => {
     try { const r = await api(`/api/videos/${id}/publish`, { body: body() }); setMsg(r.privateLock ? `Uploading as Private. ${r.privateLockNote}` : form.when === 'schedule' ? 'Uploading as Private; it goes live at the scheduled time.' : 'Posting… you can leave this page.'); setChecklist(null); void v.reload(); void attempts.reload() }
@@ -322,44 +432,50 @@ function VideoPage() {
   }
   const cancel = async (a: AnyRecord) => { try { await api(`/api/publish-attempts/${a.id}/cancel`, { method: 'POST' }); void v.reload(); void attempts.reload() } catch (e) { setMsg((e as Error).message) } }
   const d = v.data
-  return <div className="page-stack"><Link to="/app/videos" className="text-link">← Videos</Link><h1>{d.title}</h1>
-    <div className="ready-layout"><div className="ready-main"><div className="panel">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} videoRef={playerRef} /> : <p className="muted">The video is not ready yet ({d.status}).</p>}</div>
-      {d.status === 'ready' && d.videoUrl && <ThumbnailPanel video={d} videoRef={playerRef} onChanged={() => void v.reload()} />}</div>
-      <div className="panel"><h2>{d.status === 'published' ? 'Posted' : d.status === 'ready' ? 'Video ready' : d.status === 'publish_unknown' ? 'Upload uncertain' : d.status}</h2>
-        {d.status === 'published' && <p>On YouTube as <code>{d.youtubeVideoId}</code>. <a href={`https://youtu.be/${d.youtubeVideoId}`} target="_blank" rel="noreferrer">View on YouTube</a></p>}
-        {d.status === 'publish_unknown' && <div className="warn-box">YouTube did not confirm the last upload. Use <b>Reconcile</b> below before posting again — it is never retried automatically.</div>}
-        {d.status === 'ready' && !d.accepted && <><label className="check-line"><input type="checkbox" checked={watched} onChange={(e) => setWatched(e.target.checked)} /> I watched this video and it is ready to post.</label><button className="button primary" disabled={!watched} onClick={() => void approve()}>Approve video</button></>}
-        {d.status === 'ready' && d.accepted && !yt && <p>Approved. Download it below and upload it in YouTube Studio.</p>}
+  const notReady = d.status === 'generating' || d.status === 'in_production' ? 'This video is still being made. This page updates by itself, and we’ll email you when it’s ready.'
+    : d.status === 'needs_attention' || d.status === 'failed' ? 'This video stopped before it was finished. Go to the Studio to try again or drop it.' : 'This video isn’t ready to watch yet.'
+  return <div className="page-stack"><Link to="/app/videos" className="back-link">← Videos</Link>
+    <div className="video-hero"><div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><StatusPill video={d} />{d.durationSeconds ? <span className="hint">{fmtDuration(d.durationSeconds)} long</span> : null}</div><h1>{d.title}</h1><VideoProgress d={d} yt={yt} /></div>
+    <div className="ready-layout"><div className="ready-main"><div className="player-card">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} videoRef={playerRef} /> : <div className="player-empty"><div><Film size={28} /><p>{notReady}</p></div></div>}</div>
+      {d.status === 'ready' && d.videoUrl && <ThumbnailPanel video={d} videoRef={playerRef} onChanged={() => void v.reload()} />}
+      {d.accepted && ['ready', 'published'].includes(d.status) && <DownloadPanel id={id} />}</div>
+      <div className="panel action-panel"><h2>{d.status === 'published' ? 'Posted to YouTube' : d.status === 'ready' ? (d.accepted ? (yt ? 'Post to YouTube' : 'Approved') : 'Review this video') : d.status === 'publish_unknown' ? 'Upload uncertain' : videoStatus(d)[0]}</h2>
+        {d.status === 'published' && <p>It’s on YouTube. <a className="text-link" href={`https://youtu.be/${d.youtubeVideoId}`} target="_blank" rel="noreferrer"><Youtube size={15} /> View on YouTube</a></p>}
+        {d.status === 'publish_unknown' && <div className="warn-box">YouTube did not confirm the last upload. Use the buttons under Uploads to check before posting again. It is never retried automatically.</div>}
+        {d.status === 'ready' && !d.accepted && <div className="approve-box"><p className="hint">Watch the whole video first. AI can get facts wrong, and you’re responsible for what you post.</p>
+          <label className="check-line"><input type="checkbox" checked={watched} onChange={(e) => setWatched(e.target.checked)} /> I watched this video and it is ready to post.</label>
+          <button className="button primary large block" disabled={!watched} onClick={() => void approve()}><Check size={18} /> Approve video</button></div>}
+        {d.status === 'ready' && d.accepted && !yt && <p className="hint">Download it and upload it in YouTube Studio. Everything you need is in the download section.</p>}
         {d.status === 'ready' && d.accepted && yt && <div className="form-stack"><label>Title<input value={form.title} maxLength={100} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
           <label>Description <span className="optional">Optional</span><textarea rows={3} maxLength={5000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label>Tags <span className="optional">comma separated</span><input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label>
-          <label>Category<select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label>Visibility<select value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value })}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
+          <label>Tags <span className="optional">Separate with commas</span><input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label>
+          <div className="form-two"><label>Category<select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label>Visibility<select value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value })}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label></div>
           {cfg?.youtubePrivateLock && <div className="info-box">Uploads arrive on YouTube as <b>Private</b> while FaceFree finishes Google’s YouTube review. Make the video public, or schedule it, in YouTube Studio.</div>}
-          <label>When<select value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })}><option value="now">Publish now</option><option value="schedule">Schedule</option></select></label>
-          {form.when === 'schedule' && <><label>Date and time<input type="datetime-local" value={form.publishAt} onChange={(e) => setForm({ ...form, publishAt: e.target.value })} /></label>
-            <label>Timezone<input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} /></label><small className="muted">Scheduled videos upload as Private and go live at that time.</small></>}
-          <label className="check-line"><input type="checkbox" checked={form.containsSyntheticMedia} onChange={(e) => setForm({ ...form, containsSyntheticMedia: e.target.checked })} /> Contains altered or synthetic content (AI narration/visuals). Declared to YouTube.</label>
-          <button className="button" onClick={() => void check()}>Run pre-upload checklist</button>
-          {checklist && <ul className="checklist">{checklist.items.map((i: AnyRecord) => <li key={i.key} className={i.ok ? 'ok' : 'bad'}>{i.ok ? <Check size={12} /> : <X size={12} />} {i.label}{i.detail ? ` — ${i.detail}` : ''}</li>)}</ul>}
+          <label>When<select value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })}><option value="now">Post now</option><option value="schedule">Schedule for later</option></select></label>
+          {form.when === 'schedule' && <><div className="form-two"><label>Date and time<input type="datetime-local" value={form.publishAt} onChange={(e) => setForm({ ...form, publishAt: e.target.value })} /></label>
+            <label>Timezone<input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} /></label></div><span className="hint">Scheduled videos upload as Private and go live at that time.</span></>}
+          <label className="check-line"><input type="checkbox" checked={form.containsSyntheticMedia} onChange={(e) => setForm({ ...form, containsSyntheticMedia: e.target.checked })} /> Contains altered or synthetic content (AI narration or visuals). This is declared to YouTube.</label>
           <ChannelChoice video={d} onChanged={() => { setChecklist(null); void v.reload() }} />
-          <button className="post-button" disabled={!d.channelId || (checklist !== null && !checklist.ready)} onClick={() => void post()}><Youtube size={16} /> {form.when === 'schedule' ? 'SCHEDULE ON YOUTUBE' : 'POST TO YOUTUBE'}</button></div>}
-        {msg && <p>{msg}</p>}
-        {!!attempts.data?.length && <><h3>Uploads</h3>{attempts.data.map((a) => <div key={a.id} className="attempt"><div className="row"><b>{ATTEMPT_LABEL[a.state] || a.state}</b><em>{new Date(a.createdAt).toLocaleString()}</em></div>
-          {a.publishAt && <small>Goes live {new Date(a.publishAt).toLocaleString()}</small>}{a.youtubeVideoId && <small> · <code>{a.youtubeVideoId}</code></small>}
-          {a.diagnostic && <p className="muted">{a.diagnostic}</p>}{a.reconciliation && <p className="muted">{a.reconciliation}</p>}
-          {a.state === 'AMBIGUOUS' && <div className="row"><button className="button small" onClick={() => void reconcile(a, 'check')}>Check YouTube</button>
+          <button className="button" onClick={() => void check()}><ShieldCheck size={15} /> Check before posting</button>
+          {checklist && <ul className="checklist">{checklist.items.map((i: AnyRecord) => <li key={i.key} className={i.ok ? 'ok' : 'bad'}>{i.ok ? <Check size={14} /> : <X size={14} />} <span>{i.label}{i.detail ? `: ${i.detail}` : ''}</span></li>)}</ul>}
+          <button className="post-button" disabled={!d.channelId || (checklist !== null && !checklist.ready)} onClick={() => void post()}><Youtube size={18} /> {form.when === 'schedule' ? 'Schedule on YouTube' : 'Post to YouTube'}</button></div>}
+        {!['ready', 'published', 'publish_unknown'].includes(d.status) && <p className="hint">{notReady}</p>}
+        {msg && <div className="info-box" role="status">{msg}</div>}
+        {!!attempts.data?.length && <><h3>Uploads</h3>{attempts.data.map((a) => <div key={a.id} className="attempt"><div className="attempt-head"><b>{ATTEMPT_LABEL[a.state] || a.state}</b><em>{new Date(a.createdAt).toLocaleString()}</em></div>
+          {a.publishAt && <span className="hint">Goes live {new Date(a.publishAt).toLocaleString()}</span>}{a.youtubeVideoId && <span className="hint">YouTube id <code>{a.youtubeVideoId}</code></span>}
+          {a.diagnostic && <p className="hint">{a.diagnostic}</p>}{a.reconciliation && <p className="hint">{a.reconciliation}</p>}
+          {a.state === 'AMBIGUOUS' && <div className="btn-row"><button className="button small" onClick={() => void reconcile(a, 'check')}>Check YouTube</button>
             <button className="button small" onClick={() => { const yid = prompt('YouTube video id (from YouTube Studio)'); if (yid) void reconcile(a, 'link', yid.trim()) }}>Link video id</button>
             <button className="button small danger" onClick={() => { if (confirm('Only choose this after checking YouTube Studio: the video is NOT on your channel. A new upload can then be started.')) void reconcile(a, 'not_uploaded') }}>It was not uploaded</button></div>}
-          {a.state === 'PROCESSING' && <button className="button small" onClick={() => void reconcile(a, 'refresh')}>Refresh status</button>}
-          {a.canCancel && <button className="button small" onClick={() => void cancel(a)}>Cancel upload</button>}</div>)}</>}
-      </div></div>
-    {d.accepted && ['ready', 'published'].includes(d.status) && <DownloadPanel id={id} />}</div>
+          {a.state === 'PROCESSING' && <div><button className="button small" onClick={() => void reconcile(a, 'refresh')}>Refresh status</button></div>}
+          {a.canCancel && <div><button className="button small" onClick={() => void cancel(a)}>Cancel upload</button></div>}</div>)}</>}
+      </div></div></div>
 }
 
 // ---------------------------------------------------------------- automation
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
-const STRATS: Record<string, string> = { MANUAL_QUEUE: 'Your topic queue', MIXED: 'Queue first, then discovered topics', AUTO_DISCOVERY: 'Discovered topics' }
+const STRATS: Record<string, string> = { MANUAL_QUEUE: 'Your saved topics', MIXED: 'Saved topics first, then discovered topics', AUTO_DISCOVERY: 'Discovered topics' }
 const SLOT_LABEL: Record<string, string> = { queued: 'Made', skipped: 'Skipped', missed: 'Missed' }
 const VIDEO_LABEL: Record<string, string> = { generating: 'Being made', ready: 'Ready', publishing: 'Uploading', published: 'Posted', needs_attention: 'Needs attention',
   failed: 'Failed', publish_unknown: 'Upload uncertain' }
@@ -380,24 +496,25 @@ function AutomationPage() {
   const remove = (p: AnyRecord) => { if (confirm(`Delete the schedule “${p.name}”? Videos already made are kept.`)) void call(`/api/automation/${p.id}`, { method: 'DELETE' }) }
   const allowed = a.data?.allowed
   const profiles: AnyRecord[] = a.data?.profiles || []
-  return <div className="page-stack"><h1>Schedules</h1>
-    <p className="muted">Pick the days and time. FaceFree makes each video ahead of time from your topics and posts it to your channel on schedule.</p>
-    {allowed && !allowed.ok && <div className="info-box">{allowed.reason}</div>}{msg && <div className="warn-box">{msg}</div>}
-    {!profiles.length && <div className="panel"><p className="muted">No schedules yet. Schedules are optional and start switched off.</p></div>}
-    {profiles.map((p) => <div key={p.id} className="panel schedule-card">
-      <div className="schedule-head"><div><h2>{p.name}</h2><small className="muted">{names[p.channelId] || 'Channel'} · {p.schedule.weekdays.map((d: string) => d[0] + d.slice(1).toLowerCase()).join(', ')} at {p.schedule.publish_time} ({p.schedule.timezone}) · {STRATS[p.topicStrategy] || p.topicStrategy}</small></div>
-        <button type="button" className={`switch ${p.enabled ? 'on' : ''}`} role="switch" aria-checked={p.enabled} onClick={() => toggle(p)}><span />{p.enabled ? 'On' : 'Off'}</button></div>
-      <div className="schedule-mode"><label>When a video is ready<select value={p.autoPublish ? 'auto' : 'wait'} onChange={(e) => setAuto(p, e.target.value === 'auto')}>
-        <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select></label>
-        <small className="muted">{p.autoPublish ? 'Uploads as Private as soon as it is ready and goes public at the scheduled time.' : 'You get an email when it is ready. Approve it and it posts at the scheduled time.'}</small></div>
-      {p.statusReason && <div className="warn-box">{p.statusReason}</div>}
-      {p.enabled && !!p.upcoming?.length && <div className="schedule-next"><span className="eyebrow">NEXT POSTS</span><div>{p.upcoming.map((u: string) => <span key={u} className="when-chip">{fmtWhen(u, p.schedule.timezone)}</span>)}</div></div>}
-      {!!p.recent?.length && <div><span className="eyebrow">RECENT</span>{p.recent.map((r: AnyRecord) => <div key={r.publishAt} className="row slot-row">
-        <span className="slot-when">{fmtWhen(r.publishAt, p.schedule.timezone)}</span>
-        {r.videoId ? <Link to={`/app/videos/${r.videoId}`} className="text-link">{r.videoTitle}</Link> : <span className="muted">{r.reason || SLOT_LABEL[r.status]}</span>}
-        <em>{r.videoId ? (r.videoStatus === 'published' && new Date(r.publishAt) > new Date() ? 'Scheduled on YouTube' : VIDEO_LABEL[r.videoStatus] || r.videoStatus) : SLOT_LABEL[r.status] || r.status}</em></div>)}</div>}
-      <div className="job-actions"><button type="button" className="button small danger-quiet" onClick={() => remove(p)}><X size={13} /> Delete schedule</button></div></div>)}
-    {allowed?.ok && <NewSchedule channels={(channels.data || []).filter((c) => c.status === 'connected')} warning={warning} onSaved={(m) => { setMsg(''); void a.reload(); if (m) setMsg(m) }} />}</div>
+  return <div className="page-stack"><PageHead title="Schedules" sub="Pick the days and time. FaceFree makes each video ahead of time from your topics and posts it to your channel on schedule." />
+    {allowed && !allowed.ok && <div className="upsell"><span className="empty-icon"><CalendarClock size={24} /></span><div><h2>Schedules aren’t on your plan</h2><p>{allowed.reason}</p></div><Link to="/app/settings" className="button primary">See plans</Link></div>}
+    {msg && <div className="warn-box">{msg}</div>}
+    {!a.data && <Loading error={a.error} />}
+    <div className="grid-side"><div className="page-stack">
+      {a.data && !profiles.length && <div className="panel"><Empty icon={<CalendarClock size={22} />} title="No schedules yet"><p>Schedules are optional and start switched off.</p></Empty></div>}
+      {profiles.map((p) => <div key={p.id} className="panel schedule-card">
+        <div className="schedule-head"><div><h2>{p.name}</h2><p className="hint">{names[p.channelId] || 'Channel'}: {p.schedule.weekdays.map((d: string) => d[0] + d.slice(1).toLowerCase()).join(', ')} at {p.schedule.publish_time} ({p.schedule.timezone}). Topics from {(STRATS[p.topicStrategy] || p.topicStrategy).toLowerCase()}.</p></div>
+          <button type="button" className={`switch ${p.enabled ? 'on' : ''}`} role="switch" aria-checked={p.enabled} onClick={() => toggle(p)}><span />{p.enabled ? 'On' : 'Off'}</button></div>
+        <label className="field">When a video is ready<select value={p.autoPublish ? 'auto' : 'wait'} onChange={(e) => setAuto(p, e.target.value === 'auto')}>
+          <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select>
+          <span className="hint">{p.autoPublish ? 'Uploads as Private as soon as it is ready and goes public at the scheduled time.' : 'You get an email when it is ready. Approve it and it posts at the scheduled time.'}</span></label>
+        {p.statusReason && <div className="warn-box">{p.statusReason}</div>}
+        {p.enabled && !!p.upcoming?.length && <div><div className="sub-label">Next posts</div><div className="when-chips">{p.upcoming.map((u: string) => <span key={u} className="when-chip">{fmtWhen(u, p.schedule.timezone)}</span>)}</div></div>}
+        {!!p.recent?.length && <div><div className="sub-label">Recent</div><div className="list">{p.recent.map((r: AnyRecord) => <div key={r.publishAt} className="list-row">
+          <span className="lr-main"><span className="lr-sub">{fmtWhen(r.publishAt, p.schedule.timezone)}</span>{r.videoId ? <Link to={`/app/videos/${r.videoId}`} className="lr-title">{r.videoTitle}</Link> : <span className="lr-title">{r.reason || SLOT_LABEL[r.status]}</span>}</span>
+          <span className="pill plain">{r.videoId ? (r.videoStatus === 'published' && new Date(r.publishAt) > new Date() ? 'Scheduled on YouTube' : VIDEO_LABEL[r.videoStatus] || r.videoStatus) : SLOT_LABEL[r.status] || r.status}</span></div>)}</div></div>}
+        <div className="job-actions"><button type="button" className="button small danger-quiet" onClick={() => remove(p)}><Trash2 size={14} /> Delete schedule</button></div></div>)}
+    </div>{allowed?.ok && <NewSchedule channels={(channels.data || []).filter((c) => c.status === 'connected')} warning={warning} onSaved={(m) => { setMsg(''); void a.reload(); if (m) setMsg(m) }} />}</div></div>
 }
 
 function NewSchedule({ channels, warning, onSaved }: { channels: AnyRecord[]; warning: string; onSaved: (msg?: string) => void }) {
@@ -413,107 +530,112 @@ function NewSchedule({ channels, warning, onSaved }: { channels: AnyRecord[]; wa
     try { await api('/api/automation', { body: { ...form, acknowledgeAutoPublish: form.autoPublish } }); setForm((f) => ({ ...f, name: '' })); onSaved('Schedule saved. It is off: switch it on when you are ready.') }
     catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
   }
-  if (!channels.length) return <div className="panel"><h2>New schedule</h2><p className="muted">Connect a YouTube channel first.</p><Link to="/app/channels" className="button primary">Connect a channel</Link></div>
+  if (!channels.length) return <div className="panel"><h2>New schedule</h2><Empty icon={<Youtube size={22} />} title="Connect a channel first"><p>Schedules post to a connected YouTube channel.</p><Link to="/app/channels" className="button primary">Connect a channel</Link></Empty></div>
   return <form className="panel form-stack" onSubmit={save}><h2>New schedule</h2>
     <label>Name<input value={form.name} minLength={2} maxLength={120} placeholder="Weekday explainers" onChange={(e) => set('name', e.target.value)} required /></label>
-    <label>Channel<select value={form.channelId} onChange={(e) => set('channelId', e.target.value)} required><option value="">Choose…</option>{channels.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
-    <div className="form-field"><span>Post on</span><div className="day-row">{DAYS.map((d) => <button type="button" key={d} className={form.weekdays.includes(d) ? 'on' : ''} aria-pressed={form.weekdays.includes(d)}
+    <label>Channel<select value={form.channelId} onChange={(e) => set('channelId', e.target.value)} required><option value="">Choose a channel</option>{channels.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
+    <div className="field"><span>Post on</span><div className="day-row">{DAYS.map((d) => <button type="button" key={d} className={form.weekdays.includes(d) ? 'on' : ''} aria-pressed={form.weekdays.includes(d)}
       onClick={() => set('weekdays', form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d])}>{d[0] + d.slice(1, 3).toLowerCase()}</button>)}</div></div>
     <div className="form-two"><label>Time<input type="time" value={form.publishTime} onChange={(e) => set('publishTime', e.target.value)} required /></label>
       <label>Timezone<input list="tz-list" value={form.timezone} onChange={(e) => set('timezone', e.target.value)} required /><datalist id="tz-list">{zones().map((z) => <option key={z} value={z} />)}</datalist></label></div>
     <label>When a video is ready<select value={form.autoPublish ? 'auto' : 'wait'} onChange={(e) => set('autoPublish', e.target.value === 'auto')}>
       <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select></label>
     {form.autoPublish && <div className="warn-box">{warning}</div>}
-    <label>Topics<select value={form.topicStrategy} onChange={(e) => set('topicStrategy', e.target.value)}>{Object.entries(STRATS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    <label>Topics come from<select value={form.topicStrategy} onChange={(e) => set('topicStrategy', e.target.value)}>{Object.entries(STRATS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
     <details className="advanced"><summary>Advanced</summary>
       <label>Start making each video (hours before it posts)<input type="number" min={1} max={168} value={form.productionLeadHours} onChange={(e) => set('productionLeadHours', Number(e.target.value))} /></label>
-      <small className="muted">A video takes about 40 minutes to make. 24 hours leaves time to review it.</small>
-      <label>Ready buffer <span className="optional">videos made ahead (default 0)</span><input type="number" min={0} max={3} value={form.readyBuffer} onChange={(e) => set('readyBuffer', Number(e.target.value))} /></label>
-      {form.readyBuffer > 0 && <div className="warn-box">With a ready buffer of {form.readyBuffer}, switching this on starts making the next {form.readyBuffer} video(s) right away, each using a credit.</div>}</details>
-    <small className="muted">Each scheduled video uses one video credit. If you run out of credits or topics, that post is skipped and you get an email.</small>
-    <button className="button primary" disabled={busy || !form.weekdays.length}>{busy ? <LoaderCircle className="spin" size={14} /> : <CalendarClock size={14} />} Save schedule</button>{err && <small>{err}</small>}</form>
+      <span className="hint">A video takes about 40 minutes to make. 24 hours leaves time to review it.</span>
+      <label>Videos made ahead <span className="optional">Default 0</span><input type="number" min={0} max={3} value={form.readyBuffer} onChange={(e) => set('readyBuffer', Number(e.target.value))} /></label>
+      {form.readyBuffer > 0 && <div className="warn-box">With {form.readyBuffer} made ahead, switching this on starts making the next {form.readyBuffer} video(s) right away, each using a credit.</div>}</details>
+    <span className="hint">Each scheduled video uses one video credit. If you run out of credits or topics, that post is skipped and you get an email.</span>
+    <button className="button primary" disabled={busy || !form.weekdays.length}>{busy ? <LoaderCircle className="spin" size={15} /> : <CalendarClock size={15} />} Save schedule</button>{err && <div className="error-box">{err}</div>}</form>
 }
 
 // ---------------------------------------------------------------- analytics
 function AnalyticsPage() {
   const channels = useData<AnyRecord[]>('/api/channels')
-  const [ch, setCh] = useState('')
+  const [ch, setCh] = useState(''), [err, setErr] = useState('')
   const sel = ch || channels.data?.[0]?.id || ''
   const a = useData<AnyRecord>(sel ? `/api/analytics?channelId=${sel}` : '')
   const insights = useData<AnyRecord>(sel && a.data?.derivedInsightsAvailable ? `/api/analytics/insights?channelId=${sel}` : '')
-  const sync = async () => { try { await api(`/api/analytics/${sel}/sync`, { method: 'POST' }); void a.reload() } catch (e) { alert((e as Error).message) } }
+  const sync = async () => { setErr(''); try { await api(`/api/analytics/${sel}/sync`, { method: 'POST' }); void a.reload() } catch (e) { setErr((e as Error).message) } }
   const t = a.data?.last28Days || {}, tr = a.data?.trends || {}
-  const pct = (x: number | null | undefined) => (x === null || x === undefined ? '—' : `${x > 0 ? '+' : ''}${x}%`)
-  return <div className="page-stack"><h1>Analytics</h1>{!channels.data?.length ? <p className="muted">Connect a channel to see analytics.</p> : <>
-    <div className="row"><select value={sel} onChange={(e) => setCh(e.target.value)}>{channels.data.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select><button className="button small" onClick={() => void sync()}><Activity size={13} /> Sync now</button></div>
-    <div className="info-box">{a.data?.latencyNote}</div>
-    <div className="kpi-row small"><div className="kpi"><span>Views (28 days)</span><b>{(t.views ?? 0).toLocaleString()}</b><small>{pct(tr.viewsChangePct)} vs prior week</small></div>
-      <div className="kpi"><span>Watch time (min)</span><b>{Math.round(t.watchTimeMinutes ?? 0).toLocaleString()}</b><small>{pct(tr.watchTimeChangePct)} vs prior week</small></div>
-      <div className="kpi"><span>Avg view duration</span><b>{t.averageViewDurationSeconds ? `${Math.round(t.averageViewDurationSeconds)} s` : '—'}</b></div>
-      <div className="kpi"><span>Avg % viewed</span><b>{t.averageViewPercentage ? `${t.averageViewPercentage}%` : '—'}</b></div>
-      <div className="kpi"><span>Subscribers</span><b>{t.subscriberChange >= 0 ? '+' : ''}{t.subscriberChange ?? 0}</b></div></div>
-    <div className="panel"><h2>Videos (API-derived)</h2><table className="an-table"><thead><tr><th>Video</th><th>Views</th><th>Watch min</th><th>Avg %</th><th>Subs</th></tr></thead>
-      <tbody>{(a.data?.videos || []).map((x: AnyRecord) => <tr key={x.youtubeVideoId}><td>{x.title || <code>{x.youtubeVideoId}</code>}</td><td>{x.views}</td><td>{x.watchTimeMinutes}</td><td>{x.averageViewPercentage}</td><td>{x.subscriberChange}</td></tr>)}</tbody></table>
-      {!a.data?.videos?.length && <p className="muted">Sync to load per-video numbers.</p>}</div>
-    {insights.data && <div className="panel"><h2>Insights <span className="beta">DERIVED</span></h2><p className="muted">{insights.data.note}</p>{insights.data.labels.map((l: AnyRecord) => <div key={l.youtubeVideoId} className="row"><span>{l.title || l.youtubeVideoId}</span><em>{l.label}</em></div>)}</div>}</>}</div>
+  const pct = (x: number | null | undefined) => (x === null || x === undefined ? 'No change data' : `${x > 0 ? '+' : ''}${x}% vs prior week`)
+  return <div className="page-stack"><PageHead title="Analytics" sub="Views and watch time for your channel, straight from YouTube.">
+    {!!channels.data?.length && <div className="toolbar"><select value={sel} onChange={(e) => setCh(e.target.value)} aria-label="Channel">{channels.data.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select><button className="button" onClick={() => void sync()}><Activity size={15} /> Sync now</button></div>}</PageHead>
+    {!channels.data ? <Loading error={channels.error} /> : !channels.data.length ? <div className="panel"><Empty icon={<BarChart3 size={22} />} title="No channel connected"><p>Connect a YouTube channel to see how your videos do.</p><Link to="/app/channels" className="button primary">Connect a channel</Link></Empty></div> : <>
+      {err && <div className="error-box">{err}</div>}{a.data?.latencyNote && <div className="info-box">{a.data.latencyNote}</div>}
+      <div className="kpi-row"><div className="kpi"><span>Views, last 28 days</span><b>{(t.views ?? 0).toLocaleString()}</b><small>{pct(tr.viewsChangePct)}</small></div>
+        <div className="kpi"><span>Watch time (minutes)</span><b>{Math.round(t.watchTimeMinutes ?? 0).toLocaleString()}</b><small>{pct(tr.watchTimeChangePct)}</small></div>
+        <div className="kpi"><span>Average view</span><b>{t.averageViewDurationSeconds ? fmtDuration(t.averageViewDurationSeconds) : '–'}</b><small>minutes:seconds</small></div>
+        <div className="kpi"><span>Average % watched</span><b>{t.averageViewPercentage ? `${t.averageViewPercentage}%` : '–'}</b></div>
+        <div className="kpi"><span>Subscribers</span><b>{t.subscriberChange >= 0 ? '+' : ''}{t.subscriberChange ?? 0}</b></div></div>
+      <div className="panel"><h2>Per video</h2>{a.data?.videos?.length ? <div className="table-wrap"><table className="an-table"><thead><tr><th>Video</th><th>Views</th><th>Watch minutes</th><th>Avg % watched</th><th>Subscribers</th></tr></thead>
+        <tbody>{(a.data.videos as AnyRecord[]).map((x) => <tr key={x.youtubeVideoId}><td>{x.title || <code>{x.youtubeVideoId}</code>}</td><td>{x.views}</td><td>{x.watchTimeMinutes}</td><td>{x.averageViewPercentage}</td><td>{x.subscriberChange}</td></tr>)}</tbody></table></div>
+        : <p className="hint">Press Sync now to load numbers for each video.</p>}</div>
+      {insights.data && <div className="panel"><h2>What’s working <span className="tag">Estimated</span></h2><p className="hint">{insights.data.note}</p><div className="list">{insights.data.labels.map((l: AnyRecord) => <div key={l.youtubeVideoId} className="list-row"><span className="lr-main"><span className="lr-title">{l.title || l.youtubeVideoId}</span></span><span className="pill plain">{l.label}</span></div>)}</div></div>}</>}</div>
 }
 
 // ---------------------------------------------------------------- channels
 function ConnectButton() {
   const [msg, setMsg] = useState('')
   const go = async () => { try { const r = await api('/api/channels/connect', { method: 'POST' }); window.location.href = r.authUrl } catch (e) { setMsg((e as Error).message) } }
-  return <><button className="button primary" onClick={() => void go()}><Youtube size={15} /> Connect YouTube</button>{msg && <p className="muted">{msg}</p>}</>
+  return <><button className="button primary" onClick={() => void go()}><Youtube size={16} /> Connect YouTube</button>{msg && <p className="hint">{msg}</p>}</>
 }
 
 function ChannelList() {
   const channels = useData<AnyRecord[]>('/api/channels')
   const patch = async (id: string, body: AnyRecord) => { await api(`/api/channels/${id}`, { method: 'PATCH', body }).catch((e) => alert((e as Error).message)); void channels.reload() }
   const disconnect = async (id: string) => { if (!confirm('Disconnect this channel? Its stored authorization is removed. Your channel and videos on YouTube are not deleted.')) return; await api(`/api/channels/${id}/disconnect`, { method: 'POST' }); void channels.reload() }
-  if (!channels.data?.length) return <p className="muted">No channels connected yet.</p>
-  return <div className="channel-cards">{channels.data.map((c) => <div key={c.id} className="channel-tile"><div className="ct-head"><Youtube size={18} /><div><b>{c.title}</b><small>{c.handle || ''}</small><code>{c.youtubeChannelId}</code></div></div>
-    <div className="ct-flags"><span className={c.status === 'connected' ? 'ok' : 'off'}>{c.status}</span></div>
-    <label>Topic profile<select value={c.domainProfile || ''} onChange={(e) => void patch(c.id, { domainProfile: e.target.value })}><option value="">Choose…</option>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-    <label>Default visibility<select value={c.defaultVisibility} onChange={(e) => void patch(c.id, { defaultVisibility: e.target.value })}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
-    {c.status === 'connected' ? <button className="button small" onClick={() => void disconnect(c.id)}>Disconnect</button> : <button className="button small" onClick={async () => { const r = await api(`/api/channels/${c.id}/reconnect`, { method: 'POST' }); window.location.href = r.authUrl }}>Reconnect</button>}</div>)}</div>
+  if (!channels.data) return <Loading error={channels.error} />
+  if (!channels.data.length) return <div className="panel"><Empty icon={<Youtube size={22} />} title="No channels connected yet"><p>Connect one to post videos and see analytics. You can still download videos without it.</p></Empty></div>
+  return <div className="channel-cards">{channels.data.map((c) => <div key={c.id} className="channel-tile"><div className="ct-head"><span className="ct-logo"><Youtube size={22} /></span><div><b>{c.title}</b><small>{c.handle || c.youtubeChannelId}</small></div>
+    <span className={`pill ${c.status === 'connected' ? 'ok' : 'bad'}`}>{c.status === 'connected' ? 'Connected' : c.status}</span></div>
+    <label className="field">Topic type<select value={c.domainProfile || ''} onChange={(e) => void patch(c.id, { domainProfile: e.target.value })}><option value="">Choose…</option>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+    <label className="field">Default visibility<select value={c.defaultVisibility} onChange={(e) => void patch(c.id, { defaultVisibility: e.target.value })}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
+    <div>{c.status === 'connected' ? <button className="button small ghost" onClick={() => void disconnect(c.id)}>Disconnect</button> : <button className="button small primary" onClick={async () => { const r = await api(`/api/channels/${c.id}/reconnect`, { method: 'POST' }); window.location.href = r.authUrl }}>Reconnect</button>}</div></div>)}</div>
 }
 
 function ChannelsPage() {
   const [params] = useSearchParams()
   const status = params.get('connect')
-  return <div className="page-stack"><h1>Channels</h1>
+  return <div className="page-stack"><PageHead title="Channels" sub="Connect the YouTube channels FaceFree can post to." />
     {status === 'ok' && <div className={Number(params.get('added')) ? 'ok-box' : 'warn-box'}>Connected {params.get('added')} channel(s){Number(params.get('skipped')) ? `, skipped ${params.get('skipped')}` : ''}.
-      {params.get('why') && <ul className="skip-reasons">{(params.get('why') || '').split('\n').filter(Boolean).map((w) => <li key={w}>{w}</li>)}</ul>}</div>}
-    {status === 'error' && <div className="warn-box">The connection did not complete. Please start again.</div>}{status === 'denied' && <div className="info-box">You canceled the Google permission screen.</div>}
-    <div className="panel"><ConnectButton /><p className="muted">You will sign in on Google’s own page. FaceFree never sees your Google password.</p></div><ChannelList /></div>
+      {params.get('why') && <ul>{(params.get('why') || '').split('\n').filter(Boolean).map((w) => <li key={w}>{w}</li>)}</ul>}</div>}
+    {status === 'error' && <div className="warn-box">The connection did not finish. Please start again.</div>}{status === 'denied' && <div className="info-box">You canceled the Google permission screen.</div>}
+    <div className="panel connect-card"><span className="ct-logo"><Youtube size={22} /></span><div><h2>Add a channel</h2><p className="hint">You sign in on Google’s own page. FaceFree never sees your Google password.</p></div><ConnectButton /></div>
+    <ChannelList /></div>
 }
 
 // ---------------------------------------------------------------- settings / billing / account
 function BillingPanel({ compact = false }: { compact?: boolean }) {
   const b = useData<AnyRecord>('/api/billing')
   const [params] = useSearchParams()
-  const portal = async () => { try { const r = await api('/api/billing/portal', { method: 'POST' }); window.location.href = r.url } catch (e) { alert((e as Error).message) } }
+  const [err, setErr] = useState('')
+  const portal = async () => { try { const r = await api('/api/billing/portal', { method: 'POST' }); window.location.href = r.url } catch (e) { setErr((e as Error).message) } }
   const checkout = async (plan: string) => {
     try { const r = await api('/api/billing/checkout', { body: { plan } }); window.location.href = r.url }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { setErr((e as Error).message) }
   }
-  if (!b.data) return <p className="muted">{b.error || 'Loading…'}</p>
+  if (!b.data) return <Loading error={b.error} />
   const d = b.data
-  return <div className="form-stack">{params.get('checkout') === 'success' && <div className="info-box">Thanks! Your plan updates as soon as Stripe confirms it (usually within a minute).</div>}
-    <div className="billing-facts"><div><span>Current plan</span><b>{d.planName}</b></div><div><span>Status</span><b>{d.status}</b></div><div><span>Billing period</span><b>{d.periodEnd ? `until ${new Date(d.periodEnd).toLocaleDateString()}` : '—'}</b></div>
-      <div><span>Video credits</span><b>{d.videoCreditsUsed} used · {d.videoCreditsRemaining} left</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Automation</span><b>{d.automationAvailable ? 'Available' : 'Not included'}</b></div>
-      <div><span>Payments</span><b>{d.stripeMode === 'LIVE' ? 'Live' : `${d.stripeMode} — no real charges`}</b></div></div>
+  return <div className="form-stack">{params.get('checkout') === 'success' && <div className="ok-box">Thanks! Your plan updates as soon as Stripe confirms it, usually within a minute.</div>}
+    <div className="facts"><div><span>Current plan</span><b>{d.planName}</b></div><div><span>Status</span><b style={{ textTransform: 'capitalize' }}>{d.status}</b></div><div><span>Renews</span><b>{d.periodEnd ? new Date(d.periodEnd).toLocaleDateString() : '–'}</b></div>
+      <div><span>Videos this period</span><b>{d.videoCreditsUsed} used, {d.videoCreditsRemaining} left</b></div><div><span>Channels</span><b>{d.channelsConnected} of {d.channelLimit}</b></div><div><span>Schedules</span><b>{d.automationAvailable ? 'Included' : 'Not included'}</b></div>
+      {d.stripeMode !== 'LIVE' && <div><span>Payments</span><b>{d.stripeMode}: no real charges</b></div>}</div>
     {d.access?.reason && <div className="warn-box">{d.access.reason}</div>}{d.cancelAtPeriodEnd && <div className="info-box">Your subscription ends at the end of this period.</div>}
-    <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />{!compact && <button className="button" onClick={() => void portal()}>Manage billing</button>}</div>
+    {err && <div className="error-box">{err}</div>}
+    <PlanCards current={d.plan} onChoose={(k) => void checkout(k)} />{!compact && <div><button className="button" onClick={() => void portal()}><CreditCard size={15} /> Manage billing and invoices</button></div>}</div>
 }
 
 function NotificationPrefs() {
   const p = useData<AnyRecord>('/api/account/notifications')
-  const LABELS: Record<string, string> = { video_ready: 'A video is ready to review', needs_attention: 'Something needs my attention', automation_stopped: 'Automation stopped or skipped a video',
-    youtube_disconnected: 'YouTube access was removed', billing_problem: 'A payment problem' }
+  const LABELS: Record<string, string> = { video_ready: 'A video is ready to review', needs_attention: 'Something needs my attention', automation_stopped: 'A schedule stopped or skipped a video',
+    youtube_disconnected: 'YouTube access was removed', billing_problem: 'There’s a payment problem' }
   const set = async (k: string, val: boolean) => { await api('/api/account/notifications', { method: 'PATCH', body: { email: { [k]: val } } }).catch(() => undefined); void p.reload() }
-  if (!p.data) return <p className="muted">Loading…</p>
-  return <div className="form-stack">{Object.entries(LABELS).map(([k, l]) => <label key={k} className="check-line"><input type="checkbox" checked={!!p.data!.email[k]} onChange={(e) => void set(k, e.target.checked)} /> Email me when: {l}</label>)}
-    <small className="muted">Account security emails (verification, password reset) are always sent.</small></div>
+  if (!p.data) return <Loading error={p.error} />
+  return <div className="form-stack">{Object.entries(LABELS).map(([k, l]) => <label key={k} className="check-line"><input type="checkbox" checked={!!p.data!.email[k]} onChange={(e) => void set(k, e.target.checked)} /> {l}</label>)}
+    <span className="hint">Security emails (verification, password reset) are always sent.</span></div>
 }
 
 function ExportData() {
@@ -528,16 +650,16 @@ function ExportData() {
     } catch (e) { setMsg((e as Error).message) }
   }
   return <div className="form-stack"><label>Confirm with your password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-    <button className="button" disabled={!password} onClick={() => void go()}>Export my data</button>{msg && <small>{msg}</small>}</div>
+    <div><button className="button" disabled={!password} onClick={() => void go()}><Download size={15} /> Export my data</button></div>{msg && <p className="hint" role="status">{msg}</p>}</div>
 }
 
 function ContactSupport() {
   const [subject, setSubject] = useState(''), [message, setMessage] = useState(''), [msg, setMsg] = useState('')
   const send = async () => { try { const r = await api('/api/support', { body: { subject, message } }); setMsg(`${r.message} Reference: ${r.requestId}`); setSubject(''); setMessage('') } catch (e) { setMsg((e as Error).message) } }
   return <div className="form-stack"><label>Subject<input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} /></label>
-    <label>Message<textarea rows={4} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
-    <small className="muted">Never include passwords or keys. We attach only your workspace id and a request reference.</small>
-    <button className="button" disabled={subject.length < 3 || message.length < 5} onClick={() => void send()}>Contact support</button>{msg && <small>{msg}</small>}</div>
+    <label>Message<textarea rows={5} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+    <span className="hint">Never include passwords or keys. We attach only your workspace id and a request reference.</span>
+    <div><button className="button primary" disabled={subject.length < 3 || message.length < 5} onClick={() => void send()}>Send message</button></div>{msg && <p className="hint" role="status">{msg}</p>}</div>
 }
 
 function SettingsPage({ me }: { me: AnyRecord }) {
@@ -546,14 +668,22 @@ function SettingsPage({ me }: { me: AnyRecord }) {
     try { await api('/api/auth/reauth', { body: { password } }); const r = await api('/api/workspace/delete', { method: 'POST' }); setMsg(r.message) } catch (e) { setMsg((e as Error).message) }
   }
   const cancelDel = async () => { try { await api('/api/workspace/delete/cancel', { method: 'POST' }); setMsg('Deletion canceled.') } catch (e) { setMsg((e as Error).message) } }
-  return <div className="page-stack"><h1>Settings</h1><div className="panel"><h2>Billing</h2><BillingPanel /></div>
-    <div className="panel"><h2>Email notifications</h2><NotificationPrefs /></div>
-    <div className="panel"><h2>Your data</h2><ExportData /></div>
-    <div className="panel"><h2>Contact support</h2><ContactSupport /></div>
-    <div className="panel form-stack"><h2>Account</h2><p>{me.email} · role {me.role}</p>
-      {me.workspace.status === 'deletion_pending' ? <button className="button" onClick={() => void cancelDel()}>Cancel deletion</button> : <><p className="muted">Deleting the workspace removes your topics, videos, files, connected-channel credentials and analytics copies after a short grace period. Your YouTube channels and videos on YouTube are not deleted.</p>
-        <label>Confirm with your password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button danger" disabled={!password} onClick={() => void del()}>Delete workspace</button></>}
-      {msg && <p>{msg}</p>}</div></div>
+  const tab = (to: string, label: string, Icon: any) => <NavLink to={to} end className={({ isActive }) => (isActive ? 'active' : '')}><Icon size={17} />{label}</NavLink>
+  const account = <div className="settings-body"><div className="panel"><h2>Account</h2><div className="facts"><div><span>Email</span><b>{me.email}</b></div><div><span>Workspace</span><b>{me.workspace.name}</b></div><div><span>Role</span><b style={{ textTransform: 'capitalize' }}>{me.role}</b></div></div></div>
+    <div className="panel"><h2>Your data</h2><p className="hint">Download everything FaceFree stores about your workspace as a JSON file.</p><ExportData /></div>
+    <div className="panel danger-zone form-stack"><h2>Delete workspace</h2>
+      {me.workspace.status === 'deletion_pending' ? <div><button className="button" onClick={() => void cancelDel()}>Cancel deletion</button></div> : <><p className="hint">This removes your topics, videos, files, connected-channel credentials and analytics copies after a short grace period. Your YouTube channels and the videos on them are not deleted.</p>
+        <label>Confirm with your password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><div><button className="button danger" disabled={!password} onClick={() => void del()}><Trash2 size={15} /> Delete workspace</button></div></>}
+      {msg && <p className="hint" role="status">{msg}</p>}</div></div>
+  return <div className="page-stack"><PageHead title="Settings" />
+    <div className="settings-layout"><nav className="settings-nav" aria-label="Settings sections">{tab('/app/settings', 'Plan and billing', CreditCard)}{tab('/app/settings/notifications', 'Email notifications', Bell)}{tab('/app/settings/account', 'Account and data', UserRound)}{tab('/app/settings/support', 'Help and support', LifeBuoy)}</nav>
+      <Routes>
+        <Route index element={<div className="settings-body"><div className="panel"><h2>Plan and billing</h2><BillingPanel /></div></div>} />
+        <Route path="notifications" element={<div className="settings-body"><div className="panel"><h2>Email me when</h2><NotificationPrefs /></div></div>} />
+        <Route path="account" element={account} />
+        <Route path="support" element={<div className="settings-body"><div className="panel"><h2>Contact support</h2><p className="hint">We usually reply within two working days.</p><ContactSupport /></div></div>} />
+        <Route path="*" element={account} />
+      </Routes></div></div>
 }
 
 // ---------------------------------------------------------------- admin
@@ -568,10 +698,10 @@ function AdminPage() {
   const revoke = async (id: string) => { await api(`/api/admin/invites/${id}/revoke`, { method: 'POST' }); void invites.reload() }
   const enforce = async (body: AnyRecord) => { try { const r = await api(`/api/admin/workspaces/${enf.workspaceId}/enforcement`, { body: { ...body, reason: enf.reason } }); setMsg(`Workspace ${r.status}; generation ${r.generationDisabled ? 'disabled' : 'allowed'}; publishing ${r.publishingDisabled ? 'disabled' : 'allowed'}.`) } catch (e) { setMsg((e as Error).message) } }
   const pause = async (paused: boolean) => { await api('/api/admin/scheduler', { body: { paused } }); setMsg(paused ? 'Scheduler paused.' : 'Scheduler resumed.') }
-  if (!ov.data) return <p className="muted">Loading…</p>
+  if (!ov.data) return <Loading error={ov.error} />
   const o = ov.data, m = obs.data
-  return <div className="page-stack"><h1>Admin</h1><div className="kpi-row"><div className="kpi"><span>Users</span><b>{o.users}</b></div><div className="kpi"><span>Workspaces</span><b>{o.workspaces}</b></div><div className="kpi"><span>Active subs</span><b>{o.activeSubscriptions}</b></div><div className="kpi"><span>Channels</span><b>{o.connectedChannels}</b></div><div className="kpi"><span>Active users 24h</span><b>{m?.activeUsers24h ?? '—'}</b></div></div>
-    {m && <div className="panel"><h2>Operations</h2><div className="billing-facts">
+  return <div className="page-stack"><PageHead title="Admin" sub="Operator tools. Customers never see this page." /><div className="kpi-row"><div className="kpi"><span>Users</span><b>{o.users}</b></div><div className="kpi"><span>Workspaces</span><b>{o.workspaces}</b></div><div className="kpi"><span>Active subs</span><b>{o.activeSubscriptions}</b></div><div className="kpi"><span>Channels</span><b>{o.connectedChannels}</b></div><div className="kpi"><span>Active users 24h</span><b>{m?.activeUsers24h ?? '—'}</b></div></div>
+    {m && <div className="panel"><h2>Operations</h2><div className="facts">
       <div><span>Queue depth</span><b>{m.jobs.queueDepth}</b></div><div><span>Failed (24h)</span><b>{m.jobs.failed24h}</b></div><div><span>Workers healthy</span><b>{m.workers.healthy} / {m.workers.total}</b></div>
       <div><span>Scheduler</span><b>{m.scheduler.healthy ? 'healthy' : 'NOT SEEN'}</b></div><div><span>Uploads</span><b>{Object.entries(m.uploads.byState).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</b></div>
       <div><span>YouTube quota (estimate)</span><b>{m.youtubeQuota.estimatedUnitsUsed} / {m.youtubeQuota.dailyLimitUnits}</b></div><div><span>Email ({m.email.mode})</span><b>{m.email.failures} failed</b></div>
@@ -579,11 +709,11 @@ function AdminPage() {
       <div><span>Measured costs</span><b>${m.costs.measuredTotalUsd} ({m.costs.jobsWithUnknownCost} unknown)</b></div></div>
       {m.youtubeQuota.warnings.map((w: string) => <div key={w} className="warn-box">{w}</div>)}</div>}
     {costs.data && <div className="panel"><h2>Costs (measured only)</h2><p>{costs.data.percentiles || `P50 $${costs.data.p50} · P90 $${costs.data.p90} · max $${costs.data.max}`}</p>{costs.data.guards.blockedReason && <div className="warn-box">Paid work is blocked: {costs.data.guards.blockedReason}</div>}</div>}
-    {health.data && <div className="panel"><h2>Health</h2><div className="billing-facts"><div><span>Migration</span><b>{health.data.database.current ? 'current' : 'BEHIND'}</b></div><div><span>Storage</span><b>{health.data.storage.ok ? 'ok' : 'FAIL'}</b></div>
+    {health.data && <div className="panel"><h2>Health</h2><div className="facts"><div><span>Migration</span><b>{health.data.database.current ? 'current' : 'BEHIND'}</b></div><div><span>Storage</span><b>{health.data.storage.ok ? 'ok' : 'FAIL'}</b></div>
       <div><span>Email</span><b>{health.data.email.mode} · {health.data.email.providerConfigured ? 'configured' : 'not configured'}</b></div><div><span>Stripe</span><b>{health.data.stripe.mode}</b></div>
       <div><span>YouTube</span><b>{health.data.google.youtubeMode}</b></div><div><span>OAuth redirect</span><b>{health.data.google.redirectValid && health.data.google.redirectHttps ? 'valid (HTTPS)' : 'CHECK'}</b></div></div></div>}
     <div className="panel"><h2>Jobs</h2><p>{Object.entries(o.jobs).map(([k, v]) => `${k}: ${v}`).join(' · ')}</p><h3>Workers</h3>{o.workers.map((w: AnyRecord) => <div key={w.id} className="row"><code>{w.id}</code><em>{w.kind}</em><small>{new Date(w.lastSeen).toLocaleString()}</small></div>)}
-      <div className="row"><button className="button small" onClick={() => void pause(true)}>Pause scheduler</button><button className="button small" onClick={() => void pause(false)}>Resume scheduler</button></div></div>
+      <div className="btn-row"><button className="button small" onClick={() => void pause(true)}>Pause scheduler</button><button className="button small" onClick={() => void pause(false)}>Resume scheduler</button></div></div>
     <div className="panel"><h2>Maintenance &amp; invites</h2><p>Maintenance: <b>{o.maintenance.enabled ? 'ON' : 'off'}</b> · Signup: <b>{o.signupMode}</b></p><button className="button" onClick={() => void toggleMaint()}>{o.maintenance.enabled ? 'End maintenance' : 'Start maintenance'}</button> <button className="button" onClick={() => void newInvite()}>Create invite</button>{invite && <p>Invite code (shown once): <code>{invite}</code></p>}
       {(invites.data || []).map((i) => <div key={i.id} className="row"><span>{i.note || 'invite'} · {i.uses}/{i.maxUses} used</span><em>{i.revokedAt ? 'revoked' : `expires ${new Date(i.expiresAt).toLocaleDateString()}`}</em>{!i.revokedAt && <button className="button small" onClick={() => void revoke(i.id)}>Revoke</button>}</div>)}</div>
     <div className="panel form-stack"><h2>Enforcement (data is never deleted)</h2><label>Workspace id<input value={enf.workspaceId} onChange={(e) => setEnf({ ...enf, workspaceId: e.target.value })} /></label><label>Reason<input value={enf.reason} maxLength={300} onChange={(e) => setEnf({ ...enf, reason: e.target.value })} /></label>
@@ -594,5 +724,5 @@ function AdminPage() {
     <div className="panel"><h2>Support requests</h2>{(support.data || []).map((x) => <div key={x.id} className="row"><b>{x.subject}</b><span>{x.message.slice(0, 120)}</span><small>{x.workspaceId.slice(0, 8)} · {x.requestId}</small></div>)}{!support.data?.length && <p className="muted">None.</p>}</div>
     <div className="panel"><h2>Users</h2>{(users.data || []).map((u) => <div key={u.id} className="row"><span>{u.email}</span><em>{u.status}</em>{u.status === 'pending_approval' && <button className="button small" onClick={() => void approve(u.id)}>Approve</button>}</div>)}</div>
     <div className="panel"><h2>Failed jobs</h2>{(jobs.data || []).map((j) => <div key={j.id} className="row"><code>{j.id.slice(0, 8)}</code><span>{j.message}</span><small>{j.workspaceId.slice(0, 8)}</small></div>)}{!jobs.data?.length && <p className="muted">None.</p>}</div>
-    <div className="panel"><h2>Reports</h2>{rep.data && <div className="billing-facts">{Object.entries(rep.data).map(([k, v]) => <div key={k}><span>{k}</span><b>{String(v)}</b></div>)}</div>}</div></div>
+    <div className="panel"><h2>Reports</h2>{rep.data && <div className="facts">{Object.entries(rep.data).map(([k, v]) => <div key={k}><span>{k}</span><b>{String(v)}</b></div>)}</div>}</div></div>
 }
