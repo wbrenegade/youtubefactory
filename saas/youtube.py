@@ -32,6 +32,11 @@ from .tenancy import TenantContext, get_owned
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly",
           "https://www.googleapis.com/auth/yt-analytics.readonly"]
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+
+
+def requested_scopes(s: Session, platform: Platform) -> list[str]:
+    """Minimum scopes (Google verification): analytics is asked for only while the analytics feature is on."""
+    return SCOPES if platform.flag(s, "analytics") else SCOPES[:2]
 STATE_MINUTES = 10
 
 
@@ -292,7 +297,7 @@ def start_connect(s: Session, platform: Platform, ctx: TenantContext, *, reconne
                      encrypted_code_verifier=platform.cipher.encrypt(verifier), expires_at=platform.now() + timedelta(minutes=STATE_MINUTES)))
     audit(s, "oauth.started", actor=ctx.user_id, workspace_id=ctx.workspace_id, details={"purpose": "reconnect" if reconnect_channel_id else "connect"})
     q = {"client_id": platform.settings.google_client_id or "mock", "redirect_uri": redirect_uri(platform), "response_type": "code",
-         "scope": " ".join(SCOPES), "access_type": "offline", "include_granted_scopes": "true", "prompt": "consent select_account",
+         "scope": " ".join(requested_scopes(s, platform)), "access_type": "offline", "include_granted_scopes": "true", "prompt": "consent select_account",
          "state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
     base = f"{platform.settings.public_base_url}/api/oauth/youtube/mock-consent" if mock else AUTH_URL
     return f"{base}?{urllib.parse.urlencode(q)}"
@@ -372,14 +377,35 @@ def handle_callback(s: Session, platform: Platform, ctx: TenantContext, *, state
         cred = s.scalar(select(YouTubeCredential).where(YouTubeCredential.channel_id == ch.id))
         enc = platform.cipher.encrypt(refresh)
         if cred is None:
-            s.add(YouTubeCredential(workspace_id=ctx.workspace_id, channel_id=ch.id, encrypted_refresh_token=enc, scopes=" ".join(sorted(granted))))
+            s.add(YouTubeCredential(workspace_id=ctx.workspace_id, channel_id=ch.id, encrypted_refresh_token=enc, scopes=" ".join(sorted(granted)),
+                                     created_at=platform.now(), last_refreshed_at=platform.now()))
         else:
-            cred.encrypted_refresh_token, cred.scopes, cred.revoked_at = enc, " ".join(sorted(granted)), None
+            cred.encrypted_refresh_token, cred.scopes, cred.revoked_at, cred.last_refreshed_at = enc, " ".join(sorted(granted)), None, platform.now()
         if SCOPES[2] in granted and s.scalar(select(AnalyticsConnection).where(AnalyticsConnection.channel_id == ch.id)) is None:
             s.add(AnalyticsConnection(workspace_id=ctx.workspace_id, channel_id=ch.id, status="pending"))
         audit(s, "channel.connected", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="channel", target_id=ch.id, details={"youtube_channel_id": c["id"]})
         out.append(ch)
     return CallbackResult(out, skipped)
+
+
+def _mark_revoked(platform: Platform, channel_id: str, workspace_id: str, title: str) -> None:
+    """Access was removed in the customer's Google account. Google API data policy: the stored token and the API-derived analytics
+    are deleted now. Committed in its OWN transaction (the caller's request is about to fail and roll back)."""
+    with platform.db.session() as s2:
+        c2 = s2.get(Channel, channel_id)
+        if c2 is None or c2.workspace_id != workspace_id:
+            return
+        c2.status = "revoked"
+        s2.execute(delete(YouTubeCredential).where(YouTubeCredential.channel_id == channel_id))
+        s2.execute(delete(AnalyticsDaily).where(AnalyticsDaily.workspace_id == workspace_id, AnalyticsDaily.channel_id == channel_id))
+        s2.execute(delete(AnalyticsConnection).where(AnalyticsConnection.channel_id == channel_id))
+        if notify(s2, workspace_id, "youtube_disconnected", "YouTube disconnected",
+                  f"Access to “{title}” was removed in Google. Reconnect it to keep posting.", link="/app/channels",
+                  dedupe_key=f"revoked:{channel_id}:{platform.now().date()}"):
+            from . import email as EM
+
+            EM.send_youtube_disconnected(s2, platform, workspace_id, channel=title, link=f"{platform.settings.public_base_url}/app/channels")
+        audit(s2, "channel.token_revoked", workspace_id=workspace_id, target_type="channel", target_id=channel_id)
 
 
 def access_token_for(s: Session, platform: Platform, channel: Channel) -> str:
@@ -389,24 +415,49 @@ def access_token_for(s: Session, platform: Platform, channel: Channel) -> str:
     try:
         tok = platform.google.refresh(refresh_token=platform.cipher.decrypt(cred.encrypted_refresh_token))
     except TokenRevoked:
-        # committed in its OWN transaction: the caller's request is about to fail and roll back, but the revocation must stick
-        with platform.db.session() as s2:
-            c2, cr2 = s2.get(Channel, channel.id), s2.get(YouTubeCredential, cred.id)
-            if c2 is not None and cr2 is not None and c2.workspace_id == channel.workspace_id:
-                cr2.revoked_at, c2.status = platform.now(), "revoked"
-                if notify(s2, channel.workspace_id, "youtube_disconnected", "YouTube disconnected",
-                          f"Access to “{channel.title}” was removed in Google. Reconnect it to keep posting.", link="/app/channels",
-                          dedupe_key=f"revoked:{channel.id}:{platform.now().date()}"):
-                    from . import email as EM
-
-                    EM.send_youtube_disconnected(s2, platform, channel.workspace_id, channel=channel.title, link=f"{platform.settings.public_base_url}/app/channels")
-                audit(s2, "channel.token_revoked", workspace_id=channel.workspace_id, target_type="channel", target_id=channel.id)
-        cred.revoked_at, channel.status = platform.now(), "revoked"
+        _mark_revoked(platform, channel.id, channel.workspace_id, channel.title)
+        channel.status = "revoked"
         raise HTTPException(status_code=409, detail="This channel needs to be reconnected.") from None
     cred.last_refreshed_at = platform.now()
     if tok.get("refresh_token"):  # Google may rotate refresh tokens
         cred.encrypted_refresh_token = platform.cipher.encrypt(tok["refresh_token"])
     return tok["access_token"]
+
+
+CREDENTIAL_CHECK_DAYS = 7
+
+
+def check_credentials(platform: Platform, *, limit: int = 25) -> int:
+    """Scheduler: refresh each stored token at least weekly (no quota cost). A token removed in the customer's Google account is then
+    found within a week even when nothing is posted, and is deleted with the channel's analytics. No session is held during the call."""
+    cutoff = platform.now() - timedelta(days=CREDENTIAL_CHECK_DAYS)
+    with platform.db.session() as s:
+        due = [(c.id, c.channel_id) for c in s.scalars(select(YouTubeCredential).where(
+            YouTubeCredential.revoked_at.is_(None),
+            func.coalesce(YouTubeCredential.last_refreshed_at, YouTubeCredential.created_at) < cutoff).limit(limit))]
+    checked = 0
+    for cred_id, channel_id in due:
+        with platform.db.session() as s:
+            cred, ch = s.get(YouTubeCredential, cred_id), s.get(Channel, channel_id)
+            if cred is None or ch is None or ch.status != "connected":
+                continue
+            token, workspace_id, title = platform.cipher.decrypt(cred.encrypted_refresh_token), ch.workspace_id, ch.title
+        try:
+            tok = platform.google.refresh(refresh_token=token)
+        except TokenRevoked:
+            _mark_revoked(platform, channel_id, workspace_id, title)
+            checked += 1
+            continue
+        except Exception:  # noqa: BLE001 - a network problem is retried on a later tick
+            continue
+        with platform.db.session() as s:
+            cred = s.get(YouTubeCredential, cred_id)
+            if cred is not None:
+                cred.last_refreshed_at = platform.now()
+                if tok.get("refresh_token"):
+                    cred.encrypted_refresh_token = platform.cipher.encrypt(tok["refresh_token"])
+        checked += 1
+    return checked
 
 
 def disconnect(s: Session, platform: Platform, ctx: TenantContext, channel_id: str, *, purge_analytics: bool = True) -> Channel:

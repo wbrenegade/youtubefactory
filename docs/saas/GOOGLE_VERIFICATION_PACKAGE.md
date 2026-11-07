@@ -1,52 +1,91 @@
-# Google OAuth verification readiness package — DRAFT, NOT SUBMITTED
+# Google OAuth app verification: submission package
 
-Nothing here has been submitted to Google. Submission is a manual decision by the account owner.
+This was updated on 2026-11-07 for the production app at https://facefree.studio, Google Cloud project **1090836536462**.
+- The account owner submits it from Google Cloud Console, under Google Auth Platform (formerly the OAuth consent screen). Nothing has been submitted yet.
+- **What verification fixes:** the "Google hasn't verified this app" warning, and the 100-user cap on unverified apps.
+- **What it does not fix:** the YouTube API audit (Private-only uploads, quota) is a separate form. See `YOUTUBE_API_AUDIT_ANSWERS.md`.
 
-## 1. Staging Web OAuth client (to create manually in Google Cloud Console)
+## 1. Before you start (takes a day or two to settle)
 
-* Separate Google Cloud project for staging (`youtubefactory-staging`), never the project behind the desktop app's credentials.
-* APIs: YouTube Data API v3, YouTube Analytics API.
-* OAuth client type **Web application**. Authorized redirect URI: `https://staging.<domain>/api/oauth/youtube/callback`
-  (exact match; the app refuses to start if GOOGLE_REDIRECT_URI ≠ `<PUBLIC_BASE_URL>/api/oauth/youtube/callback` or is not HTTPS).
-* Consent screen: External, **Testing** status, test users = the allow-listed test accounts only. App name, support email,
-  homepage `https://staging.<domain>`, privacy `/privacy`, terms `/terms` (drafts: legal review pending).
-* Run the app with `YOUTUBE_MODE=real_test` and `YOUTUBE_REAL_TEST_CHANNEL_IDS=<test channel ids>`; any other channel is refused
-  at connect and at upload time. `YOUTUBE_BLOCKED_CHANNEL_IDS` always contains the operator's own production channel.
+1. **Verify the domain** in Google Search Console: add `facefree.studio` as a **Domain** property and add the TXT record at your registrar. Use the same Google account that owns the Cloud project.
+2. **Authorized domains:** in Google Auth Platform, go to Branding and add `facefree.studio` under Authorized domains.
+3. **Deploy the updated Privacy, Terms and homepage text** (commit with this file), so the pages Google reviews already contain the Google and YouTube wording.
+4. **Check the support email**, Nielsentyler1@gmail.com. Google writes to it during the review, so watch it and the Cloud console for questions. Reviews often take 3–6 weeks.
 
-## 2. Scopes and justification
+## 2. Branding page: what to enter
 
-| Scope | Sensitivity | Why it is needed | Minimum-scope note |
-|---|---|---|---|
-| `https://www.googleapis.com/auth/youtube.upload` | Sensitive | Upload the video the customer approved, set its metadata, schedule it, set its custom thumbnail | Narrowest scope that permits videos.insert + thumbnails.set |
-| `https://www.googleapis.com/auth/youtube.readonly` | Sensitive | Identify the authenticated channel (channels.list mine=true) before every upload so a video is never posted to the wrong channel; read the upload status and the uploads playlist for RECONCILE UPLOAD | Read-only; no edit/delete of existing videos |
-| `https://www.googleapis.com/auth/yt-analytics.readonly` | Sensitive | Show the customer their own channel/video analytics inside the product | Optional: analytics features are skipped if not granted |
+| Field | Value |
+|---|---|
+| App name | FaceFree (must match the name on the homepage exactly) |
+| User support email | Nielsentyler1@gmail.com |
+| App logo | 120×120 PNG of the FaceFree icon (`ui/frontend/public/assets/brand/icon-128.png` resized). A logo triggers brand review; it is optional |
+| Application home page | https://facefree.studio |
+| Privacy policy link | https://facefree.studio/privacy |
+| Terms of service link | https://facefree.studio/terms |
+| Authorized domains | facefree.studio |
+| Developer contact email | Nielsentyler1@gmail.com |
 
-Not requested: `youtube` (full manage), `youtube.force-ssl`, any Gmail/Drive scope.
+The homepage must say what the app does and how it uses Google data, and link to the privacy policy. The new "Your YouTube channel" section on the homepage does this.
 
-## 3. Data handling statements (to align with the Privacy Policy draft)
+## 3. Data access: scopes and the text to paste
 
-* Refresh tokens are encrypted at rest (Fernet/AES, key from the secrets manager), scoped to one workspace + one channel, never
-  sent to the browser, revoked at Google and deleted on disconnect or workspace deletion.
-* Upload content is the customer's own approved video; nothing is posted without the customer's explicit action.
-* API data retention: analytics rows expire after ANALYTICS_RETENTION_DAYS (30). Derived insights are OFF (feature flag) until
-  the YouTube API Services policy review is complete. See YOUTUBE_COMPLIANCE_REVIEW.md.
+Request exactly these scopes, and remove any others:
 
-## 4. Demo video script (for the verification submission)
+| Scope | Type |
+|---|---|
+| `https://www.googleapis.com/auth/youtube.upload` | Sensitive |
+| `https://www.googleapis.com/auth/youtube.readonly` | Sensitive |
+| `https://www.googleapis.com/auth/yt-analytics.readonly` | Sensitive. **Leave it out for now.** FaceFree stops asking for it while analytics is switched off. Add it later, with its own justification, when you turn analytics on. |
 
-1. Show the homepage, privacy policy and terms URLs on the verified domain.
-2. Sign in to FaceFree; open Channels → **Connect YouTube**.
-3. Show Google's consent screen with the app name and the three scopes; select the test channel; approve.
-4. Back in the app: the channel appears with its real channel id (read via youtube.readonly).
-5. Open an approved video → run the pre-upload checklist → choose Private + schedule → **Post** (youtube.upload).
-6. Show the video in YouTube Studio as Private/Scheduled; show the custom thumbnail.
-7. Open Analytics; show the channel metrics (yt-analytics.readonly).
-8. Channels → **Disconnect**: show that access is revoked (Google account permissions page no longer lists the app).
-9. Settings → Delete workspace: show the deletion notice (YouTube videos are not deleted).
+All of these are *sensitive*, not *restricted*, scopes, so no third-party security assessment (CASA) is required.
 
-## 5. Before submitting (checklist)
+**`youtube.upload`, justification (paste):**
+> FaceFree makes explainer videos for creators. After a customer watches and approves a finished video, FaceFree uploads it to the customer's own YouTube channel with the title, description, tags, audience (made-for-kids) setting, altered-content declaration and visibility or schedule the customer chose, and sets the custom thumbnail (videos.insert, thumbnails.set). Nothing is uploaded without the customer's explicit action, and existing videos are never edited or deleted. This is the narrowest scope that allows videos.insert and thumbnails.set.
 
-- [ ] Production domain verified in Search Console; homepage + policies public on that domain (REQUIRES DEPLOYMENT)
-- [ ] Privacy Policy and Terms finalized (REQUIRES LEGAL REVIEW)
-- [ ] One REAL TEST YOUTUBE upload done on an allow-listed test channel (requires explicit approval)
-- [ ] Demo video recorded on staging with REAL TEST YOUTUBE
-- [ ] Security assessment requirement checked for the sensitive scopes (Google decides based on scopes and user count)
+**`youtube.readonly`, justification (paste):**
+> Used to read the authenticated user's own channel (channels.list mine=true). FaceFree uses it to show which channel was connected, and to check before every upload that the token still belongs to that channel, so a video is never posted to the wrong channel. After an upload it reads the video's processing status (videos.list), and after a lost network response it checks the channel's uploads list (playlistItems.list) to avoid posting the same video twice. It is read-only and only touches the user's own channel.
+
+**How the data is used (paste in "Describe how your app will use the data"):**
+> FaceFree stores only the connected channel's id, title, handle and profile-picture URL, an encrypted refresh token, and the ids and status of videos FaceFree uploaded for that user. It does not share this data with third parties, does not use it for advertising and does not send it to AI providers. It shows it only to the user's own workspace. Users can disconnect in the app at any time; FaceFree then revokes the token at Google and deletes it. Tokens are refreshed at least weekly, and access removed in the Google account is cleaned up then. FaceFree's use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.
+
+## 4. Demo video (one recording works for this and the YouTube audit)
+
+Google wants to see the consent screen and every place each scope is used.
+- Record the screen at 1080p. Show the browser address bar the whole time, and keep the language English.
+- Upload it to YouTube as **Unlisted** and paste the link.
+- Aim for 3–5 minutes. Narration isn't required, but short captions or a voice-over help.
+
+1. Open **https://facefree.studio**. Scroll to "Your YouTube channel" and click the **Privacy** link in the footer. Show the Google and YouTube section, then **Terms**.
+2. **Log in** to FaceFree with your own account.
+3. Go to **Channels** and click **Connect YouTube**.
+4. On Google's screen, show the account chooser, then the **consent screen**: the app name **FaceFree** and the scopes listed. Slowly scroll so both scope lines are readable. Click **Continue / Allow**.
+5. Back in FaceFree, the channel appears under Channels with its title. Say or caption: *"youtube.readonly: FaceFree reads the channel I signed in with."*
+6. Open a **finished video** and click **Approve**.
+7. In **Post to YouTube**, show the checklist:
+   - audience (made for kids / not),
+   - the **altered or synthetic content** declaration,
+   - the visibility choice and the optional schedule.
+8. Click **Post to YouTube**. Wait for "Posted to YouTube". Caption: *"youtube.upload: videos.insert and thumbnails.set."*
+9. Click the link to **YouTube Studio**. Show the video on your channel with its title, description and custom thumbnail. It will be **Private** until the YouTube audit passes; say so in a caption.
+10. Back in FaceFree, go to **Channels** and click **Disconnect**. Then open **https://myaccount.google.com/permissions** and show that FaceFree is no longer listed.
+11. Optional: go to **Settings**, then **Account**, then **Delete workspace**. Show the confirmation screen, which says videos on YouTube are not deleted. Cancel it.
+
+Before recording:
+- Use your own channel, not a customer's.
+- Have one finished video ready so you don't wait for production on camera.
+- If the post fails because of quota, record again the next day (quota resets at midnight Pacific).
+
+## 5. Submit
+
+In Google Auth Platform, go to **Verification center** and click **Prepare for verification** (or "Submit for verification"). Fill the fields from sections 2–4 and submit. Then:
+- Reply quickly to Google's emails. Most rejections come from a homepage or policy mismatch, a missing domain verification, or a demo video that doesn't show the consent screen.
+- After approval, the unverified-app warning and the 100-user cap disappear. Nothing changes in FaceFree.
+
+## 6. Checklist
+
+- [ ] Domain verified in Search Console (same Google account)
+- [ ] `facefree.studio` in Authorized domains
+- [ ] Updated Privacy, Terms and homepage deployed and read by you
+- [ ] Only `youtube.upload` and `youtube.readonly` listed under Data access
+- [ ] Demo video recorded and uploaded as Unlisted
+- [ ] Support inbox watched during the review

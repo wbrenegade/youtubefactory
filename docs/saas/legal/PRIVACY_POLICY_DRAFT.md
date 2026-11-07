@@ -1,5 +1,7 @@
 # Privacy Policy — INTERNAL DRAFT — REQUIRES LEGAL REVIEW
 
+> **Superseded on 2026-11-07.** The published text is in `ui/frontend/src/saas/root.tsx` (`legalDocs`) and served at /privacy and /terms. Edit it there; this file is kept only as history.
+
 > Not legal advice. Not published. Placeholders in [brackets]. Must be reviewed by qualified counsel for every jurisdiction served.
 
 **Who we are.** [Legal entity], operator of FaceFree ("we"). Contact: [privacy email]. [EU/UK representative if required.]

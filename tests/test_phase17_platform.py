@@ -425,7 +425,7 @@ class SchedulerParityTests(unittest.TestCase):
         p = self.profile(topicStrategy="AUTO_DISCOVERY")
         self.c.post(f"/api/automation/{p['id']}/enabled", json={"enabled": True})
         self.c.post(f"/api/channels/{self.ch}/disconnect")
-        self.assertEqual(scheduler.tick(self.env.platform), {"created": 0, "skipped": 1, "posted": 0})
+        self.assertEqual(scheduler.tick(self.env.platform), {"created": 0, "skipped": 1, "posted": 0, "credentialsChecked": 0})
         with self.env.platform.db.session() as s:
             self.assertEqual(s.scalar(select(AutomationSlot.reason)), "The channel is not connected.")
 

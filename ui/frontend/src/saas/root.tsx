@@ -141,6 +141,9 @@ function Landing({ focus }: { focus?: string }) {
         <div className="feature"><span className="feature-icon"><ImageIcon size={22} /></span><div><b>Everything YouTube asks for</b><p>A thumbnail you can swap, a title, a description with chapters and sources, and a reminder to label AI content.</p></div></div>
         <div className="feature"><span className="feature-icon"><ShieldCheck size={22} /></span><div><b>You stay in charge</b><p>{yt ? 'Every upload waits for your approval. Posting schedules are optional and start switched off.' : 'FaceFree never touches your YouTube account. You decide what goes up and when.'}</p></div></div></div></div></section>
 
+    {yt && <section id="youtube" className="pub-section"><div className="wrap"><div className="section-head"><h2>Your YouTube channel</h2>
+      <p>Connecting YouTube is optional. If you do, FaceFree uses Google’s YouTube API only to see which channel you signed in with and to upload the videos you approve, with the title, description, thumbnail and visibility you choose. It never edits or deletes your existing videos and never shares your YouTube data. Disconnect any time in the app or in your Google account. Details are in our <Link className="text-link" to="/privacy">Privacy Policy</Link>.</p></div></div></section>}
+
     <section id="plans" className="pub-section"><div className="wrap"><div className="section-head"><h2>Pricing</h2><p>{selling ? 'Start with one free video. Upgrade when you want more.' : 'Paid plans are coming soon. New accounts start with one free video.'}</p></div>{selling && <PlanCards />}</div></section>
 
     <section id="faq" className="pub-section"><div className="wrap"><div className="section-head"><h2>Questions</h2></div><div className="faq">
@@ -214,7 +217,9 @@ function ResetPassword() {
     <p className="auth-alt"><Link to="/login">Back to log in</Link></p></div></div></PublicPage>
 }
 
-type LegalDoc = { title: string; sections: [string, string][] }
+type LegalDoc = { title: string; updated?: string; sections: [string, string][] }
+
+const UPDATED = '7 November 2026'
 
 function legalReady(cfg: AnyRecord | null): boolean { return !!(cfg?.legal?.operatorName && cfg?.legal?.supportEmail) }
 
@@ -222,41 +227,87 @@ function legalDocs(cfg: AnyRecord | null): Record<string, LegalDoc> {
   const op = cfg?.legal?.operatorName || '[operator name to be provided]', mail = cfg?.legal?.supportEmail || '[support email to be provided]'
   const yt = cfg?.flags?.youtube_connect !== false
   return {
-    privacy: { title: 'Privacy Policy', sections: [
-      ['Who we are', `FaceFree is operated by ${op}. Questions about this policy: ${mail}.`],
-      ['What we collect', 'Your account email and a hashed password; the topics and notes you enter and the scripts, narration, images and videos made from them; your plan and payment status from Stripe (card details stay with Stripe and never reach us); and technical logs such as IP address, browser and timestamps, used for security and to fix problems.'],
-      ['How your videos are made', 'To research and write a script and make narration, the topic and notes you enter are sent to the AI providers we use (currently OpenAI and Anthropic), and keywords from the script are used to search stock-media libraries such as Pexels and Pixabay. These providers get only what is needed to produce your video, never your password, and we do not send your email address to them.'],
-      ['YouTube', yt ? 'If you connect a YouTube channel, we use Google’s APIs only to upload videos you approve, confirm they reached the right channel and, if you allow it, show that channel’s analytics to you. FaceFree’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. You can revoke access at https://myaccount.google.com/permissions.'
+    privacy: { title: 'Privacy Policy', updated: UPDATED, sections: [
+      ['Who we are', `FaceFree (facefree.studio) is operated by ${op}. This policy explains what we collect when you use FaceFree, why, who we share it with and the choices you have. Questions: ${mail}.`],
+      ['What we collect', `Account details: your email address, a hashed password (we never see or store it in readable form), your workspace or channel name and your referral code.
+
+What you create: the topics, notes and descriptions you type, cartoon shows and characters you describe, images you upload (such as custom thumbnails), and the scripts, narration, images, clips and videos FaceFree makes from them.
+
+Billing: your plan, add-ons, extra-video purchases and payment status, and the Stripe customer id. Card details are entered on Stripe’s pages and never reach us.
+
+Connected YouTube channels: see the YouTube and Google section below.
+
+Technical and usage data: IP address, browser and device information, the pages and features you use, error and security logs, and a record of videos made and credits used, to keep the service secure, enforce plan limits and fix problems.
+
+Messages: support requests you send us and the emails we send you.`],
+      ['How we use it', 'To make your videos and run the features you use; to post to YouTube when you ask us to; to bill you and apply your plan limits, extra videos and referral rewards; to send account, video-ready and billing emails (you can turn the non-essential ones off in Settings); to keep FaceFree secure and prevent abuse; to fix problems and improve the service; and to meet legal obligations. We do not sell your data, use it for advertising, or use your content to train AI models.'],
+      ['AI and media providers', `To make a video, the topic, notes and script text are sent to the AI providers we use: OpenAI (research, scripts, images and characters), Anthropic (scripts, when used) and fal.ai (short AI video clips on plans that include them). Keywords from the script are used to search stock libraries (Pexels, Pixabay and Wikimedia Commons), and FaceFree reads public web pages to research your topic.
+
+These providers receive only the content needed to make your video. We do not send them your email address, password, payment details or any YouTube data. Narration voices and Cartoon Studio episodes are made on our own servers.`],
+      ['YouTube and Google', yt ? `Connecting a YouTube channel is optional. FaceFree uses YouTube API Services. By connecting a channel you agree to the YouTube Terms of Service (https://www.youtube.com/t/terms), and Google’s Privacy Policy (https://policies.google.com/privacy) applies to Google’s handling of your data.
+
+What we access: with your permission, FaceFree reads which channel you signed in with and uploads the videos you approve, with the title, description, thumbnail, audience and visibility you choose. We also read the status of those uploads. FaceFree never edits or deletes videos already on your channel and never reads anyone else’s channel.
+
+What we store: your channel’s id, name, handle and profile-picture link, an encrypted access token, and the ids and status of the videos we uploaded for you. Analytics are shown only if that feature is switched on and you allow it; analytics data is deleted after 30 days.
+
+Who sees it: only the members of your FaceFree workspace. We do not share YouTube data with anyone, do not use it for advertising and do not send it to AI providers.
+
+Removing access: disconnect the channel in FaceFree (Channels → Disconnect). We then revoke the token at Google and delete it and any analytics for that channel. You can also remove FaceFree at any time from your Google account at https://myaccount.google.com/permissions. We check stored tokens at least weekly and delete any that you removed there.
+
+FaceFree’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy (https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.`
         : 'FaceFree does not connect to your YouTube or Google account. You download your videos and upload them yourself, so we never receive any YouTube data.'],
-      ['Who we share it with', 'We do not sell or rent your data and we do not use it for advertising. We share it only with the service providers that run FaceFree for us (hosting and storage, email delivery, Stripe for payments, and the AI and stock-media providers above), and when the law requires it.'],
-      ['How long we keep it', 'We keep your account and videos while your account is open. When you delete a video or your workspace, the files are removed after a short grace period. Billing and security records can be kept longer where the law requires.'],
-      ['Your choices', `Export your data or delete your workspace from Settings at any time, or email ${mail} and we will help within 30 days.`],
-      ['Changes', 'If this policy changes, we post the new version here and tell account holders by email about important changes.']] },
-    terms: { title: 'Terms of Service', sections: [
-      ['The service', `FaceFree, operated by ${op}, turns topics you choose into finished explainer videos. Features and limits can change and the service may sometimes be unavailable.`],
-      ['Your account', 'Give accurate details, keep your password safe, and tell us if you think someone else is using your account. You must be old enough to agree to these terms where you live.'],
-      ['Your responsibility', 'You choose the topics and decide what to publish. Watch and check every video before you post it: AI-written scripts can contain mistakes. You are responsible for what you upload, including following YouTube’s rules and marking AI-generated content as altered or synthetic.'],
-      ['Acceptable use', 'Do not use FaceFree for anything illegal, for harassment or hate, to impersonate real people, to spread content you know is false, for medical, legal or financial claims you cannot back up, or to infringe anyone’s rights. Do not try to break, overload or get around the limits of the service.'],
-      ['Your videos', 'You may use the videos you make with FaceFree on your own channels and sites. Stock footage and images stay under their own licenses, which allow this use. We use your content only to run the service for you.'],
-      ['Plans and billing', 'Paid plans renew monthly through Stripe until you cancel. You can cancel at any time in Settings; access continues until the end of the paid period. Each plan has a monthly video allowance and a usage limit. If something went wrong with a charge, email us.'],
-      ['No guarantees', 'We do not promise views, subscribers, revenue, monetization or that any platform will accept your videos. The service is provided as is.'],
-      ['Ending', 'You can delete your account at any time. We may suspend accounts that break these terms or put the service or other people at risk, and we will tell you why where we can.'],
-      ['Liability', 'To the extent the law allows, we are not liable for indirect or lost-profit damages, and our total liability is limited to what you paid us in the three months before the claim.'],
+      ['Who we share it with', 'Only the service providers that run FaceFree for us, each for its own part of the work: Hostinger (our server), Stripe (payments), Resend (email delivery), Google (YouTube, if you connect it) and the AI and stock-media providers above. We may also share information when the law requires it, to protect people or the service from harm, or with a buyer if FaceFree is ever sold (this policy would keep applying). We never sell or rent personal data.'],
+      ['Cookies and browser storage', 'We use two first-party cookies to keep you logged in and protect your forms (session and CSRF cookies), and a little browser storage to remember a friend’s referral code and the tips you have dismissed. We do not use advertising or third-party tracking cookies. Stripe’s checkout pages use their own cookies, under Stripe’s privacy policy.'],
+      ['How long we keep it', 'We keep your account and videos while your account is open. When you delete a video it is removed; when you delete your workspace, everything in it is deleted after a 7-day grace period in which you can change your mind. Database backups roll off after about 7 days. Billing and security records (with ids, not your content) are kept as long as tax and accounting law requires.'],
+      ['Security', 'Connections are encrypted (HTTPS), passwords are hashed, YouTube tokens are encrypted at rest and never sent to your browser, the database is not reachable from the internet, and your files are only served through private links that expire after a few minutes. No system is perfectly secure; if we learn of a breach that affects you, we will tell you.'],
+      ['Your rights and choices', `You can see and change your details in Settings, download a copy of your data (Settings → Account → Export), turn off optional emails, disconnect YouTube, and delete your workspace at any time. Depending on where you live you may also have the right to ask what we hold about you, correct it, delete it, restrict or object to how it is used, or receive it in a portable format. Email ${mail} and we will reply within 30 days. You can also complain to your local data protection authority.`],
+      ['Where your data is processed', 'FaceFree and its providers may process data in the United States and other countries. Where the law requires it, we rely on our providers’ standard data-protection terms for these transfers.'],
+      ['Children', 'FaceFree is for adults. You must be at least 18 to create an account, and we do not knowingly collect data from children. Marking a video as “made for kids” on YouTube is a setting for your audience, not a way for children to use FaceFree.'],
+      ['Changes', 'If this policy changes, we post the new version here with a new date. If a change is important, we email account holders before it takes effect.']] },
+    terms: { title: 'Terms of Service', updated: UPDATED, sections: [
+      ['Agreement', `These terms are an agreement between you and ${op}, who operates FaceFree (facefree.studio). By creating an account or using FaceFree you accept them. If you use FaceFree for a business, you accept them on its behalf.`],
+      ['The service', 'FaceFree turns topics you choose into finished videos: research, script, narration, visuals, thumbnail, title and description. Optional features include posting to your YouTube channel, posting schedules, AI characters, AI video clips and the Cartoon Studio add-on. Features, limits and providers can change, and the service may sometimes be slow or unavailable.'],
+      ['Who can use it', 'You must be at least 18 and able to enter a contract. Give accurate details, keep your password safe, and tell us straight away if you think someone else is using your account. You are responsible for what happens in your workspace, including what its members do.'],
+      ['Free trial and plans', 'New accounts get one free video. Paid plans (Starter, Creator, Pro) are billed monthly or yearly in advance through Stripe and renew automatically until you cancel. Each plan includes a monthly number of videos, a monthly number of AI clips where included, and a monthly usage limit that protects against runaway costs; on yearly plans these allowances still reset every month. Unused monthly videos do not roll over. Prices and taxes are shown before you pay. We will give you at least 30 days’ notice of a price increase on an existing subscription.'],
+      ['Add-ons and extra videos', 'Add-ons such as Cartoon Studio are separate subscriptions that renew monthly until you cancel them, and need an active paid plan. Extra-video packs are one-time purchases. Extra videos are used only after your monthly videos run out, do not expire while your account is open, have no cash value, cannot be transferred, and are removed if your account is deleted.'],
+      ['Cancelling and refunds', `You can cancel a plan or add-on at any time in Settings → Billing (Manage billing). It stays active until the end of the period you paid for and is not charged again. Payments are not refundable except where the law requires or we agree otherwise. If a video fails because of a problem on our side, its credit is returned automatically. If you think a charge is wrong, email ${mail} and we will look into it.`],
+      ['Referrals', 'You can invite friends with your referral link. When a friend who signed up with your link makes their first paid plan payment, you and your friend each get the number of extra videos shown in the app. Rewards are limited per person, apply only to genuine new customers, and may be withheld or removed for self-referrals, fake or duplicate accounts, refunds or other abuse. We can change or end the referral program at any time; rewards already earned stay.'],
+      ['Your content and your responsibility', 'You choose the topics and decide what to publish. AI-written scripts and AI images can contain mistakes, so watch and check every video before you post it. You are responsible for what you publish and for following the rules of the platforms you post to, including YouTube’s Terms of Service and Community Guidelines, telling viewers when content is altered or synthetic, and setting the “made for kids” audience correctly. Do not present FaceFree videos as professional medical, legal or financial advice.'],
+      ['YouTube', 'If you connect a YouTube channel, FaceFree uses YouTube API Services and you agree to the YouTube Terms of Service (https://www.youtube.com/t/terms). FaceFree posts only what you approve or schedule, to the channel you connected. YouTube decides what it accepts and may limit uploads from apps; we cannot control that. You can disconnect at any time. FaceFree is not affiliated with or endorsed by YouTube or Google.'],
+      ['Acceptable use', 'Do not use FaceFree for anything illegal; for harassment, hate or threats; to impersonate real people or make deceptive deepfakes; to spread content you know is false or misleading; for spam or mass-produced misleading channels; to infringe anyone’s copyright, trademark or privacy; or for sexual content involving minors. Do not try to break, overload, scrape or get around the limits or security of the service, or resell it without our permission.'],
+      ['Ownership and licenses', 'Between you and us, you own what you type and the videos FaceFree makes for you, as far as the law allows, and you may use them on your own channels, sites and social accounts. Stock footage, images and music stay under their own licenses, which allow this use. You give us permission to process your content only to run FaceFree for you. FaceFree itself, its software, design and brand belong to us.'],
+      ['Third-party services', 'FaceFree relies on other companies, such as Stripe, Google and YouTube, and AI and stock-media providers. Their own terms apply to your use of their services, and we are not responsible for their availability or actions.'],
+      ['Suspension and ending', 'You can delete your account at any time in Settings. We may suspend or close accounts that break these terms, put the service or other people at risk, or do not pay, and we will tell you why where we can. If we stop offering FaceFree, we will give reasonable notice so you can download your videos.'],
+      ['No guarantees', 'We do not promise views, subscribers, revenue, monetization, search ranking, or that any platform will accept your videos. FaceFree is provided “as is” and “as available”, without warranties of any kind, to the extent the law allows.'],
+      ['Liability', 'To the extent the law allows, we are not liable for indirect, incidental or consequential damages or lost profits, revenue, data or opportunities, and our total liability for any claim is limited to the amount you paid us in the three months before it. Nothing in these terms limits rights you have under consumer law that cannot be waived.'],
+      ['Indemnity', 'If someone makes a claim against us because of content you published or your breach of these terms, you agree to cover our reasonable costs of dealing with it, to the extent the law allows.'],
+      ['Changes to these terms', 'We may update these terms. We post the new version here with a new date and email account holders about important changes before they take effect. If you keep using FaceFree after that, the new terms apply.'],
       ['Contact', `Questions about these terms: ${mail}.`]] },
     'data-deletion': { title: 'Data deletion', sections: [
       ['Delete your workspace', 'Settings → Account → Delete workspace. You confirm with your password; deletion is scheduled after a short grace period during which you can cancel.'],
       ['What is deleted', 'Topics, generated videos and files, any connected-channel credentials, automation settings, sessions and memberships.'],
-      ['What is not deleted', 'Videos you uploaded to YouTube stay on YouTube; we never delete them. Billing and security records can be kept where the law requires.'],
+      ['What is not deleted', 'Videos you uploaded to YouTube stay on YouTube; we never delete them. Database backups roll off after about 7 days. Billing and security records (ids, not your content) are kept where the law requires.'],
+      ['YouTube access', 'Disconnecting a channel, or removing FaceFree at https://myaccount.google.com/permissions, deletes the stored access token and any analytics for that channel.'],
       ['Need help?', `Email ${mail}.`]] },
     contact: { title: 'Contact', sections: [['Support', `Email ${mail}. We usually reply within two working days.`], ['Security reports', `Email ${mail} with “Security” in the subject.`]] },
   }
+}
+
+function linkify(text: string): ReactNode[] {
+  return text.split(/(https:\/\/[^\s)]+|[\w.+-]+@[\w-]+\.[\w.]+)/g).map((part, i) => {
+    const t = part.replace(/[.,;]+$/, ''), tail = part.slice(t.length)
+    if (/^https:\/\//.test(t)) return <span key={i}><a className="text-link" href={t} target="_blank" rel="noreferrer">{t}</a>{tail}</span>
+    if (/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(t)) return <span key={i}><a className="text-link" href={`mailto:${t}`}>{t}</a>{tail}</span>
+    return <span key={i}>{part}</span>
+  })
 }
 
 function Legal({ kind }: { kind: string }) {
   const cfg = useConfig()
   const doc = legalDocs(cfg)[kind]
   return <PublicPage><article className="legal">{!legalReady(cfg) && <div className="draft-flag"><ShieldCheck size={15} /> Draft: the operator name and contact email are not set yet.</div>}<h1>{doc.title}</h1>
-    {doc.sections.map(([h, p]) => <section key={h}><h2>{h}</h2><p>{p}</p></section>)}</article></PublicPage>
+    {doc.updated && <p className="muted">Last updated {doc.updated}</p>}
+    {doc.sections.map(([h, p]) => <section key={h}><h2>{h}</h2>{p.split('\n\n').map((para, i) => <p key={i}>{linkify(para)}</p>)}</section>)}</article></PublicPage>
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) { return <label>{label}{children}</label> }
