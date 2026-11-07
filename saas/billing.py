@@ -587,6 +587,42 @@ def _workspace_for(s: Session, obj: dict[str, Any]) -> Subscription | None:
     return sub
 
 
+GRANTS_SETTING = "granted_plans"   # {workspace_id: plan_key}: plans the operator granted by hand (no Stripe billing)
+
+
+def granted_plan(s: Session, platform: Platform, workspace_id: str) -> str | None:
+    return (platform.setting(s, GRANTS_SETTING, {}) or {}).get(workspace_id)
+
+
+def grant_plan(s: Session, platform: Platform, workspace_id: str, plan_key: str, *, actor: str | None = None) -> Subscription:
+    """Operator-only: give a workspace a plan without Stripe (e.g. the operator's own workspace).
+    While granted, Stripe webhooks for this workspace are recorded but never change its plan or status."""
+    if plan_key not in platform.plans:
+        raise ValueError(f"unknown plan {plan_key!r}")
+    sub = subscription_for(s, workspace_id)
+    if sub.status != "active":
+        sub.status_changed_at = platform.now()
+    sub.plan_key, sub.status, sub.cancel_at_period_end, sub.updated_at = plan_key, "active", False, platform.now()
+    grants = dict(platform.setting(s, GRANTS_SETTING, {}) or {})
+    grants[workspace_id] = plan_key
+    platform.set_setting(s, GRANTS_SETTING, grants, actor)
+    audit(s, "admin.plan_granted", workspace_id=workspace_id, details={"plan": plan_key})
+    return sub
+
+
+def remove_grant(s: Session, platform: Platform, workspace_id: str, *, actor: str | None = None) -> bool:
+    """Ends a hand grant. Stripe's next event for the workspace (if it has a subscription) sets the plan again."""
+    grants = dict(platform.setting(s, GRANTS_SETTING, {}) or {})
+    if grants.pop(workspace_id, None) is None:
+        return False
+    platform.set_setting(s, GRANTS_SETTING, grants, actor)
+    sub = subscription_for(s, workspace_id)
+    if not sub.stripe_subscription_id:
+        sub.plan_key, sub.status, sub.status_changed_at, sub.updated_at = "free_trial", "trialing", platform.now(), platform.now()
+    audit(s, "admin.plan_grant_removed", workspace_id=workspace_id)
+    return True
+
+
 def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> str:
     """Returns processed | duplicate | stale | ignored. Subscription state ONLY changes here (never from the browser)."""
     eid, etype, created = str(event.get("id") or ""), str(event.get("type") or ""), int(event.get("created") or 0)
@@ -600,6 +636,9 @@ def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> st
     obj = ((event.get("data") or {}).get("object")) or {}
     status = "ignored"
     sub = _workspace_for(s, obj)
+    if sub is not None and granted_plan(s, platform, sub.workspace_id):
+        s.add(WebhookEvent(id=eid, type=etype, created=created, status="ignored", detail="workspace has an operator-granted plan"))
+        return "ignored"
     if etype == "checkout.session.completed" and sub is not None:
         if obj.get("customer") and not sub.stripe_customer_id:
             sub.stripe_customer_id = obj["customer"]

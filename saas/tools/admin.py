@@ -4,6 +4,8 @@
     python -m saas.tools.admin list-invites
     python -m saas.tools.admin revoke-invite <invite-id>
     python -m saas.tools.admin pause-scheduler | resume-scheduler
+    python -m saas.tools.admin grant-plan --email you@example.com --plan pro   # no Stripe billing; webhooks leave it alone
+    python -m saas.tools.admin remove-grant --email you@example.com
 
 No invite is ever created automatically by deployment; an operator runs create-invite deliberately.
 """
@@ -39,6 +41,11 @@ def main(argv: list[str]) -> int:
     d = sp.add_parser("delete-account", help="operator removal of a beta/test account: its workspace is purged NOW (staging only)")
     d.add_argument("--email", required=True)
     d.add_argument("--confirm", action="store_true")
+    g = sp.add_parser("grant-plan", help="give the account's own workspace a plan without Stripe (operator accounts)")
+    g.add_argument("--email", required=True)
+    g.add_argument("--plan", required=True)
+    rg = sp.add_parser("remove-grant", help="end a grant-plan; Stripe (or the free trial) decides the plan again")
+    rg.add_argument("--email", required=True)
     a = ap.parse_args(argv)
     import os
 
@@ -71,6 +78,25 @@ def main(argv: list[str]) -> int:
             user.status = "active"
             audit(s, "admin.user_approved", target_type="user", target_id=user.id, details={"via": "cli"})
             print(json.dumps({"id": user.id, "status": user.status}))
+        elif a.cmd in ("grant-plan", "remove-grant"):
+            from saas.billing import grant_plan, remove_grant
+            from saas.models import User, WorkspaceMembership
+
+            user = s.scalar(select(User).where(User.email == a.email.strip().lower()))
+            ws = None if user is None else s.scalar(select(WorkspaceMembership.workspace_id).where(
+                WorkspaceMembership.user_id == user.id, WorkspaceMembership.role == "owner"))
+            if ws is None:
+                print("Refusing: no account with that email owns a workspace.", file=sys.stderr)
+                return 2
+            if a.cmd == "remove-grant":
+                print(json.dumps({"workspace": ws, "grantRemoved": remove_grant(s, platform, ws)}))
+            else:
+                try:
+                    sub = grant_plan(s, platform, ws, a.plan)
+                except ValueError as exc:
+                    print(f"Refusing: {exc}", file=sys.stderr)
+                    return 2
+                print(json.dumps({"workspace": ws, "plan": sub.plan_key, "status": sub.status}))
         elif a.cmd == "revoke-invite":
             inv = revoke_invite(s, platform, a.invite_id, None)
             print(json.dumps({"id": inv.id, "revokedAt": str(inv.revoked_at)}))
