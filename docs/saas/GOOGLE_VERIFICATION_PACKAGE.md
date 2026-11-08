@@ -35,9 +35,12 @@ Request exactly these scopes, and remove any others:
 |---|---|
 | `https://www.googleapis.com/auth/youtube.upload` | Sensitive |
 | `https://www.googleapis.com/auth/youtube.readonly` | Sensitive |
-| `https://www.googleapis.com/auth/yt-analytics.readonly` | Sensitive. **Leave it out for now.** FaceFree stops asking for it while analytics is switched off. Add it later, with its own justification, when you turn analytics on. |
+| `https://www.googleapis.com/auth/yt-analytics.readonly` | Sensitive. **Include it** if analytics is switched on (FEATURE_ANALYTICS=true) when you submit, so one review covers all three scopes. FaceFree asks for it only while analytics is on. |
 
 All of these are *sensitive*, not *restricted*, scopes, so no third-party security assessment (CASA) is required.
+
+**`yt-analytics.readonly`, justification (paste, only if analytics is on):**
+> FaceFree shows each customer how the videos on their own connected channel perform: views, watch time, average view duration, average percentage viewed and subscriber change for the last 28 days, per channel and per video (YouTube Analytics API reports, ids=channel==MINE). The numbers are refreshed about once a day and shown only to that customer's workspace. Raw report rows are deleted after 30 days; nothing is shared with third parties, used for advertising, or sent to AI providers. Disconnecting the channel, or removing access in the Google account, deletes them. It is read-only and the narrowest scope that allows these reports.
 
 **`youtube.upload`, justification (paste):**
 > FaceFree makes explainer videos for creators. After a customer watches and approves a finished video, FaceFree uploads it to the customer's own YouTube channel with the title, description, tags, audience (made-for-kids) setting, altered-content declaration and visibility or schedule the customer chose, and sets the custom thumbnail (videos.insert, thumbnails.set). Nothing is uploaded without the customer's explicit action, and existing videos are never edited or deleted. This is the narrowest scope that allows videos.insert and thumbnails.set.
@@ -86,6 +89,6 @@ In Google Auth Platform, go to **Verification center** and click **Prepare for v
 - [ ] Domain verified in Search Console (same Google account)
 - [ ] `facefree.studio` in Authorized domains
 - [ ] Updated Privacy, Terms and homepage deployed and read by you
-- [ ] Only `youtube.upload` and `youtube.readonly` listed under Data access
+- [ ] Only `youtube.upload` and `youtube.readonly` listed under Data access, plus `yt-analytics.readonly` if analytics is on
 - [ ] Demo video recorded and uploaded as Unlisted
 - [ ] Support inbox watched during the review

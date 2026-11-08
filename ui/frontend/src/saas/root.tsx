@@ -142,7 +142,7 @@ function Landing({ focus }: { focus?: string }) {
         <div className="feature"><span className="feature-icon"><ShieldCheck size={22} /></span><div><b>You stay in charge</b><p>{yt ? 'Every upload waits for your approval. Posting schedules are optional and start switched off.' : 'FaceFree never touches your YouTube account. You decide what goes up and when.'}</p></div></div></div></div></section>
 
     {yt && <section id="youtube" className="pub-section"><div className="wrap"><div className="section-head"><h2>Your YouTube channel</h2>
-      <p>Connecting YouTube is optional. If you do, FaceFree uses Google’s YouTube API only to see which channel you signed in with and to upload the videos you approve, with the title, description, thumbnail and visibility you choose. It never edits or deletes your existing videos and never shares your YouTube data. Disconnect any time in the app or in your Google account. Details are in our <Link className="text-link" to="/privacy">Privacy Policy</Link>.</p></div></div></section>}
+      <p>Connecting YouTube is optional: it lets FaceFree post your finished videos to your own channel for you, so you don’t have to download and upload them yourself. If you do, FaceFree uses Google’s YouTube API only to see which channel you signed in with and to upload the videos you approve, with the title, description, thumbnail and visibility you choose. It never edits or deletes your existing videos and never shares your YouTube data. Disconnect any time in the app or in your Google account. Details are in our <Link className="text-link" to="/privacy">Privacy Policy</Link>.</p></div></div></section>}
 
     <section id="plans" className="pub-section"><div className="wrap"><div className="section-head"><h2>Pricing</h2><p>{selling ? 'Start with one free video. Upgrade when you want more.' : 'Paid plans are coming soon. New accounts start with one free video.'}</p></div>{selling && <PlanCards />}</div></section>
 
@@ -219,7 +219,7 @@ function ResetPassword() {
 
 type LegalDoc = { title: string; updated?: string; sections: [string, string][] }
 
-const UPDATED = '7 November 2026'
+const UPDATED = '8 November 2026'
 
 function legalReady(cfg: AnyRecord | null): boolean { return !!(cfg?.legal?.operatorName && cfg?.legal?.supportEmail) }
 
@@ -246,13 +246,19 @@ Messages: support requests you send us and the emails we send you.`],
 These providers receive only the content needed to make your video. We do not send them your email address, password, payment details or any YouTube data. Narration voices and Cartoon Studio episodes are made on our own servers.`],
       ['YouTube and Google', yt ? `Connecting a YouTube channel is optional. FaceFree uses YouTube API Services. By connecting a channel you agree to the YouTube Terms of Service (https://www.youtube.com/t/terms), and Google’s Privacy Policy (https://policies.google.com/privacy) applies to Google’s handling of your data.
 
+Why you would connect it: so FaceFree can post your finished videos to your own channel for you, now or at a time you schedule, instead of you downloading and uploading them by hand.
+
 What we access: with your permission, FaceFree reads which channel you signed in with and uploads the videos you approve, with the title, description, thumbnail, audience and visibility you choose. We also read the status of those uploads. FaceFree never edits or deletes videos already on your channel and never reads anyone else’s channel.
 
-What we store: your channel’s id, name, handle and profile-picture link, an encrypted access token, and the ids and status of the videos we uploaded for you. Analytics are shown only if that feature is switched on and you allow it; analytics data is deleted after 30 days.
+What we store and why: your channel’s id, name, handle and profile-picture link (to show you which channel is connected and to check before every upload that it is still the same channel, so a video never goes to the wrong one); a refresh token from Google (so FaceFree can post the videos you approve without asking you to sign in to Google each time); and the YouTube ids and status of the videos we uploaded for you (to show you the result and never post the same video twice). If analytics is switched on and you allow it, we also store your channel’s view and watch-time numbers to show them to you; these are deleted after 30 days.
+
+How the token is protected: the refresh token is encrypted before it is saved, with a key kept outside the database. It is used only on our servers and is never sent to your browser, shown to anyone or shared.
 
 Who sees it: only the members of your FaceFree workspace. We do not share YouTube data with anyone, do not use it for advertising and do not send it to AI providers.
 
-Removing access: disconnect the channel in FaceFree (Channels → Disconnect). We then revoke the token at Google and delete it and any analytics for that channel. You can also remove FaceFree at any time from your Google account at https://myaccount.google.com/permissions. We check stored tokens at least weekly and delete any that you removed there.
+How long we keep it: while the channel stays connected. When you disconnect it, remove FaceFree in your Google account, or delete your workspace (after its 7-day grace period), the token and any analytics for that channel are deleted. Videos already on YouTube are never changed.
+
+Removing access: disconnect the channel in FaceFree (Channels → Disconnect). We then revoke the token at Google, delete it and any analytics for that channel, and cancel uploads that have not started yet. You can also remove FaceFree at any time from your Google account at https://myaccount.google.com/permissions. We check stored tokens at least weekly and delete any that you removed there.
 
 FaceFree’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy (https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.`
         : 'FaceFree does not connect to your YouTube or Google account. You download your videos and upload them yourself, so we never receive any YouTube data.'],
