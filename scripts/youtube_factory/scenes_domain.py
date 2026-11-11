@@ -11,7 +11,7 @@ import math
 from typing import Any
 
 from .gfx import AMBER, BLUE, CYAN, DIM, GREEN, INK, MUTED, PANEL, STEEL, Canvas, mix, ramp, rgba
-from .layout import Rect, fit_text
+from .layout import Rect, fit_label as fit_text
 from .scenes_generic import Comparison, DataScene, Flow, draw_icon
 from .scenes_v2 import CamKey
 

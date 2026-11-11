@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -167,6 +168,22 @@ def fit_text(
         if fits or size <= min_size:
             return FittedText(lines, fnt, size, line_height, widest, height, fits)
         size -= 2
+
+
+def fit_label(text: str, **kwargs: Any) -> FittedText:
+    """fit_text for on-stage labels: when even the smallest size does not fit, drop trailing words and end with an ellipsis
+    instead of overflowing. Only text that would otherwise fail layout QC changes (2026-11-10: a full sentence as a diagram
+    label blocked a whole video). The narration still carries the full statement."""
+    fitted = fit_text(text, **kwargs)
+    if fitted.fits:
+        return fitted
+    words = text.split()
+    while len(words) > 1:
+        words.pop()
+        fitted = fit_text(" ".join(words).rstrip(",;:—–-") + "…", **kwargs)
+        if fitted.fits:
+            return fitted
+    return fitted
 
 
 @dataclass

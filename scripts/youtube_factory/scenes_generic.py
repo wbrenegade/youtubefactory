@@ -17,7 +17,7 @@ from .gfx import (
     crystal_icon, gauge, key_icon, magnifier_icon, mix, partial_polyline, pulse, ramp,
     relay_icon, rgba, snowflake,
 )
-from .layout import Rect, fit_text
+from .layout import Rect, fit_label, fit_text
 from .scenes_v2 import CamKey, StageScene
 
 TONES = {"bad": RED, "warn": AMBER, "good": GREEN, "info": CYAN, "neutral": BLUE}
@@ -121,7 +121,7 @@ class BulletList(DataScene):
         text_w = self.W - 2 * margin - 150
         if self.scene.get("safe_text"):  # Phase 8.4 (generic): fit inside the row even while the row slides in by up to SLIDE px
             text_w = (self.W - 2 * margin) - self.TEXT_X - self.SLIDE - self.SAFE_INSET
-        self.fits = [fit_text(str(it.get("text", "")), family="display", max_width=text_w, max_height=row_h - 24, max_size=40, min_size=26, max_lines=2, variation="SemiBold") for it in self.items]
+        self.fits = [fit_label(str(it.get("text", "")), family="display", max_width=text_w, max_height=row_h - 24, max_size=40, min_size=26, max_lines=2, variation="SemiBold") for it in self.items]
 
     def draw_dynamic(self, c: Canvas, t: float) -> None:
         for i, (item, row, fitted) in enumerate(zip(self.items, self.rows, self.fits)):
@@ -150,11 +150,11 @@ class Comparison(DataScene):
         gap, margin = 34, 40
         col_w = (self.W - 2 * margin - gap) / 2
         self.cols = [self.keep(f"col{i}", Rect(margin + i * (col_w + gap), margin, margin + i * (col_w + gap) + col_w, self.H - margin), "cols") for i in range(2)]
-        self.titles = [fit_text(str(s.get("title", "")).upper(), family="display", max_width=col_w - 60, max_height=60, max_size=36, min_size=24, max_lines=1) for s in self.sides]
+        self.titles = [fit_label(str(s.get("title", "")).upper(), family="display", max_width=col_w - 60, max_height=60, max_size=36, min_size=24, max_lines=1) for s in self.sides]
         self.items = [list(s.get("items", []))[:4] for s in self.sides]
         rows = max(1, max(len(x) for x in self.items))
         self.row_h = min(120.0, (self.H - 2 * margin - 120) / rows)
-        self.item_fits = [[fit_text(str(it.get("text", it) if isinstance(it, dict) else it), family="body_semibold", max_width=col_w - 110, max_height=self.row_h - 16, max_size=32, min_size=22, max_lines=2, variation="Regular", leading=0.98) for it in col] for col in self.items]
+        self.item_fits = [[fit_label(str(it.get("text", it) if isinstance(it, dict) else it), family="body_semibold", max_width=col_w - 110, max_height=self.row_h - 16, max_size=32, min_size=22, max_lines=2, variation="Regular", leading=0.98) for it in col] for col in self.items]
         flat = [it if isinstance(it, dict) else {"text": it} for it in self.items[0] + self.items[1]]
         times = self.reveal_times([{"cue": ""}] * 0 + flat)
         self.times = [times[: len(self.items[0])], times[len(self.items[0]):]]
@@ -273,7 +273,7 @@ class Flow(DataScene):
         w = self.W * 0.78
         self.boxes = [self.keep(f"node{i}", Rect((self.W - w) / 2, top + i * (node_h + gap), (self.W + w) / 2, top + i * (node_h + gap) + node_h), "flow") for i in range(n)]
         self.times = self.reveal_times(self.nodes)
-        self.fits = [fit_text(str(nd.get("text", "")), family="display", max_width=w - 70, max_height=node_h - 20, max_size=36, min_size=22, max_lines=2, variation="SemiBold") for nd in self.nodes]
+        self.fits = [fit_label(str(nd.get("text", "")), family="display", max_width=w - 70, max_height=node_h - 20, max_size=36, min_size=22, max_lines=2, variation="SemiBold") for nd in self.nodes]
 
     def draw_dynamic(self, c: Canvas, t: float) -> None:
         for i, (box, fitted, node) in enumerate(zip(self.boxes, self.fits, self.nodes)):

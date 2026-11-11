@@ -219,6 +219,17 @@ class QuestionTests(unittest.TestCase):
         self.assertTrue(P.quote_support("Paper clips are bent from steel wire by machines.", "Paperclips are bent from steel wire by machines.", ["paperclips"])["ok"])
         self.assertFalse(P.quote_support("Paperclips are made of copper.", quote, ["paperclips"])["ok"])
 
+    def test_long_stage_label_is_shortened_not_overflowing(self):
+        """2026-11-10: a full sentence as a diagram label failed layout QC and blocked the whole paperclip video."""
+        from scripts.youtube_factory.layout import fit_label, fit_text
+        text = "The steel-wire forming sequence does not change much between manufacturers because the clip shape is standardized."
+        kw = dict(family="body_semibold", max_width=206, max_height=67, max_size=28, min_size=16, max_lines=3, variation="Regular", leading=0.98)
+        self.assertFalse(fit_text(text, **kw).fits)
+        short = fit_label(text, **kw)
+        self.assertTrue(short.fits)
+        self.assertTrue(short.lines[-1].endswith("…"))
+        self.assertEqual(fit_label("Steel wire", **kw).lines, ["Steel wire"])   # labels that fit are untouched
+
     def test_no_malformed_intents(self):
         for idea, pid in ((WIFI, "technology"), ("Why is the sky blue?", "science"), ("How does credit utilization work?", "personal_finance"),
                           ("Why did the Roman Empire fall?", "history"), ("Why do cats purr?", "general_education")):
