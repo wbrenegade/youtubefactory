@@ -14,7 +14,7 @@ x-hardened: &hardened
   cap_drop: [ "ALL" ]
   security_opt: [ "no-new-privileges:true" ]
   user: "10001:10001"
-  restart: unless-stopped
+  restart: always                                       # come back after any Docker or server restart, even if someone stopped the stack by hand (2026-11-08 outage)
 
 x-app: &app
   <<: *hardened
@@ -77,7 +77,7 @@ services:
     mem_limit: 768m
     shm_size: 128m
     healthcheck: { test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ], interval: 5s, timeout: 3s, retries: 20 }
-    restart: unless-stopped
+    restart: always
 
   backup:                                             # database dump every 6 h, last 28 kept (copy them off the server too: see README)
     image: postgres:16-alpine
@@ -88,7 +88,7 @@ services:
     depends_on: { db: { condition: service_healthy } }
     security_opt: [ "no-new-privileges:true" ]
     mem_limit: 256m
-    restart: unless-stopped
+    restart: always
 
   s3:                                                 # SeaweedFS S3: private bucket, the app identity only, anonymous denied
     image: chrislusf/seaweedfs:3.80
@@ -98,7 +98,7 @@ services:
     networks: [ internal ]
     security_opt: [ "no-new-privileges:true" ]
     mem_limit: 768m
-    restart: unless-stopped
+    restart: always
 
   egress-proxy:                                       # web + scheduler: named services only
     image: python:3.13-slim-bookworm
@@ -112,7 +112,7 @@ services:
     security_opt: [ "no-new-privileges:true" ]
     user: "65534:65534"
     mem_limit: 128m
-    restart: unless-stopped
+    restart: always
 
   egress-research:                                    # worker: AI providers, stock media and research sources (any PUBLIC host, 443 only)
     image: python:3.13-slim-bookworm
@@ -125,7 +125,7 @@ services:
     security_opt: [ "no-new-privileges:true" ]
     user: "65534:65534"
     mem_limit: 128m
-    restart: unless-stopped
+    restart: always
 
   edge:                                               # automatic HTTPS (Let's Encrypt) + real client IP
     image: caddy:2.8.4-alpine
@@ -140,7 +140,7 @@ services:
     cap_add: [ "NET_BIND_SERVICE" ]
     security_opt: [ "no-new-privileges:true" ]
     mem_limit: 256m
-    restart: unless-stopped
+    restart: always
 
 networks:
   internal:

@@ -46,7 +46,8 @@ def _third_person(verb: str) -> str:
 
 PAST = {"fall": "fell", "go": "went", "get": "got", "run": "ran", "become": "became", "make": "made", "break": "broke", "grow": "grew", "lose": "lost",
         "rise": "rose", "sink": "sank", "freeze": "froze", "fly": "flew", "begin": "began", "do": "did", "have": "had", "be": "was", "feel": "felt",
-        "keep": "kept", "mean": "meant", "show": "showed", "burn": "burned", "win": "won", "take": "took", "come": "came", "give": "gave", "fight": "fought"}
+        "keep": "kept", "mean": "meant", "build": "built", "find": "found", "think": "thought", "bring": "brought", "send": "sent",
+        "make": "made", "write": "wrote", "teach": "taught", "catch": "caught", "spread": "spread", "hold": "held", "show": "showed", "burn": "burned", "win": "won", "take": "took", "come": "came", "give": "gave", "fight": "fought"}
 
 
 def _past(verb: str) -> str:
@@ -109,6 +110,30 @@ def _split_subject(rest: str) -> tuple[str, str, str]:
     return rest, "", ""
 
 
+HOW_VERBS = VERBS | {"build", "save", "learn", "find", "choose", "pick", "write", "read", "train", "cook", "store", "clean", "fix", "repair",
+                     "prevent", "protect", "reduce", "avoid", "invest", "pay", "earn", "measure", "detect", "communicate", "navigate", "survive",
+                     "sleep", "breathe", "eat", "digest", "see", "hear", "know", "tell", "form", "create", "produce", "make", "keep", "spread",
+                     "fight", "heal", "remember", "predict", "travel", "migrate", "hunt", "talk", "think", "work", "start", "get", "improve"}
+PARTICIPLES = {"made", "built", "done", "grown", "known", "taken", "given", "found", "held", "sold", "written", "kept", "brought", "taught",
+               "chosen", "drawn", "worn", "born", "seen", "spread", "set", "put", "cut", "run", "shown", "thrown", "frozen", "broken", "spun"}
+
+
+def _split_how(rest: str, aux: str) -> tuple[str, str, str]:
+    """Subject / verb / tail for "How <aux> ...". After is/are/was/were the verb is a participle or -ing form ("paperclips made",
+    "AI changing jobs"); after do/does/did/can/... it is the first known verb ("the Romans build roads", "I save money").
+    Falls back to _split_subject when nothing looks like a verb."""
+    words = rest.split()
+    for i, w in enumerate(words[1:], start=1):
+        lw = w.lower()
+        if aux in ("is", "are", "was", "were"):
+            hit = lw in PARTICIPLES or lw in HOW_VERBS or re.fullmatch(r"[a-z-]{3,}(ed|ing)", lw) is not None
+        else:
+            hit = lw in HOW_VERBS
+        if hit:
+            return " ".join(words[:i]), w, " ".join(words[i + 1:])
+    return _split_subject(rest)
+
+
 POSSESSIVE = re.compile(r"(?i)^(my|your|our)\s+")
 
 
@@ -160,10 +185,15 @@ def parse_idea(idea: str) -> dict[str, str]:
         subject = m.group(1)
         return {"form": "how_work", "subject": subject, "clause": f"{subject} works", "topic": f"how {subject} works",
                 "what_is_it": f"What is {subject}, in plain terms?", "why_it_happens": f"How does {subject} work: what is the mechanism behind it?"}
-    m = re.match(rf"(?i)^how\s+{AUX}\s+(.+)$", text)
-    if m:  # "How do vaccines train the immune system?"
-        subject, verb, tail = _split_subject(m.group(1))
-        clause = " ".join(x for x in (subject, verb, tail) if x)
+    m = re.match(rf"(?i)^how\s+({AUX})\s+(.+)$", text)
+    if m:  # "How do vaccines train the immune system?" / "How are paperclips made?" / "How does a fridge keep food cold?"
+        aux = m.group(1).lower()
+        subject, verb, tail = _split_how(m.group(2), aux)
+        if aux in ("do", "does", "did"):   # do-support disappears in the statement: "a fridge keeps food cold", "the Romans built roads"
+            verb_phrase = _conjugate(aux, verb)
+        else:                               # be / modal / have stays: "paperclips are made", "I can save money", "AI is changing jobs"
+            verb_phrase = " ".join(x for x in (aux, verb) if x)
+        clause = " ".join(x for x in (subject, verb_phrase, tail) if x)
         return {"form": "how", "subject": subject, "clause": clause, "topic": f"how {clause}",
                 "what_is_it": f"What is involved when {clause}?", "why_it_happens": f"What is the mechanism by which {clause}?"}
     m = re.match(r"(?i)^what\s+(?:is|are)\s+(.+)$", text)

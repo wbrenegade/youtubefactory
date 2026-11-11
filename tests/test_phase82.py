@@ -192,6 +192,23 @@ class QuestionTests(unittest.TestCase):
         for idea, expected in cases.items():
             self.assertEqual(parse_idea(idea)["what_is_it"], expected, idea)
 
+    def test_how_questions_keep_their_auxiliary(self):
+        """2026-11-10: "How are paperclips made?" became "paperclips made", research searched nonsense and verified 0 claims."""
+        cases = {
+            "How are paperclips made?": "paperclips are made",
+            "How is cheese made from milk?": "cheese is made from milk",
+            "How was the Great Wall built?": "the Great Wall was built",
+            "How is AI changing jobs?": "AI is changing jobs",
+            "How can I save money on groceries?": "I can save money on groceries",
+            "How does a fridge keep food cold?": "a fridge keeps food cold",
+            "How did the Romans build roads?": "the Romans built roads",
+            "How do vaccines train the immune system?": "vaccines train the immune system",
+            "How do bees make honey?": "bees make honey",
+        }
+        for idea, expected in cases.items():
+            self.assertEqual(parse_idea(idea)["clause"], expected, idea)
+        self.assertEqual(parse_idea("How are paperclips made?")["what_is_it"], "What is involved when paperclips are made?")
+
     def test_no_malformed_intents(self):
         for idea, pid in ((WIFI, "technology"), ("Why is the sky blue?", "science"), ("How does credit utilization work?", "personal_finance"),
                           ("Why did the Roman Empire fall?", "history"), ("Why do cats purr?", "general_education")):
