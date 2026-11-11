@@ -59,9 +59,18 @@ def idea_terms(idea: str) -> list[str]:
     return out
 
 
+def compound_splits(term: str) -> list[str]:
+    """'paperclip' -> ['pap erclip', ..., 'paper clip', ...]: a closed compound may be written open ("paper clip") in sources.
+    Only for one long word; split points leave at least 3 letters on each side. Nonsense splits simply never match."""
+    t = term.lower()
+    if not re.fullmatch(r"[a-z]{7,}", t):
+        return []
+    return [f"{t[:i]} {t[i:]}" for i in range(3, len(t) - 2)]
+
+
 def _term_re(term: str) -> re.Pattern[str]:
-    t = re.escape(term.lower()).replace(r"\ ", r"[\s-]+").replace(r"\-", r"[\s-]?")
-    return re.compile(r"(?<![a-z0-9])" + t + r"(?:s|es|ed|ing|er|ers)?(?![a-z0-9])", re.I)
+    alts = [re.escape(x).replace(r"\ ", r"[\s-]+").replace(r"\-", r"[\s-]?") for x in [term.lower(), *compound_splits(term)]]
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(alts) + r")(?:s|es|ed|ing|er|ers)?(?![a-z0-9])", re.I)
 
 
 def topic_concepts(idea: str, profile: dict[str, Any]) -> list[dict[str, Any]]:
@@ -135,4 +144,8 @@ def assess_relevance(text: str, *, title: str, url: str, idea: str, profile: dic
 
 def relevance_terms(idea: str, profile: dict[str, Any]) -> list[str]:
     """Terms used to rank excerpts of long documents (all topic-concept variants)."""
-    return sorted({t for c in topic_concepts(idea, profile) for t in c["terms"]})
+    terms = {t for c in topic_concepts(idea, profile) for t in c["terms"]}
+    for t in list(terms):  # plain substring counting downstream: add "paper clip" / "paper-clip" for "paperclip"
+        for s in compound_splits(t):
+            terms |= {s, s.replace(" ", "-")}
+    return sorted(terms)

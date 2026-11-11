@@ -209,6 +209,16 @@ class QuestionTests(unittest.TestCase):
             self.assertEqual(parse_idea(idea)["clause"], expected, idea)
         self.assertEqual(parse_idea("How are paperclips made?")["what_is_it"], "What is involved when paperclips are made?")
 
+    def test_open_and_closed_compounds_match(self):
+        """2026-11-10: sources say "paper clip", the topic says "paperclips": no source looked relevant and every claim was rejected."""
+        from scripts.youtube_factory.phase5 import relevance as R
+        self.assertEqual(R._count(["paperclip"], "The paper clip, two paper-clips and Paperclips."), 3)
+        self.assertIn("paper clip", R.relevance_terms("How are paperclips made?", {}))
+        quote = "Paper clips are bent from steel wire by machines."
+        self.assertTrue(P.quote_support("Paperclips are bent from steel wire by machines.", quote, ["paperclips"])["ok"])
+        self.assertTrue(P.quote_support("Paper clips are bent from steel wire by machines.", "Paperclips are bent from steel wire by machines.", ["paperclips"])["ok"])
+        self.assertFalse(P.quote_support("Paperclips are made of copper.", quote, ["paperclips"])["ok"])
+
     def test_no_malformed_intents(self):
         for idea, pid in ((WIFI, "technology"), ("Why is the sky blue?", "science"), ("How does credit utilization work?", "personal_finance"),
                           ("Why did the Roman Empire fall?", "history"), ("Why do cats purr?", "general_education")):

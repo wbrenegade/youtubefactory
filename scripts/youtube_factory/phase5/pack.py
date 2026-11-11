@@ -165,9 +165,23 @@ def _expand(terms: set[str]) -> set[str]:
     return out
 
 
+def _compound_terms(quote: str, claim: str) -> set[str]:
+    """Open vs closed compounds count as the same word: a quote's "paper clips" supports a claim's "paperclips", and a
+    quote's "paperclips" supports a claim's "paper clips" (2026-11-10: every paperclip claim was rejected as adding a subject term)."""
+    def words(t: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+", t.lower().replace("’", "'"))
+    qw, cw = words(quote), words(claim)
+    out = {_stem(a + b) for a, b in zip(qw, qw[1:]) if len(a) > 2 and len(b) > 2}
+    qstems = {_stem(w) for w in qw}
+    for a, b in zip(cw, cw[1:]):
+        if len(a) > 2 and len(b) > 2 and _stem(a + b) in qstems:
+            out |= {_stem(a), _stem(b)}
+    return out
+
+
 def quote_support(claim: str, quote: str, subject_terms: list[str] | None = None) -> dict[str, Any]:
     """The claim must be carried by its quote: enough shared content terms, few terms the quote lacks, same polarity, no new codes."""
-    ct, qt = content_terms(claim), _expand(content_terms(quote))
+    ct, qt = content_terms(claim), _expand(content_terms(quote)) | _compound_terms(quote, claim)
     overlap = len(ct & qt) / len(ct) if ct else 0.0
     added_terms = sorted(ct - qt)
     neg_mismatch = bool(NEG_RE.search(claim)) and not NEG_RE.search(quote)
