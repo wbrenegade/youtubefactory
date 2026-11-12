@@ -548,6 +548,11 @@
     "min_select_score": 0.6,
     "top_tags_for_relevance": 4,
     "top_tags_note": "Pixabay orders tags by relevance; subjects and topic context must appear in the title or the first tags (a city panorama tagged '..., ferris wheel, ..., cars' is not a brake image).",
+    "topic_exempt": {
+      "PRODUCT_SHOWCAR": ["sports car", "sports cars", "supercar", "supercars", "hypercar", "hypercars", "exotic car", "exotic cars", "production car", "production cars", "fastest car", "fastest cars", "top speed", "concept car", "luxury car", "luxury cars", "car show", "auto show", "motor show"],
+      "MODIFIED_RACING_PART": ["racing", "race car", "race cars", "racecar", "motorsport", "rally", "drift", "drifting", "top speed", "fastest car", "fastest cars", "production car", "track day", "tuning", "tuned"]
+    },
+    "topic_exempt_note": "Show-car and racing flags protect repair videos. When the video's own title or narration is about these subjects, the pictures are on topic and are not flagged.",
     "flagged_min_score": 0.75,
     "flagged_min_score_flags": [
       "PROMINENT_LOGO",

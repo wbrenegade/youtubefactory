@@ -112,6 +112,18 @@ GENERIC_REVIEW = (
 )
 
 
+# 2026-11-11: generic videos read like a fact sheet. Viewers decide in the first seconds; these rules change how facts are told, never
+# which facts may be told (every sentence still needs its verified claim).
+STORY_RULES = (
+    "Write for a viewer who will click away if bored. The first two sentences of the hook must grab attention with the most surprising "
+    "verified fact or the central question and why it matters; never open with a greeting, 'In this video', or a dictionary definition. "
+    "The hook may promise the payoff that comes later, but must not give everything away up front. Use short spoken sentences, active voice, "
+    "and 'you' where natural; vary sentence length. Make numbers vivid by setting them beside other verified numbers, never by inventing "
+    "comparisons. End each section with a reason to keep watching. Finish on the payoff and one memorable closing line, with no "
+    "request to like or subscribe."
+)
+
+
 def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
     """Writer context for a domain profile. Automotive (and no profile) keep the original prompts."""
     if not profile or profile.get("script", {}).get("legacy_prompts"):
@@ -124,7 +136,8 @@ def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
         f"You are {sc['persona']}. Accuracy is the top priority. You may ONLY state facts, numbers, dates, procedures, safety reasons and "
         "explanations that are directly supported by the verified evidence claims provided (each has an exact source quote). If evidence is missing, "
         "say less, or report it as missing evidence. Never invent numbers, dates, procedures, safety explanations or causes. "
-        f"Never present {label} evidence as universal. {sc.get('writer_rules', '')} Tone: {sc.get('tone', 'clear and careful')}. Output JSON only."
+        f"Never present {label} evidence as universal. {sc.get('writer_rules', '')} Tone: {sc.get('tone', 'clear and careful')}. "
+        f"{STORY_RULES} Output JSON only."
     )
     review_system = (
         f"You are a {sc.get('reviewer', 'skeptical senior fact-checker')}. Your job is to find every factual error, unsupported statement and misleading "
@@ -140,6 +153,8 @@ def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
         technical_kinds=("explanation", "cause", "evidence", "steps", "safety", "caveat", "misconception"),
         plan_rules=("first section hook, last section ending. Organize the middle sections around the research questions the evidence answers: "
                     "one 'explanation' or 'cause' section per major explanation the evidence supports, plus caveats and what NOT to conclude where the evidence supports them.\n"
+                    "Order the middle like a story that builds toward the strongest payoff (the answer, the record, the twist), not like a list; "
+                    "keep caveat and misconception sections short.\n"
                     f"Keep {label} facts in context; set procedure_context to \"none\"."),
         write_procedure_rule='Set every sentence\'s procedure to "none".',
         excluded_example=f"e.g. promotional, {label}, off-topic",

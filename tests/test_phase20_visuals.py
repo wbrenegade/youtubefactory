@@ -127,6 +127,42 @@ class DirectorTests(unittest.TestCase):
         self.assertTrue(validate({"scenes": [{"scene_id": "scene_001", "subject": "", "queries": []}]}, ["scene_001", "scene_009"]))
         self.assertEqual(s1["subject_aliases"], {"data center servers": ["data center servers", "server racks", "data center"]})
 
+    def test_off_topic_vocabulary_scenes_are_directed_and_lose_repair_cues(self) -> None:
+        """2026-11-11: "fastest production car" matched the brake-repair vocabulary (torque -> lug nuts) and got no pictures."""
+        from types import SimpleNamespace
+
+        from scripts.youtube_factory.phase3.project import Project
+        from scripts.youtube_factory.visuals.director import direct, needs_direction
+
+        car = {"scene_id": "scene_001", "narration": "Its engine makes 1,600 lb-ft of torque.", "subject_source": "scene narration", "subjects": ["lug nut"],
+               "allow_text_only": False, "purpose": "process", "must_not_show": [], "evidence_sensitive": False, "search_queries": ["torque wrench lug nuts"],
+               "action_cues": ["lug_torque"], "action_prefer": ["lug nut"], "action_primary_prefer": ["lug nut"], "visual_goal": "tightening wheel lug nuts",
+               "visual_goal_query": "torque wrench lug nuts car wheel"}
+        self.assertTrue(needs_direction(car, "What is the fastest production car?"))
+        self.assertFalse(needs_direction({**car, "subjects": ["brake rotor"]}, "Why do brake rotors warp?"))
+        llm = self.FakeLLM({"scenes": [{"scene_id": "scene_001", "subject": "hypercar engine", "queries": ["hypercar engine", "supercar engine bay"],
+                                        "image_idea": "A hypercar's exposed engine bay."}]})
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Project(Path(tmp), "p")
+            project.dir.mkdir(parents=True)
+            project.write("topic.json", {"question": "What is the fastest production car?"})
+            plan = {"scenes": [car]}
+            self.assertEqual(direct(SimpleNamespace(root=Path(tmp)), project, plan, client=llm)["directed"], ["scene_001"])
+        self.assertEqual(car["search_queries"], ["hypercar engine", "supercar engine bay"])
+        self.assertEqual((car["action_prefer"], car["visual_goal_query"]), ([], ""))
+        self.assertEqual(car["visual_goal"], "A hypercar's exposed engine bay.")
+
+    def test_supercar_photos_are_on_topic_in_a_supercar_video(self) -> None:
+        from scripts.youtube_factory.visuals.models import load_policy
+        from scripts.youtube_factory.visuals.selector import curation_flags
+
+        policy = load_policy(Path(__file__).resolve().parents[1])
+        tags = "ferrari sports car supercar racing"
+        self.assertEqual(set(curation_flags(tags, "", policy)), {"PROMINENT_BRAND", "PRODUCT_SHOWCAR", "MODIFIED_RACING_PART"})  # a brake video
+        video = "The fastest production car ever sold. Ferrari and others chased its top speed."
+        self.assertEqual(curation_flags(tags, "", policy, video_text=video), [])
+        self.assertIn("PROMINENT_BRAND", curation_flags("porsche car", "", policy, video_text=video))  # a brand the video never names
+
     def test_only_queries_sharing_a_subject_word_vouch_for_relevance(self) -> None:
         """Production: "stone transport river" stood in for "nile cargo boat" and a Massachusetts stone bridge scored relevance 1.0."""
         from scripts.youtube_factory.visuals.director import anchored

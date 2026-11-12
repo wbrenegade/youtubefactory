@@ -21,7 +21,8 @@ MAX_COST_USD = 0.10
 
 SYSTEM = """You are the visual director for a narrated explainer video. For each scene, choose ONE concrete thing a camera could film or a
 stock photo site would have, that fits what the narrator is saying. Prefer real, photographable subjects (people working, devices,
-places, objects, nature) over abstract words. Never invent facts, statistics, brands, logos, real named people or on-screen text.
+places, objects, nature) over abstract words. Never invent facts, statistics, brands, logos, real named people or on-screen text. A product, vehicle or place the narrator names
+may be searched by that name (a video about a named car should show that car).
 Return JSON only."""
 
 PROMPT = """Topic: {topic}
@@ -38,8 +39,19 @@ Scenes:
 Return {{"scenes": [...]}} with one entry per scene, in order."""
 
 
-def needs_direction(scene: dict[str, Any]) -> bool:
-    return scene.get("subject_source") != "scene narration" and not scene.get("allow_text_only")
+def needs_direction(scene: dict[str, Any], topic_text: str = "") -> bool:
+    """Scenes with no profile-vocabulary subject, and scenes whose vocabulary subject is off-topic for this video: the automotive
+    vocabulary is a brake-repair one, so in "what is the fastest production car" a line about engine torque became "torque wrench
+    lug nuts" (2026-11-11: that video got no pictures). A vocabulary subject that shares a word with the topic stays as planned."""
+    if scene.get("allow_text_only"):
+        return False
+    if scene.get("subject_source") != "scene narration":
+        return True
+    if not topic_text:
+        return False
+    topic_words = {_stem(w) for w in re.findall(r"[a-z0-9]+", topic_text.lower()) if len(w) > 2 and w not in DESCRIPTIVE}
+    subject_words = {_stem(w) for x in scene.get("subjects") or [] for w in re.findall(r"[a-z0-9]+", str(x).lower()) if len(w) > 2}
+    return bool(subject_words) and not (subject_words & topic_words)
 
 
 def _words(q: str) -> str:
@@ -83,10 +95,11 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
     from ..core.profiles import load_profile
     from ..phase3.llm import LLMClient, RunBudget
 
-    todo = [s for s in plan["scenes"] if needs_direction(s)]
+    topic = project.read("topic.json") or {}
+    topic_text = " ".join(str(topic.get(k) or "") for k in ("title", "idea", "question"))
+    todo = [s for s in plan["scenes"] if needs_direction(s, topic_text)]
     if not todo:
         return {"directed": [], "usd": 0.0}
-    topic = project.read("topic.json") or {}
     profile = load_profile(settings.root, topic["domain"]) if topic.get("domain") else None
     style = profile_visuals(profile).get("style", DEFAULT_STYLE)
     run_budget = RunBudget(cap_usd=MAX_COST_USD)
@@ -108,8 +121,9 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
         subject = _words(e["subject"])
         queries = list(dict.fromkeys(q for q in (_words(str(x)) for x in e["queries"]) if q))[:3]
         idea = str(e.get("image_idea") or "").strip()
-        if idea and not s.get("visual_goal"):  # the AI planner skips scenes with no goal; without this no generic topic ever got an AI image
-            s["visual_goal"] = idea[:200]
+        if idea and (not s.get("visual_goal") or s.get("action_cues")):  # the AI planner skips scenes with no goal; without this no generic topic
+            s["visual_goal"] = idea[:200]                               # ever got an AI image. A profile action cue (brake job) no longer applies.
+        s.update(action_cues=[], action_prefer=[], action_primary_prefer=[], visual_goal_query="")
         s.update(subjects=[subject], subject_source=DIRECTED_SOURCE, subject_kinds={subject: "subject"},
                  subject_aliases={subject: list(dict.fromkeys([subject, *(q for q in queries if anchored(q, subject))]))}, search_queries=queries,
                  visual_concepts=[f"{subject} ({s['purpose'].replace('_', ' ')})"], image_idea=str(e.get("image_idea") or "")[:300],

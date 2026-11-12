@@ -24,12 +24,14 @@ GENERIC = {"car", "cars", "close", "detail", "everyday", "side", "inspection", "
            "vehicles", "garage", "repair", "workshop", "shop", "the", "and", "driver", "hands", "hand", "measuring"}  # never sufficient relevance on their own
 
 
-def brand_flags(text: str, policy: dict[str, Any]) -> list[str]:
+def brand_flags(text: str, policy: dict[str, Any], video_text: str = "") -> list[str]:
+    """A brand named in the video itself (a Ferrari in a video about Ferraris) is the subject, not a prominent-brand risk."""
     bf = policy.get("brand_filter") or {}
-    low = text.lower()
-    has = lambda terms: any(re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", low) for t in terms)  # noqa: E731
+    low, vid = text.lower(), video_text.lower()
+    hit = lambda term, s: re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", s)  # noqa: E731
+    has = lambda terms: any(hit(t, low) for t in terms)  # noqa: E731
     flags = []
-    if has(bf.get("brands", [])):
+    if any(hit(t, low) and not hit(t, vid) for t in bf.get("brands", [])):
         flags.append("PROMINENT_BRAND")
     if has(bf.get("logo_terms", [])):
         flags.append("PROMINENT_LOGO")
@@ -80,22 +82,27 @@ def _full_phrase(phrase: str, words: set[str]) -> bool:
     return bool(need) and need <= words
 
 
-def curation_flags(text: str, narration: str, policy: dict[str, Any], info: dict[str, Any] | None = None) -> list[str]:
+def curation_flags(text: str, narration: str, policy: dict[str, Any], info: dict[str, Any] | None = None, *, video_text: str = "") -> list[str]:
     """Review flags that rank an asset down (never prove anything): brand/logo/endorsement, show-car, era, modified/racing parts,
-    condition words (unless the scene narration states them) and a crude rust-colour hint."""
+    condition words (unless the scene narration states them) and a crude rust-colour hint. Show-car and racing flags are for
+    repair videos (a supercar is the wrong picture of a brake job); when the video itself is about supercars, speed records or
+    racing (curation.topic_exempt), those pictures are the subject and are not flagged (2026-11-11: a fastest-production-car
+    video lost every car photo)."""
     cur = policy.get("curation") or {}
-    low, nar = text.lower(), narration.lower()
+    low, nar, vid = text.lower(), narration.lower(), video_text.lower()
 
-    def has(terms):
-        return next((t for t in terms if re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", low)), None)
+    def has(terms, where=None):
+        where = low if where is None else where
+        return next((t for t in terms if re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", where)), None)
 
-    flags = brand_flags(text, policy)
-    if has(cur.get("showcar_terms", [])):
+    exempt = {flag: bool(vid and has(terms, vid)) for flag, terms in (cur.get("topic_exempt") or {}).items()}
+    flags = brand_flags(text, policy, video_text)
+    if has(cur.get("showcar_terms", [])) and not exempt.get("PRODUCT_SHOWCAR"):
         flags.append("PRODUCT_SHOWCAR")
     era = has(cur.get("era_terms", []))
     if era and not re.search(r"(?<![a-z])" + re.escape(era) + r"(?![a-z])", nar):
         flags.append("ERA_MISMATCH")
-    if has(cur.get("modified_terms", [])):
+    if has(cur.get("modified_terms", [])) and not exempt.get("MODIFIED_RACING_PART"):
         flags.append("MODIFIED_RACING_PART")
     for flag, terms in (cur.get("condition_warn_terms") or {}).items():
         t = has(terms)
@@ -183,7 +190,7 @@ def score(c: Candidate, rights: dict[str, Any], info: dict[str, Any] | None, sce
         dur_fit = min(1.0, c.duration / max(1.0, scene["duration"]))
         if dur_fit < 0.6:
             notes.append(f"clip {c.duration:.1f}s is shorter than the scene ({scene['duration']:.1f}s); would need a recorded loop")
-    flags = curation_flags(text, scene.get("narration", ""), policy, info)
+    flags = curation_flags(text, scene.get("narration", ""), policy, info, video_text=scene.get("_video_text", ""))
     cur = policy.get("curation") or {}
     pens = cur.get("penalties") or {}
     rep = cur.get("repetition") or {}

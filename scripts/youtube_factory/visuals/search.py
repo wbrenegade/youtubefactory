@@ -121,8 +121,11 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
     prior = read_json(vdir / "selection_report.json") or {}
     prior_queries = {x["scene_id"]: list(x.get("queries") or []) + ([x["refined_query"]] if x.get("refined_query") and "(" not in x["refined_query"] else [])
                      for x in prior.get("scenes", [])}
+    # the whole video's subject: a show car, a race car or a brand is the subject of a video about supercars, not a mismatch
+    video_text = " ".join([str((project.read("topic.json") or {}).get("title") or ""), *(str(x.get("narration") or "") for x in plan["scenes"])])
     for s in plan["scenes"]:
         s["_top_tags"] = int((policy.get("curation") or {}).get("top_tags_for_relevance", 4))
+        s["_video_text"] = video_text
 
     def evaluate(cset: dict[str, Candidate], s: dict[str, Any], sid: str) -> tuple[list[dict[str, Any]], Any]:
         rows = []
