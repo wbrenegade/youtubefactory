@@ -560,6 +560,16 @@ class QuotaReservation(Base):
     settled_at: Mapped[datetime | None] = mapped_column(TS)
 
 
+class BusinessLogEvent(Base):
+    """Table from migration 0008_business_logs, applied to production on 2026-11-07 from another copy of the project (signup and
+    purchase log source). Nothing in this codebase writes to it; the model keeps the schema and the models in step."""
+    __tablename__ = "business_log_events"
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    workspace_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
 class SupportRequest(Base):
     __tablename__ = "support_requests"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)

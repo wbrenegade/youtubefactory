@@ -2,8 +2,8 @@
 
 Additive only. api_usage rows recorded under the old single-pool model are not touched.
 
-Revision ID: 0008_quota_buckets
-Revises: 0007_growth
+Revision ID: 0009_quota_buckets
+Revises: 0008_business_logs
 Create Date: 2026-11-08 12:00:00
 """
 from __future__ import annotations
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 
 
-revision = '0008_quota_buckets'
-down_revision = '0007_growth'
+revision = '0009_quota_buckets'
+down_revision = '0008_business_logs'
 branch_labels = None
 depends_on = None
 

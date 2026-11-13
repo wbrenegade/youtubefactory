@@ -90,7 +90,7 @@ Sources:
 **Files changed:**
 - `saas/quota.py` (rewritten)
 - `saas/models.py` (`QuotaWindow`, `QuotaReservation`)
-- `saas/migrations/versions/0008_quota_buckets.py` (adds tables only; can be reversed)
+- `saas/migrations/versions/0009_quota_buckets.py` (adds tables only; can be reversed)
 - `saas/config.py`
 - `saas/youtube.py` (recognises quota errors; analytics sync waits while general quota is used up)
 - `saas/publishing.py` (reservation, waiting for quota, settle, reconcile gate)
