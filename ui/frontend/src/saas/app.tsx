@@ -113,7 +113,7 @@ function HomePage({ onChange, usage }: { onChange: () => void; usage?: AnyRecord
   const jobs = useData<AnyRecord[]>('/api/jobs', 3000)
   const videos = useData<AnyRecord[]>('/api/videos', 15000)
   const active = (jobs.data || []).filter((j) => !['READY', 'FAILED', 'CANCELED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate')
-  const stopped = (jobs.data || []).filter((j) => ['FAILED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate').slice(0, 3)  // retry reuses the job's credit
+  const stopped = (jobs.data || []).filter((j) => ['FAILED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate').slice(0, 3)  // a stopped video already got its credit back; a retry uses one only if it finishes
   const shown = [...active, ...stopped]
   const review = (videos.data || []).filter(needsReview)
   const recent = (videos.data || []).filter((v) => !needsReview(v)).slice(0, 5)
@@ -187,14 +187,14 @@ function JobProgress({ job, onChange }: { job: AnyRecord; onChange: () => void }
   const cancel = async () => { await api(`/api/jobs/${job.id}/cancel`, { method: 'POST' }).catch(() => undefined); onChange() }
   const [retryMsg, setRetryMsg] = useState('')
   const retry = async () => { setRetryMsg(''); try { await api(`/api/jobs/${job.id}/retry`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
-  const drop = async () => { if (!window.confirm('Drop this video and get your video credit back? The work done so far is discarded.')) return; setRetryMsg(''); try { await api(`/api/jobs/${job.id}/drop`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
+  const drop = async () => { if (!window.confirm('Drop this video? Its credit was already returned. The work done so far is discarded.')) return; setRetryMsg(''); try { await api(`/api/jobs/${job.id}/drop`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const isStopped = ['FAILED', 'NEEDS_ATTENTION'].includes(job.state)
   const queued = job.state === 'QUEUED'
   const head = <div className="job-top"><div><div className="job-title">{job.title || job.label}</div>{job.title && !isStopped && <div className="job-sub">{queued ? 'Waiting for a free slot' : job.label}</div>}</div>
     <span className={`pill ${isStopped ? 'warn' : queued ? 'info' : 'live'}`}>{isStopped ? 'Stopped' : queued ? 'Queued' : 'Making'}</span></div>
   if (isStopped) return <div className="job stopped">{head}{job.message && <p className="hint">{job.message}</p>}
     <div className="job-actions"><button className="button small primary" onClick={() => void retry()}><RefreshCw size={14} /> Try again</button>
-      {job.kind === 'generate' && <button className="button small danger-quiet" onClick={() => void drop()}><X size={14} /> Drop it and return my credit</button>}</div>{retryMsg && <p className="hint">{retryMsg}</p>}</div>
+      {job.kind === 'generate' && <button className="button small danger-quiet" onClick={() => void drop()}><X size={14} /> Drop it</button>}</div>{retryMsg && <p className="hint">{retryMsg}</p>}</div>
   return <div className="job">{head}<div className="timeline" role="list">{(job.steps || []).map((s: AnyRecord, i: number) => <div role="listitem" key={s.key} className={`tl-seg ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`} aria-label={`${FRIENDLY_STEPS[i] || s.label}: ${s.state}`}><i /><span>{FRIENDLY_STEPS[i] || s.label}</span></div>)}</div>
     {job.message && <p className="hint">{job.message}</p>}{!job.cancelRequested ? <div className="job-actions"><button className="button small ghost" onClick={() => void cancel()}><X size={14} /> Cancel</button></div> : <p className="hint">Canceling…</p>}</div>
 }
@@ -699,6 +699,9 @@ function AnalyticsPage() {
     {!!channels.data?.length && <div className="toolbar"><select value={sel} onChange={(e) => setCh(e.target.value)} aria-label="Channel">{channels.data.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select><button className="button" onClick={() => void sync()}><Activity size={15} /> Sync now</button></div>}</PageHead>
     {!channels.data ? <Loading error={channels.error} /> : !channels.data.length ? <div className="panel"><Empty icon={<BarChart3 size={22} />} title="No channel connected"><p>Connect a YouTube channel to see how your videos do.</p><Link to="/app/channels" className="button primary">Connect a channel</Link></Empty></div> : <>
       {err && <div className="error-box">{err}</div>}{a.data?.latencyNote && <div className="info-box">{a.data.latencyNote}</div>}
+      {a.data?.connection?.status === 'not_connected' && <div className="info-box"><p><b>Allow analytics for this channel.</b> It was connected before analytics was available, so YouTube has not given FaceFree permission to read its numbers yet. Connect it again and tick the analytics permission on Google’s screen. Your videos and schedules stay as they are.</p><ConnectButton /></div>}
+      {a.data?.connection?.status === 'error' && <div className="warn-box">The last automatic update did not work. Press Sync now to try again, or connect the channel again if it keeps failing.</div>}
+      {a.data?.connection?.lastSyncAt && <p className="hint">Numbers update automatically once a day. Last updated {new Date(a.data.connection.lastSyncAt).toLocaleString()}.</p>}
       <div className="kpi-row"><div className="kpi"><span>Views, last 28 days</span><b>{(t.views ?? 0).toLocaleString()}</b><small>{pct(tr.viewsChangePct)}</small></div>
         <div className="kpi"><span>Watch time (minutes)</span><b>{Math.round(t.watchTimeMinutes ?? 0).toLocaleString()}</b><small>{pct(tr.watchTimeChangePct)}</small></div>
         <div className="kpi"><span>Average view</span><b>{t.averageViewDurationSeconds ? fmtDuration(t.averageViewDurationSeconds) : '–'}</b><small>minutes:seconds</small></div>
@@ -848,6 +851,16 @@ function BusinessPanel({ b }: { b: AnyRecord }) {
       <div><span>Referrals</span><b>{b.referredWorkspaces} signed up · {b.referralsRewarded} paid</b></div></div></div>
 }
 
+function QuotaPanel({ q }: { q: AnyRecord }) {
+  const order = ['video_uploads', 'general', 'search']
+  return <div className="panel"><h2>YouTube API quota</h2>
+    <p className="hint">{q.source === 'local_estimate' ? 'Estimated by FaceFree from the calls it made (not Google Cloud metrics). ' : ''}Day {q.day} (Pacific Time); resets {new Date(q.resetsAt).toLocaleString()}.</p>
+    <div className="facts">{order.filter((k) => q.buckets?.[k]).map((k) => { const b = q.buckets[k]; return <div key={k}><span>{b.name}</span>
+      <b>{b.used + b.reserved} / {b.limit} {b.unit}</b><small>{b.remaining} left · {b.percent}%{b.reserved ? ` · ${b.reserved} held for uploads in progress` : ''}{b.exhaustedByGoogle ? ` · used up (reported by Google: ${b.exhaustedByGoogle})` : ''}</small></div> })}
+      <div><span>Uploads possible now</span><b>{q.uploadsRemainingEstimate}</b><small>each needs {q.uploadPlan?.video_uploads} upload call + {q.uploadPlan?.general} general units</small></div></div>
+    {q.warnings.map((w: string) => <div key={w} className="warn-box">{w}</div>)}</div>
+}
+
 function AdminPage() {
   const biz = useData<AnyRecord>('/api/admin/business', 60000)
   const ov = useData<AnyRecord>('/api/admin/overview', 15000), users = useData<AnyRecord[]>('/api/admin/users'), jobs = useData<AnyRecord[]>('/api/admin/jobs?state=FAILED'), rep = useData<AnyRecord>('/api/admin/reports')
@@ -867,10 +880,11 @@ function AdminPage() {
     {m && <div className="panel"><h2>Operations</h2><div className="facts">
       <div><span>Queue depth</span><b>{m.jobs.queueDepth}</b></div><div><span>Failed (24h)</span><b>{m.jobs.failed24h}</b></div><div><span>Workers healthy</span><b>{m.workers.healthy} / {m.workers.total}</b></div>
       <div><span>Scheduler</span><b>{m.scheduler.healthy ? 'healthy' : 'NOT SEEN'}</b></div><div><span>Uploads</span><b>{Object.entries(m.uploads.byState).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</b></div>
-      <div><span>YouTube quota (estimate)</span><b>{m.youtubeQuota.estimatedUnitsUsed} / {m.youtubeQuota.dailyLimitUnits}</b></div><div><span>Email ({m.email.mode})</span><b>{m.email.failures} failed</b></div>
+      <div><span>Email ({m.email.mode})</span><b>{m.email.failures} failed</b></div>
       <div><span>Webhook problems 24h</span><b>{m.webhooks.failedOrIgnored24h}</b></div><div><span>OAuth failures 24h</span><b>{m.oauth.failures24h}</b></div><div><span>Storage</span><b>{(m.storage.bytes / 1e6).toFixed(1)} MB</b></div>
       <div><span>Measured costs</span><b>${m.costs.measuredTotalUsd} ({m.costs.jobsWithUnknownCost} unknown)</b></div></div>
-      {m.youtubeQuota.warnings.map((w: string) => <div key={w} className="warn-box">{w}</div>)}</div>}
+      </div>}
+    {m?.youtubeQuota && <QuotaPanel q={m.youtubeQuota} />}
     {costs.data && <div className="panel"><h2>Costs (measured only)</h2><p>{costs.data.percentiles || `P50 $${costs.data.p50} · P90 $${costs.data.p90} · max $${costs.data.max}`}</p>{costs.data.guards.blockedReason && <div className="warn-box">Paid work is blocked: {costs.data.guards.blockedReason}</div>}</div>}
     {health.data && <div className="panel"><h2>Health</h2><div className="facts"><div><span>Migration</span><b>{health.data.database.current ? 'current' : 'BEHIND'}</b></div><div><span>Storage</span><b>{health.data.storage.ok ? 'ok' : 'FAIL'}</b></div>
       <div><span>Email</span><b>{health.data.email.mode} · {health.data.email.providerConfigured ? 'configured' : 'not configured'}</b></div><div><span>Stripe</span><b>{health.data.stripe.mode}</b></div>

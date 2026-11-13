@@ -348,10 +348,10 @@ class EpisodeTests(CartoonEnv):
         from saas.jobs import Worker
 
         sid = self.show()
-        self.fake.fail_at, self.fake.error = "VISUALS", RuntimeError("boom")   # after the paid stages: NEEDS_ATTENTION, episode committed
+        self.fake.fail_at, self.fake.error = "VISUALS", RuntimeError("boom")   # after the paid stages: NEEDS_ATTENTION, episode returned
         job = self.episode(sid, "ep-drop").json()
         Worker(self.env.platform, "w").run_once()
-        self.assertEqual(self.c.get("/api/cartoons").json()["allowance"]["used"], 1)
+        self.assertEqual(self.c.get("/api/cartoons").json()["allowance"]["used"], 0)   # a stopped episode never uses the allowance
         self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/drop").status_code, 200)
         self.assertEqual(self.c.get("/api/cartoons").json()["allowance"]["used"], 0)
         self.assertIn("CARTOON_EPISODE_RELEASED", self.ledger_types())

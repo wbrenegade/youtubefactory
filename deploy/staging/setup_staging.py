@@ -61,7 +61,7 @@ def main() -> int:
         "OBJECT_STORAGE_ACCESS_KEY": s3_key, "OBJECT_STORAGE_SECRET_KEY": s3_secret, "SIGNED_URL_TTL_SECONDS": "300",
         "EMAIL_MODE": "sandbox", "EMAIL_PROVIDER": "smtp", "EMAIL_SMTP_HOST": "mailpit", "EMAIL_SMTP_PORT": "1025", "EMAIL_SMTP_STARTTLS": "false",
         "EMAIL_SANDBOX_ALLOWLIST": "@staging.test", "EMAIL_FROM": "YouTubeFactory Staging <no-reply@staging.test>",
-        "YOUTUBE_MODE": "mock", "YOUTUBE_DAILY_QUOTA_UNITS": "100000",   # MOCK only: no real Google quota is consumed; cloud real_test keeps 10000
+        "YOUTUBE_MODE": "mock", "YOUTUBE_QUOTA_GENERAL_UNITS_PER_DAY": "100000", "YOUTUBE_QUOTA_UPLOADS_PER_DAY": "1000",   # MOCK only: no real Google quota is consumed; cloud real_test keeps 10000
         "YOUTUBE_BLOCKED_CHANNEL_IDS": LOCAL_PRODUCTION_CHANNEL, "YOUTUBE_DERIVED_ANALYTICS_ENABLED": "false",
         "STRIPE_SECRET_KEY": "", "STRIPE_WEBHOOK_SECRET": keep("STRIPE_WEBHOOK_SECRET", lambda: "whsec_" + rand(32)), "STRIPE_ALLOW_LIVE": "false",
         "YTF_STRIPE_PRICE_STARTER": "price_staging_fake_starter", "YTF_STRIPE_PRICE_CREATOR": "price_staging_fake_creator", "YTF_STRIPE_PRICE_PRO": "price_staging_fake_pro",

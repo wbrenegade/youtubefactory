@@ -87,18 +87,21 @@ class UploadTests(PublishingBase):
         self.run_worker()
         with self.env.platform.db.session() as s:
             rows = {r.method: (r.calls, r.units) for r in s.scalars(select(ApiUsage))}
-        self.assertEqual(rows["videos.insert"], (1, 1600))
+        self.assertEqual(rows["videos.insert"], (1, 1))      # 2026 model: its own Video Uploads bucket, 1 per call
         self.assertEqual(rows["thumbnails.set"], (1, 50))
         self.assertEqual(rows["channels.list"], (1, 1))
         self.assertEqual(rows["videos.list"], (1, 1))
         admin = self.env.admin()
         q = admin.get("/api/admin/quota").json()
-        self.assertEqual(q["estimatedUnitsUsed"], 1652)
+        self.assertEqual(q["buckets"]["video_uploads"]["used"], 1)
+        self.assertEqual(q["buckets"]["general"]["used"], 52)   # channels.list + thumbnails.set + videos.list, never mixed with uploads
+        self.assertEqual(q["buckets"]["search"]["used"], 0)
+        self.assertEqual(q["buckets"]["general"]["reserved"], 0)   # the reservation was settled when the upload finished
         self.assertIn("ESTIMATE", q["label"])
         self.assertEqual(q["warnings"], [])
 
     def test_quota_exhaustion_blocks_new_uploads_and_warns_admins(self) -> None:
-        self.env.settings.youtube_daily_quota_units = 2000
+        self.env.settings.youtube_quota_uploads_per_day = 1     # the Video Uploads bucket allows one upload today
         self.publish("pub-0005")
         self.run_worker()
         r = self.c.post(f"/api/videos/{self.env.ready_video(self.c, self.ch, title='Why does my sink gurgle after draining?')}/publish",

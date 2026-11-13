@@ -9,7 +9,12 @@ This document is for the **YouTube API Services Audit and Quota Extension Form**
 
 Google locks every upload from an unaudited API project to **Private**. FaceFree's auto-posting therefore only becomes useful after the audit passes.
 
-The audit also raises the daily quota. The default quota is 10,000 units, about **6 uploads a day** for the whole platform.
+The same form is how you ask for more quota. Since Google's granular quota change (YouTube Data API revision history, 1 June 2026), a project has separate daily buckets:
+- **Video Uploads:** `videos.insert`, 1 unit per call, default **100 uploads a day**.
+- **Search:** `search.list`, 1 unit per call, default 100 calls a day. FaceFree does not call `search.list`.
+- **General:** every other method, default **10,000 units a day**.
+
+One FaceFree upload uses 1 call from Video Uploads and about 52 general units. On the defaults, the platform can post about **100 videos a day**, limited by the Video Uploads bucket. The project's actual limits have not been checked in Google Cloud Console yet (IAM & Admin → Quotas, filtered to YouTube Data API v3).
 
 ---
 
@@ -45,15 +50,18 @@ The audit also raises the daily quota. The default quota is 10,000 units, about 
 
 | API | Method | When | Units |
 |---|---|---|---|
-| YouTube Data API v3 | `channels.list` (mine=true) | At connect, and before every upload (wrong-channel protection) | 1 |
-| YouTube Data API v3 | `videos.insert` (resumable) | Once per approved video | 1,600 |
-| YouTube Data API v3 | `thumbnails.set` | Once per upload | 50 |
-| YouTube Data API v3 | `videos.list` | Status check after upload | 1 |
-| YouTube Data API v3 | `playlistItems.list` | Only to reconcile an upload whose result was lost (network error) | 1 |
+| YouTube Data API v3 | `channels.list` (mine=true) | At connect, and before every upload (wrong-channel protection) | 1 general |
+| YouTube Data API v3 | `videos.insert` (resumable) | Once per approved video | 1 in the **Video Uploads** bucket |
+| YouTube Data API v3 | `thumbnails.set` | Once per upload | 50 general |
+| YouTube Data API v3 | `videos.list` | Status check after upload | 1 general |
+| YouTube Data API v3 | `playlistItems.list` | Only to reconcile an upload whose result was lost (network error) | 1 general (plus 1 `channels.list`) |
 | YouTube Analytics API | reports | **Currently switched off.** The analytics scope is not requested while it is off | separate quota |
 
-- `search.list` is not used.
-- Per upload: about **1,653 units**, from `saas/quota.py` `UPLOAD_UNITS`.
+- `search.list` is not used. Its separate bucket is still tracked, at zero.
+- **Per upload:** 1 Video Uploads call, plus 52 general units (`channels.list` 1, `thumbnails.set` 50, `videos.list` 1). From `saas/quota.py` `upload_plan()`; without a custom thumbnail it is 2 general units.
+- The two buckets are counted and enforced separately. They are never added into one combined figure.
+- A resumable upload that resumes after a network error is still one `videos.insert`.
+- A reconcile check uses about 4 general units.
 
 **OAuth scopes requested:**
 - `youtube.upload`
@@ -95,23 +103,33 @@ The privacy policy states all of this. It also:
 - **One approval, one upload:** idempotency keys and duplicate protection. An upload with an uncertain result is marked AMBIGUOUS and reconciled, never blindly retried.
 - **Right channel:** the authenticated channel id is re-checked before every upload. A channel can belong to only one FaceFree workspace.
 - **Honest declarations:** the made-for-kids setting and the synthetic-media declaration are always sent explicitly. The customer cannot post without choosing an audience.
-- **Quota:** each call is estimated and logged (`api_usage`). The admin sees warnings at 80% and 100%, and uploads are held when the remaining quota cannot afford one.
+- **Quota:**
+  - Each call is logged per bucket (`api_usage`).
+  - Before an upload, the worker reserves the upload call and the general units it will need, in one transaction that locks the day's quota row. Two workers can never take the last capacity together.
+  - The admin sees each bucket's usage, with warnings at 80% and 100%, labelled as FaceFree's own estimate.
+  - When a bucket is used up, uploads wait in the queue and continue automatically after the reset (midnight Pacific Time). They are not failed or retried blindly.
+  - If Google itself answers `quotaExceeded`, that bucket is marked used up until the reset.
 - **Abuse limits:** sign-up rate limits, per-plan monthly video limits, operator suspension and "disable publishing" switches, and an acceptable-use policy in the Terms.
 
 ## 7. Quota request
 
-`[Fill in when submitting. Use the formula below.]`
+`[Fill in when submitting. Use the formulas below.]`
 
-`daily units ≈ uploads per day × 1,653 + reconciles × 4 + connects × 1`
+**Formulas:**
+- **Video Uploads per day** ≈ uploads per day
+- **General units per day** ≈ uploads × 52 + reconciles × 4 + connects × 1 + analytics channels × 2 (only if analytics is on)
 
-| Customers posting ~3 videos a week | Uploads / day | Units / day | Ask for |
+| Customers posting ~3 videos a week | Uploads / day | General units / day | Within the defaults? |
 |---|---|---|---|
-| 50 | ~21 | ~35,500 | 50,000 |
-| 200 | ~86 | ~142,000 | 150,000 |
+| 50 | ~21 | ~1,100 | Yes |
+| 200 | ~86 | ~4,500 | Yes, but 86% of the 100 uploads a day |
+| 500 | ~214 | ~11,200 | No: needs about 250 uploads and 15,000 general units a day |
+
+**Suggested request** while the customer count is small: **Video Uploads 300 a day, General 20,000 units a day, Search unchanged.** That covers about 700 customers at three videos a week, with headroom for scheduled bursts. Ask for less if the form wants current need only.
 
 Justification text:
 
-> Each upload is a customer-approved video posted to the customer's own channel. FaceFree uses 1,653 units per upload and no search. At the default 10,000 units, the whole platform can post about 6 videos a day, which already blocks a small number of customers. `[N]` customers have connected channels today.
+> Each upload is a customer-approved video posted to the customer's own channel. One upload uses 1 Video Uploads call and about 52 general units (channel check, custom thumbnail, status check). FaceFree never calls search.list. Scheduled posting for several customers can cluster on the same day, and the default 100 uploads a day would hold back customers' scheduled videos as the platform grows. `[N]` customers have connected channels today.
 
 ## 8. Screencast to attach
 

@@ -10,7 +10,7 @@
 | Disclosure | Synthetic media + made-for-kids | Misdeclaration | Both always sent explicitly; synthetic media defaults to TRUE (AI narration) and is shown on the publish form |
 | Disconnection | Disconnect revokes the token at Google and deletes it; queued uploads canceled | Scheduled videos already on YouTube stay scheduled there | UI states that videos on YouTube are not changed; analytics purged on disconnect |
 | Deletion | Workspace deletion purges tokens, analytics, media, accounts (after grace) | Usage ledger / redacted audit retained (ids only) | `purge_workspace`; ledger and audit retention needs legal confirmation |
-| Quota | Platform-side estimate per method | Exceeding quota; estimate drift | `api_usage`, admin warnings at 80% / 100%, uploads blocked when the estimate cannot afford one |
+| Quota | Platform-side estimate per method and bucket (Video Uploads / General / Search) | Exceeding a bucket; estimate drift | `api_usage` per bucket, atomic upload reservations, admin warnings at 80% / 100% per bucket, uploads wait for the Pacific-midnight reset (never fail or retry blindly), Google `quotaExceeded` marks the bucket used up |
 | Branding | "Post to YouTube" button, YouTube links | Branding guidelines | REVIEW against the YouTube Branding Guidelines before launch |
 | Multiple accounts | One workspace may connect several channels; a channel cannot belong to two workspaces | — | Enforced at OAuth callback |
 

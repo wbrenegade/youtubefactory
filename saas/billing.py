@@ -586,16 +586,16 @@ def _credit_prefix(job: GenerationJob) -> str:
 
 
 def job_period(s: Session, job_id: str, prefix: str = "VIDEO_GENERATION") -> str | None:
-    """A job's credit always belongs to the period of its FIRST reservation (retries never move it)."""
+    """The period of a job's LATEST reservation. A stopped job gives its credit back, so a retry reserves again in the period it runs in."""
     return s.scalar(select(UsageLedger.period_key).where(UsageLedger.job_id == job_id, UsageLedger.event_type == f"{prefix}_RESERVED")
-                    .order_by(UsageLedger.id).limit(1))
+                    .order_by(UsageLedger.id.desc()).limit(1))
 
 
 def reserve_credit(s: Session, platform: Platform, job: GenerationJob) -> None:
     if job.credit_state in ("reserved", "committed"):
         return
     pre = _credit_prefix(job)
-    pkey = job_period(s, job.id, pre)
+    pkey = None if job.credit_state == "released" else job_period(s, job.id, pre)
     if pkey is None and pre == "VIDEO_GENERATION":   # monthly allowance used up -> a bonus video, when there is one
         sub = subscription_for(s, job.workspace_id)
         pkey = period_key(sub, platform.now())
@@ -622,6 +622,19 @@ def release_credit(s: Session, platform: Platform, job: GenerationJob, reason: s
     ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type=f"{pre}_RELEASED", unit="episode" if pre == "CARTOON_EPISODE" else "video",
            idempotency_key=f"release:{job.id}:{job.attempt_id}", reason=reason, pkey=job_period(s, job.id, pre))
     job.credit_state = "released"
+
+
+def return_credit(s: Session, platform: Platform, job: GenerationJob, reason: str) -> None:
+    """A video that stopped or failed never uses a credit, whatever stage it reached: a reserved OR committed credit comes back.
+    Provider cost already spent still counts toward the monthly spend cap. Try again reserves a credit again, and keeps it only
+    when the video is finished."""
+    if job.credit_state == "reserved":
+        release_credit(s, platform, job, reason)
+    elif job.credit_state == "committed":
+        pre = _credit_prefix(job)
+        ledger(s, platform, workspace_id=job.workspace_id, job_id=job.id, event_type=f"{pre}_RELEASED", unit="episode" if pre == "CARTOON_EPISODE" else "video",
+               idempotency_key=f"return:{job.id}:{job.attempt_id}", reason=reason, pkey=job_period(s, job.id, pre))
+        job.credit_state = "released"
 
 
 def platform_spend_today(s: Session, platform: Platform) -> float:

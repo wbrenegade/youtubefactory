@@ -159,7 +159,8 @@ def tick(platform: Platform, *, scheduler_id: str | None = None) -> dict[str, in
     from .autopost import retry_pending
 
     posted = retry_pending(platform)
-    from .youtube import check_credentials
+    from .youtube import check_credentials, sync_due_analytics
 
     checked = check_credentials(platform)
-    return {"created": created, "skipped": skipped, "posted": posted, "credentialsChecked": checked}
+    synced = sync_due_analytics(platform)
+    return {"created": created, "skipped": skipped, "posted": posted, "credentialsChecked": checked, "analyticsSynced": synced}

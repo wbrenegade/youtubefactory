@@ -90,7 +90,7 @@ def enqueue_generation(s: Session, platform: Platform, ctx: TenantContext, *, to
     open_jobs = s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.workspace_id == ctx.workspace_id,
                                                                               GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.kind != "character")) or 0
     unreserved_open = s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.workspace_id == ctx.workspace_id,
-                               GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.credit_state == "none", GenerationJob.kind == "generate")) or 0
+                               GenerationJob.state.in_(BL.OPEN_JOB_STATES), GenerationJob.credit_state.in_(("none", "released")), GenerationJob.kind == "generate")) or 0
     if BL.credits_used(s, ctx.workspace_id, BL.period_key(sub, platform.now())) + unreserved_open >= int(ent.limits["videos_per_month"]) + BL.bonus_balance(s, ctx.workspace_id):
         raise HTTPException(status_code=403, detail={"code": "CREDITS", "message": "Your remaining video credits are already committed to queued videos."})
     if open_jobs >= BL.queued_limit(platform, sub):
@@ -462,8 +462,8 @@ class Worker:
                     continue
                 if job.paid_stage_in_flight:
                     _finish(s, p, job, "NEEDS_ATTENTION", "The video stopped during a paid step. It was not restarted automatically so nothing is charged twice. "
-                            "You can try again.", f"lease expired during paid stage {job.paid_stage_in_flight}")
-                    BL.commit_credit(s, p, job, "paid stage interrupted")
+                            "Your credit was returned. You can try again.", f"lease expired during paid stage {job.paid_stage_in_flight}")
+                    BL.return_credit(s, p, job, "stopped: paid stage interrupted")
                     job.paid_stage_in_flight = None
                 elif job.attempt >= p.settings.job_max_attempts:
                     _finish(s, p, job, "FAILED", "We could not finish this video because of a temporary problem on our side. Your credit was returned.",
@@ -517,19 +517,20 @@ class Worker:
         ws = s.get(Workspace, job.workspace_id)
         if ws is None or ws.status != "active":
             return "This workspace is no longer active."
-        if ws.generation_disabled and job.credit_state == "none":
+        unpaid = job.credit_state not in ("reserved", "committed")
+        if ws.generation_disabled and unpaid:
             return "Video generation is disabled for this workspace."
         sub = BL.subscription_for(s, job.workspace_id)
         acc = BL.access_state(self.platform, sub)
-        if not acc["canGenerate"] and job.credit_state == "none":
+        if not acc["canGenerate"] and unpaid:
             return acc["reason"]
-        if job.kind == "cartoon" and job.credit_state == "none":
+        if job.kind == "cartoon" and unpaid:
             d = BL.can_use_cartoons(s, self.platform, job.workspace_id)
             if not d.ok:
                 return d.reason
         if job.source == "automation":
             d = BL.can_run_automation(s, self.platform, job.workspace_id)
-            if not d.ok and job.credit_state == "none":
+            if not d.ok and unpaid:
                 return d.reason
         if job.channel_id:
             ch = s.get(Channel, job.channel_id)
@@ -574,6 +575,7 @@ class Worker:
                     row = s.scalar(select(UsageLedger).where(UsageLedger.idempotency_key == f"cost:{job.id}:{attempt_id}"))
                     if row is not None:
                         row.cost_breakdown = costs
+                BL.reserve_credit(s, p, job)   # a retry that skipped every paid stage still uses its one credit when it finishes
                 BL.commit_credit(s, p, job, "video ready")
                 _finish(s, p, job, "READY", "Your video is ready. Nothing is posted until you choose to.")
                 if job.topic_id:
@@ -615,21 +617,20 @@ class Worker:
                 _finish(s, p, job, "NEEDS_ATTENTION", f"{exc.title}: {exc.message}", "; ".join(exc.reasons))
                 EM.operator_alert(s, p, "a video stopped", f"Job {job.id} (workspace {job.workspace_id}) stopped: {exc.title}.\n\n"
                                   + "\n".join(str(r)[:300] for r in exc.reasons[:5]), key=f"job:{job.id}:{job.attempt_id}")
-                if exc.return_credit:   # research cost still counts toward the monthly AI spend cap
-                    BL.release_credit(s, p, job, "stopped at research")
-                else:
-                    BL.commit_credit(s, p, job, "needs attention after paid production")
+                # a stopped video never uses a credit; the provider cost spent still counts toward the monthly AI spend cap
+                BL.return_credit(s, p, job, "stopped at research" if exc.return_credit else "needs attention")
                 if notify(s, job.workspace_id, "needs_review", exc.title, exc.message, link=f"/app/videos/{job.video_id}", dedupe_key=f"attention:{job.id}:{job.attempt_id}"):
                     EM.send_needs_attention(s, p, job.workspace_id, title=exc.title, reason=exc.message, link=f"{p.settings.public_base_url}/app/videos/{job.video_id}")
         except (InfrastructureError, OSError) as exc:
             with p.db.session() as s:
                 job = s.get(GenerationJob, job_id)
                 if job.paid_stage_in_flight:
-                    _finish(s, p, job, "NEEDS_ATTENTION", "The video stopped during a paid step and was not restarted automatically. You can try again.",
+                    _finish(s, p, job, "NEEDS_ATTENTION", "The video stopped during a paid step and was not restarted automatically. "
+                            "Your credit was returned. You can try again.",
                             traceback.format_exc())
                     EM.operator_alert(s, p, "a video stopped", f"Job {job.id} stopped during a paid step: {type(exc).__name__}: {str(exc)[:300]}",
                                       key=f"job:{job.id}:{job.attempt_id}")
-                    BL.commit_credit(s, p, job, "paid stage uncertain")
+                    BL.return_credit(s, p, job, "stopped: paid stage uncertain")
                     job.paid_stage_in_flight = None
                 elif job.attempt < p.settings.job_max_attempts:
                     job.state, job.lease_owner, job.lease_expires_at, job.not_before = "QUEUED", None, None, p.now() + timedelta(seconds=30 * job.attempt)
@@ -645,10 +646,10 @@ class Worker:
                 paid_ran = job.paid_stage_in_flight or any(st in (job.completed_stages or []) for st in ("RESEARCHING", "SCRIPTING", "VISUALS"))
                 job.paid_stage_in_flight = None
                 _finish(s, p, job, "NEEDS_ATTENTION" if paid_ran else "FAILED",
-                        "Something went wrong while making this video. Our team can see the details." + ("" if paid_ran else " Your credit was returned."),
+                        "Something went wrong while making this video. Our team can see the details. Your credit was returned.",
                         f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}")
                 EM.operator_alert(s, p, "a video hit an unexpected error", f"Job {job.id}: {type(exc).__name__}: {str(exc)[:300]}", key=f"job:{job.id}:{job.attempt_id}")
-                (BL.commit_credit if paid_ran else BL.release_credit)(s, p, job, "unexpected error")
+                BL.return_credit(s, p, job, "unexpected error")
 
 
 # ---------------------------------------------------------------- engines

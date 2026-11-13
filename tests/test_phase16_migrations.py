@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0007_growth"   # Phase 26 (annual plans, referrals)
+HEAD = "0008_quota_buckets"   # Phase 28 (YouTube granular quota buckets)
 
 
 class MigrationChecks:
@@ -48,6 +48,29 @@ class MigrationChecks:
             self.assertIn("generation_jobs", inspect(c).get_table_names())
         self.assertEqual(current_revision(url), HEAD)
         upgrade(url)   # idempotent: re-running head is a no-op
+        eng.dispose()
+
+    def test_quota_bucket_migration_keeps_old_usage_rows_and_reverses(self) -> None:
+        url = self.make_url()
+        upgrade(url, "0007_growth")
+        eng = make_engine(url)
+        with eng.begin() as c:
+            c.execute(text("INSERT INTO api_usage (day, api, method, calls, units, errors) VALUES ('2026-11-08', 'youtube_data', 'videos.insert', 2, 3200, 0)"))
+        upgrade(url)
+        with eng.connect() as c:
+            self.assertIn("quota_reservations", inspect(c).get_table_names())
+            self.assertEqual(c.execute(text("SELECT api, calls, units FROM api_usage")).one(), ("youtube_data", 2, 3200))   # never rewritten
+        from alembic import command
+
+        from saas.db import alembic_config
+
+        command.downgrade(alembic_config(url), "0007_growth")
+        with eng.connect() as c:
+            self.assertNotIn("quota_reservations", inspect(c).get_table_names())
+            self.assertNotIn("quota_windows", inspect(c).get_table_names())
+            self.assertEqual(c.execute(text("SELECT units FROM api_usage")).scalar(), 3200)
+        upgrade(url)
+        self.assertEqual(current_revision(url), HEAD)
         eng.dispose()
 
     def test_phase16_schema_to_phase17_keeps_data(self) -> None:

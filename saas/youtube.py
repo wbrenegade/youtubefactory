@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from . import billing as BL
 from .models import AnalyticsConnection, AnalyticsDaily, Channel, GenerationJob, OAuthState, PublishAttempt, Video, YouTubeCredential
 from .platform import Platform, audit, notify
+from .quota import QUOTA_ERROR_REASONS, QuotaExhausted
 from .security import new_token, token_hash
 from .tenancy import TenantContext, get_owned
 
@@ -63,6 +64,31 @@ class UploadRejected(Exception):
 
 class UploadAmbiguous(Exception):
     """Bytes were (or may have been) sent and no confirmation was received: the outcome is uncertain. Never retried automatically."""
+
+
+class UploadQuotaExceeded(UploadRejected, QuotaExhausted):
+    """Google refused to open the upload session because the project's Video Uploads quota is used up. Nothing was sent, so the
+    upload waits for the quota reset instead of failing."""
+
+    def __init__(self, reason: str = "quotaExceeded"):
+        QuotaExhausted.__init__(self, "video_uploads", reason)
+
+
+def _quota_reason(resp: Any) -> str | None:
+    """The project-quota reason in a Google error response (403 quotaExceeded / dailyLimitExceeded), else None. Auth, network and
+    other API errors (including uploadLimitExceeded, the channel's own upload limit) are NOT quota exhaustion."""
+    if resp is None or resp.status_code != 403:
+        return None
+    reasons = set(_google_reason(resp).split(","))
+    hit = reasons & QUOTA_ERROR_REASONS
+    return sorted(hit)[0] if hit else None
+
+
+def _check(resp: Any, bucket: str = "general") -> None:
+    reason = _quota_reason(resp)
+    if reason:
+        raise QuotaExhausted(bucket, reason)
+    resp.raise_for_status()
 
 
 API = "https://www.googleapis.com/youtube/v3"
@@ -132,7 +158,7 @@ class HttpGoogleClient:
     def my_channels(self, *, access_token: str) -> list[dict[str, Any]]:
         with self._http() as c:
             r = c.get(f"{API}/channels", params={"part": "snippet", "mine": "true", "maxResults": 50}, headers=self._auth(access_token))
-        r.raise_for_status()
+        _check(r)
         return [{"id": it["id"], "title": it["snippet"].get("title"), "handle": it["snippet"].get("customUrl"),
                  "thumbnail": ((it["snippet"].get("thumbnails") or {}).get("default") or {}).get("url")} for it in r.json().get("items") or []]
 
@@ -167,6 +193,8 @@ class HttpGoogleClient:
             except httpx.HTTPError as exc:     # no session and no bytes: nothing can exist on YouTube
                 raise UploadRejected(f"upload session could not be created ({type(exc).__name__})") from None
             session = r.headers.get("location") or ""
+            if _quota_reason(r):
+                raise UploadQuotaExceeded(_quota_reason(r) or "quotaExceeded")
             if r.status_code != 200 or not session.startswith("https://www.googleapis.com/upload/"):
                 raise UploadRejected(f"YouTube refused the upload ({r.status_code} {_google_reason(r)})")
             offset, resumes = 0, 0
@@ -209,13 +237,15 @@ class HttpGoogleClient:
         with open(path, "rb") as fh, self._http(60) as c:
             r = c.post(f"{UPLOAD_API}/thumbnails/set", params={"videoId": video_id, "uploadType": "media"},
                        headers={**self._auth(access_token), "Content-Type": content_type}, content=fh.read())
+        if _quota_reason(r):
+            raise QuotaExhausted("general", _quota_reason(r) or "quotaExceeded")
         if r.status_code >= 400:
             raise RuntimeError(f"thumbnail not set ({r.status_code} {_google_reason(r)})")
 
     def video_status(self, *, access_token: str, video_id: str) -> dict[str, Any] | None:
         with self._http() as c:
             r = c.get(f"{API}/videos", params={"part": "snippet,status,processingDetails", "id": video_id}, headers=self._auth(access_token))
-        r.raise_for_status()
+        _check(r)
         items = r.json().get("items") or []
         if not items:
             return None
@@ -227,10 +257,10 @@ class HttpGoogleClient:
                 "processingStatus": (it.get("processingDetails") or {}).get("processingStatus")}
 
     def recent_uploads(self, *, access_token: str, max_results: int = 25) -> list[dict[str, Any]]:
-        """The authenticated channel's uploads playlist (1 + 1 quota units; search.list would cost 100)."""
+        """The authenticated channel's uploads playlist: channels.list + playlistItems.list, 2 general units (no search.list call)."""
         with self._http() as c:
             r = c.get(f"{API}/channels", params={"part": "contentDetails", "mine": "true"}, headers=self._auth(access_token))
-            r.raise_for_status()
+            _check(r)
             items = r.json().get("items") or []
             if not items:
                 return []
@@ -238,7 +268,7 @@ class HttpGoogleClient:
             playlist = ((items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
             r = c.get(f"{API}/playlistItems", params={"part": "snippet,status", "playlistId": playlist, "maxResults": min(50, max_results)},
                       headers=self._auth(access_token))
-            r.raise_for_status()
+            _check(r)
         out = []
         for it in r.json().get("items") or []:
             sn = it.get("snippet") or {}
@@ -550,3 +580,45 @@ def apply_retention(s: Session, platform: Platform) -> int:
     cutoff = platform.now() - timedelta(days=platform.settings.analytics_retention_days)
     res = s.execute(delete(AnalyticsDaily).where(AnalyticsDaily.fetched_at < cutoff))
     return int(res.rowcount or 0)
+
+
+ANALYTICS_SYNC_HOURS = 24
+
+
+def sync_due_analytics(platform: Platform, *, limit: int = 10) -> int:
+    """Scheduler: refresh each analytics-connected channel's last 28 days about once a day, so the numbers stay current without
+    pressing Sync now (and are re-fetched before ANALYTICS_RETENTION_DAYS removes them). Only while the analytics feature is on.
+    A failure backs off (6 h per consecutive failure, at most 48 h); a token removed in Google is handled by access_token_for."""
+    now = platform.now()
+    with platform.db.session() as s:
+        if not platform.flag(s, "analytics"):
+            return 0
+        from . import quota as Q
+
+        if not Q.general_available(s, platform, 2 * limit):   # each channel sync uses 2 channels.list (general); analytics has its own quota
+            return 0
+        due = [c.channel_id for c in s.scalars(select(AnalyticsConnection).join(Channel, Channel.id == AnalyticsConnection.channel_id).where(
+            Channel.status == "connected", (AnalyticsConnection.next_sync_at.is_(None)) | (AnalyticsConnection.next_sync_at <= now))
+            .order_by(AnalyticsConnection.next_sync_at.is_not(None), AnalyticsConnection.next_sync_at).limit(limit))]
+    synced = 0
+    end, start = (now.date() - timedelta(days=1)).isoformat(), (now.date() - timedelta(days=28)).isoformat()
+    for channel_id in due:
+        try:
+            with platform.db.session() as s:
+                ch = s.get(Channel, channel_id)
+                if ch is None or ch.status != "connected":
+                    continue
+                sync_channel_analytics(s, platform, ch, start=start, end=end)
+                sync_video_analytics(s, platform, ch, start=start, end=end)
+                conn = s.scalar(select(AnalyticsConnection).where(AnalyticsConnection.channel_id == channel_id))
+                if conn is not None:
+                    conn.next_sync_at = platform.now() + timedelta(hours=ANALYTICS_SYNC_HOURS)
+            synced += 1
+        except Exception as exc:  # noqa: BLE001 - one channel's problem never stops the others; retried after a back-off
+            with platform.db.session() as s:
+                conn = s.scalar(select(AnalyticsConnection).where(AnalyticsConnection.channel_id == channel_id))
+                if conn is not None:
+                    conn.consecutive_failures = int(conn.consecutive_failures or 0) + 1
+                    conn.status, conn.last_error = "error", str(getattr(exc, "detail", exc))[:500]
+                    conn.next_sync_at = platform.now() + timedelta(hours=min(48, 6 * conn.consecutive_failures))
+    return synced

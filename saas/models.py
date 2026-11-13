@@ -526,11 +526,38 @@ class ApiUsage(Base):
     __table_args__ = (UniqueConstraint("day", "api", "method", name="uq_api_usage_day_api_method"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     day: Mapped[str] = mapped_column(String(10), nullable=False)
-    api: Mapped[str] = mapped_column(String(32), nullable=False)        # youtube_data | youtube_analytics | oauth
+    # yt_video_uploads | yt_general | yt_search (2026 granular buckets) | youtube_analytics | oauth;
+    # "youtube_data" = rows recorded under the pre-2026 single-pool model (kept as recorded, never rewritten)
+    api: Mapped[str] = mapped_column(String(32), nullable=False)
     method: Mapped[str] = mapped_column(String(48), nullable=False)
     calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     units: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     errors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class QuotaWindow(Base):
+    """One row per (quota day, bucket). Reservations lock it so concurrent workers never overspend a bucket; exhausted_at is set
+    when GOOGLE (not our estimate) reported the bucket's quota as used up for that day."""
+    __tablename__ = "quota_windows"
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)          # America/Los_Angeles date
+    bucket: Mapped[str] = mapped_column(String(24), primary_key=True)       # video_uploads | general | search
+    lock_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    exhausted_at: Mapped[datetime | None] = mapped_column(TS)
+    exhausted_reason: Mapped[str | None] = mapped_column(String(120))
+
+
+class QuotaReservation(Base):
+    """Capacity held for one upload attempt until its calls are recorded (settled) or it lapses."""
+    __tablename__ = "quota_reservations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    day: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    purpose: Mapped[str] = mapped_column(String(64), nullable=False)        # e.g. "upload:<publish attempt id>"
+    upload_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    general_units: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    search_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(TS, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(TS, nullable=False)
+    settled_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 class SupportRequest(Base):

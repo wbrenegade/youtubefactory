@@ -146,7 +146,7 @@ class FailureTests(JobBase):
         row = job_row(self.env, job["id"])
         self.assertEqual(row.state, "NEEDS_ATTENTION")
         self.assertIn("not restarted automatically", row.public_message)
-        self.assertEqual(row.credit_state, "committed")
+        self.assertEqual(row.credit_state, "released")   # a stopped video never uses a credit
         self.assertNotIn(f"{job['id']}:SCRIPTING", self.env.engine.paid_calls)   # the crashed paid call was never re-issued
 
     def test_stale_job_outside_paid_stage_is_recovered(self) -> None:
@@ -156,25 +156,49 @@ class FailureTests(JobBase):
         Worker(self.env.platform, "w2").run_once()
         self.assertEqual(job_row(self.env, job["id"]).state, "READY")
 
-    def test_needs_attention_commits_credit_and_retry_reuses_it(self) -> None:
+    def test_needs_attention_returns_credit_and_retry_uses_one_only_when_finished(self) -> None:
         self.env.engine.fail_at, self.env.engine.error = "VISUALS", NeedsAttention("Visual asset requires technical review", "Check scene 3.")
         job = self.enqueue()
         w = Worker(self.env.platform, "w1")
         w.run_once()
         self.assertEqual(job_row(self.env, job["id"]).state, "NEEDS_ATTENTION")
-        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
+        self.assertEqual(job_row(self.env, job["id"]).credit_state, "released")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
         self.env.engine.fail_at = None
         self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/retry").status_code, 200)
         w.run_once()
         self.assertEqual(job_row(self.env, job["id"]).state, "READY")
-        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)   # same job: no second credit
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)   # the finished video uses exactly one credit
+        self.assertEqual(job_row(self.env, job["id"]).credit_state, "committed")
+
+    def test_retry_that_skips_every_paid_stage_still_uses_its_credit_when_finished(self) -> None:
+        self.env.engine.fail_at, self.env.engine.error = "QC", NeedsAttention("Quality check", "Check the render.")
+        job = self.enqueue()
+        w = Worker(self.env.platform, "w1")
+        w.run_once()
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
+        self.env.engine.fail_at = None
+        self.assertEqual(self.c.post(f"/api/jobs/{job['id']}/retry").status_code, 200)
+        w.run_once()
+        self.assertEqual(job_row(self.env, job["id"]).state, "READY")
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)   # never a free video
+
+    def test_unexpected_error_after_paid_work_returns_the_credit(self) -> None:
+        self.env.engine.fail_at, self.env.engine.error = "VISUALS", RuntimeError("boom")
+        job = self.enqueue()
+        Worker(self.env.platform, "w1").run_once()
+        row = job_row(self.env, job["id"])
+        self.assertEqual(row.state, "NEEDS_ATTENTION")
+        self.assertEqual(row.credit_state, "released")
+        self.assertIn("credit was returned", row.public_message)
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
 
     def test_dropping_a_stopped_video_returns_its_credit_once(self) -> None:
         self.env.engine.fail_at, self.env.engine.error = "VISUALS", NeedsAttention("Visual asset requires technical review", "Check scene 3.")
         job = self.enqueue()
         Worker(self.env.platform, "w1").run_once()
-        self.assertEqual(job_row(self.env, job["id"]).credit_state, "committed")
-        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 1)
+        self.assertEqual(job_row(self.env, job["id"]).credit_state, "released")   # already returned when it stopped
+        self.assertEqual(self.c.get("/api/billing").json()["videoCreditsUsed"], 0)
         r = self.c.post(f"/api/jobs/{job['id']}/drop")
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["state"], "CANCELED")

@@ -10,8 +10,8 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from saas import scheduler
-from saas.models import AnalyticsDaily, Channel, YouTubeCredential
-from saas.youtube import SCOPES, check_credentials
+from saas.models import AnalyticsConnection, AnalyticsDaily, Channel, YouTubeCredential
+from saas.youtube import SCOPES, check_credentials, sync_due_analytics
 from tests.saas_helpers import SaasEnv
 
 
@@ -84,6 +84,47 @@ class GoogleComplianceTests(unittest.TestCase):
         self.assertEqual(self.c.get("/api/channels").json()[0]["status"], "connected")
         with self.env.platform.db.session() as s:
             self.assertEqual(self.env.platform.cipher.decrypt(s.scalar(select(YouTubeCredential)).encrypted_refresh_token), "RT-Y2")
+
+
+class AnalyticsAutoSyncTests(GoogleComplianceTests):
+    """With analytics on, the scheduler refreshes each connected channel about once a day; off, it never calls the Analytics API."""
+
+    def test_daily_sync_runs_only_when_due_and_only_with_the_feature_on(self) -> None:
+        self.env.settings.flags["analytics"] = True
+        ch = self.connect()
+        self.env.google.analytics_rows = [["2026-11-01", 12, 30.0, 95, 41.0, 1, 0, 2, 0]]
+        self.assertEqual(sync_due_analytics(self.env.platform), 1)
+        with self.env.platform.db.session() as s:
+            self.assertEqual(s.scalar(select(AnalyticsConnection.status).where(AnalyticsConnection.channel_id == ch)), "ok")
+            self.assertIsNotNone(s.scalar(select(AnalyticsDaily.id).where(AnalyticsDaily.channel_id == ch)))
+        self.assertEqual(sync_due_analytics(self.env.platform), 0)   # not due again yet
+        self.env.clock.advance(hours=25)
+        self.assertEqual(sync_due_analytics(self.env.platform), 1)
+        self.env.settings.flags["analytics"] = False
+        self.env.clock.advance(hours=25)
+        calls = len(self.env.google.calls)
+        self.assertEqual(sync_due_analytics(self.env.platform), 0)
+        self.assertEqual(len(self.env.google.calls), calls)
+
+    def test_a_failed_sync_backs_off(self) -> None:
+        self.env.settings.flags["analytics"] = True
+        ch = self.connect()
+        self.env.google.revoked.add("RT-Y")
+        self.assertEqual(sync_due_analytics(self.env.platform), 0)
+        self.env.clock.advance(hours=1)
+        calls = len(self.env.google.calls)
+        self.assertEqual(sync_due_analytics(self.env.platform), 0)
+        self.assertEqual(len(self.env.google.calls), calls)   # waits out the back-off; never hammers Google
+
+    def test_channel_connected_without_the_analytics_scope_is_told_to_reconnect(self) -> None:
+        self.env.google.add_authorization("code-y", refresh_token="RT-Y", channels=[{"id": "UCyyyyyyyyyyyyyyyyyyyyyy", "title": "Chan Y", "handle": "@y"}],
+                                          scope=" ".join(SCOPES[:2]))
+        ch = self.connect()
+        self.env.settings.flags["analytics"] = True
+        r = self.c.get(f"/api/analytics?channelId={ch}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["connection"]["status"], "not_connected")
+        self.assertEqual(sync_due_analytics(self.env.platform), 0)
 
 
 if __name__ == "__main__":

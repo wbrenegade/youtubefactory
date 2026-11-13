@@ -91,7 +91,9 @@ class SaasSettings:
     session_secret: str = ""                 # SESSION_SECRET: signs file links (URL_SIGNING_SECRET is the legacy alias)
     youtube_mode: str = "mock"               # mock (never touches YouTube) | real_test (real API, allowlisted test channels) | live (any customer channel)
     youtube_audit_approved: bool = False     # Google passed FaceFree's YouTube API audit: until then every upload is sent as Private
-    youtube_daily_quota_units: int = 10000   # Google's default project quota; platform usage is an ESTIMATE
+    youtube_daily_quota_units: int = 10000   # GENERAL bucket (all methods except videos.insert/search.list); usage is an ESTIMATE
+    youtube_quota_uploads_per_day: int = 100  # VIDEO UPLOADS bucket: videos.insert calls per day (Google default since June 2026)
+    youtube_quota_search_per_day: int = 100   # SEARCH bucket: search.list calls per day
     youtube_quota_warn_ratio: float = 0.8
     youtube_real_test_channel_ids: list[str] = field(default_factory=list)
     youtube_blocked_channel_ids: list[str] = field(default_factory=list)
@@ -303,7 +305,9 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         past_due_grace_days=int(e.get("PAST_DUE_GRACE_DAYS") or 3), email_backend=(e.get("EMAIL_BACKEND") or "outbox").lower(),
         admin_emails=_csv(e.get("ADMIN_EMAILS"), lower=True),
         session_secret=e.get("SESSION_SECRET", ""),
-        youtube_mode=_youtube_mode(e), youtube_daily_quota_units=int(e.get("YOUTUBE_DAILY_QUOTA_UNITS") or 10000),
+        youtube_mode=_youtube_mode(e), youtube_daily_quota_units=int(e.get("YOUTUBE_QUOTA_GENERAL_UNITS_PER_DAY") or e.get("YOUTUBE_DAILY_QUOTA_UNITS") or 10000),
+        youtube_quota_uploads_per_day=int(e.get("YOUTUBE_QUOTA_UPLOADS_PER_DAY") or 100),
+        youtube_quota_search_per_day=int(e.get("YOUTUBE_QUOTA_SEARCH_PER_DAY") or 100),
         youtube_audit_approved=_bool(e.get("YOUTUBE_AUDIT_APPROVED"), False),
         youtube_real_test_channel_ids=_csv(e.get("YOUTUBE_REAL_TEST_CHANNEL_IDS")), youtube_blocked_channel_ids=_csv(e.get("YOUTUBE_BLOCKED_CHANNEL_IDS")),
         youtube_derived_analytics_enabled=_bool(e.get("YOUTUBE_DERIVED_ANALYTICS_ENABLED"), False),

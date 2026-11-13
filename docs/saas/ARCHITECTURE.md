@@ -81,5 +81,5 @@ A retry of the same job never consumes a second credit.
   security assessment for restricted scopes; confirm current requirements before submission).
 * Consent screen: app name, logo, support email, privacy policy URL (`/privacy`), terms URL (`/terms`), data deletion (`/data-deletion`).
   All three pages are **DRAFTS** and need legal review.
-* YouTube API quota: default project quota is limited; uploads cost many units → **quota extension request REQUIRED** before launch.
+* YouTube API quota (granular model since June 2026): videos.insert has its own bucket (default 100 uploads/day), search.list its own (100/day), everything else shares 10,000 units/day. One upload = 1 upload call + ~52 general units. A quota extension is needed only past ~100 uploads/day.
 * Verification status: **NOT STARTED**.

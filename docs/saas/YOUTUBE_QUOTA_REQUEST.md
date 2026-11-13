@@ -1,39 +1,60 @@
-# YouTube Data API quota extension — data package (DRAFT, NOT SUBMITTED)
+# YouTube Data API quota extension: data package (DRAFT, NOT SUBMITTED)
 
-Unit costs used by the platform (`saas/quota.py UNIT_COSTS`; **verify against Google's current quota table before submitting**):
-videos.insert 1600 · thumbnails.set 50 · search.list 100 · channels.list 1 · videos.list 1 · playlistItems.list 1.
-Default project quota: 10,000 units/day (resets at midnight Pacific Time).
+Updated 2026-11-08 for Google's granular quota model (YouTube Data API revision history, 1 June 2026). The table this uses is https://developers.google.com/youtube/v3/determine_quota_cost. The code's version is `saas/quota.py` `METHOD_COSTS`.
 
-## Per-upload cost (as implemented)
+| Bucket | Methods | Cost | Google's default per day | FaceFree setting |
+|---|---|---|---|---|
+| Video Uploads | `videos.insert` | 1 per call | 100 calls | `YOUTUBE_QUOTA_UPLOADS_PER_DAY` |
+| Search | `search.list` | 1 per call | 100 calls | `YOUTUBE_QUOTA_SEARCH_PER_DAY` (not used by FaceFree) |
+| General | everything else (`thumbnails.set` 50, `channels.list` / `videos.list` / `playlistItems.list` 1) | per method | 10,000 units | `YOUTUBE_QUOTA_GENERAL_UNITS_PER_DAY` |
 
-| Call | Units | Why |
+- All buckets reset at midnight Pacific Time.
+- The project's real limits may differ from these defaults. Check Google Cloud Console → IAM & Admin → Quotas for project 1090836536462 and set the variables to match.
+
+## Per-upload use (as implemented)
+
+| Call | Bucket | Units | Why |
+|---|---|---|---|
+| channels.list (identity check before the upload) | General | 1 | never post to the wrong channel |
+| videos.insert (resumable) | Video Uploads | 1 | the upload; a resumed session is still one call |
+| thumbnails.set | General | 50 | custom thumbnail |
+| videos.list (status check) | General | 1 | confirm privacy and schedule |
+| **Total** | | **1 upload call + 52 general units** | about **100 uploads a day** on the defaults, limited by Video Uploads |
+
+**Other operations:**
+- **Reconcile**, only after an uncertain upload: `channels.list` ×2 + `playlistItems.list` + `videos.list`, about 4 general units.
+- **Analytics** uses the separate YouTube Analytics API, plus 2 general units per channel for each daily sync.
+- **Topic discovery** with `search.list` is not used by the hosted product.
+
+## Projection
+
+- **Video Uploads per day** ≈ uploads per day
+- **General units per day** ≈ uploads × 52 + reconciles × 4 + connects × 1 + analytics channels × 2
+
+| Scenario (illustrative, not a forecast) | Uploads/day | General units/day |
 |---|---|---|
-| channels.list (identity check before upload) | 1 | never post to the wrong channel |
-| videos.insert (resumable) | 1600 | the upload |
-| thumbnails.set | 50 | custom thumbnail |
-| videos.list (status verification) | 1 | confirm privacy / schedule |
-| **Total** | **1652** | → **6 uploads/day** on the default quota |
+| 10 creators × 3 videos/week | ≈ 4.3 | ≈ 230 |
+| 50 creators × 3 videos/week | ≈ 21.4 | ≈ 1,120 |
+| 200 creators × 3 videos/week | ≈ 85.7 | ≈ 4,460 |
+| 500 creators × 3 videos/week | ≈ 214 | ≈ 11,150 |
 
-Reconcile (only after an uncertain upload): channels.list ×2 + playlistItems.list + videos.list ≈ 4 units.
-Analytics uses the separate YouTube Analytics API. Topic discovery via search.list is NOT used in the hosted beta (curated lists only).
+## History
 
-## Projection formula
+Measured on local staging on 2026-10-22, under the OLD single-pool model (`videos.insert` counted as 1,600 units). Those `api_usage` rows are kept exactly as they were recorded. Today's code counts their *calls*, not their units, if they fall on the current quota day.
+- `videos.insert`: 5 calls
+- `thumbnails.set`: 4
+- `channels.list`: 12
+- `videos.list`: 5
+- `playlistItems.list`: 1
 
-`daily units ≈ uploads_per_day × 1652 + reconciles × 4 + connects × 1`
+Under the new model, that is 5 upload calls and 217 general units.
 
-| Scenario (illustrative, not a forecast) | Uploads/day | Units/day |
-|---|---|---|
-| Private beta: 10 creators × 3 videos/week | ≈ 4.3 | ≈ 7,100 |
-| 50 creators × 3 videos/week | ≈ 21.4 | ≈ 35,400 |
-| 200 creators × 3 videos/week | ≈ 85.7 | ≈ 141,600 |
+## What to include in the request
 
-Measured on local staging (MOCK YOUTUBE; no real quota consumed), 2026-10-22 `api_usage` after the staging drills:
-videos.insert 5 calls = 8,000 units (1 of them the deliberate lost-confirmation drill, still counted because Google would charge it) ·
-thumbnails.set 4 = 200 · channels.list 12 = 12 · videos.list 5 = 5 · playlistItems.list 1 = 1 → **8,218 units**, i.e. the model
-(1,652 per upload; no thumbnail call after the failed one) holds. This crossed the 80% warning, which the admin dashboard showed.
+- the product description and the verified OAuth app
+- the per-upload breakdown above
+- the anti-duplication controls: identity check, AMBIGUOUS + reconcile, and idempotency keys
+- the per-bucket estimate dashboard with its 80% warnings and atomic reservations
+- the projected need for the target customer count
 
-## What to include in the request (when ready)
-
-Product description, the verified OAuth app, the per-upload breakdown above, the anti-duplication controls (identity check, AMBIGUOUS
-+ reconcile, idempotency keys), the estimate dashboard + 80% warnings, and the projected requirement for the target customer count.
-Blocked on: Google verification, a production domain, and the compliance review.
+The ready-to-paste answers are in `YOUTUBE_API_AUDIT_ANSWERS.md`.

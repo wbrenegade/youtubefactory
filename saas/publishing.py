@@ -137,7 +137,8 @@ def checklist(s: Session, platform: Platform, ws: Workspace, video: Video, chann
                        "Made for kids" if channel is not None and channel.made_for_kids else "Not made for kids"))
     items.append(_item("synthetic_media", "Altered or synthetic content declared", req.contains_synthetic_media in (True, False),
                        "Declared: contains synthetic media" if req.contains_synthetic_media else "Declared: no synthetic media"))
-    items.append(_item("quota", "Estimated YouTube API quota available today", Q.can_afford_upload(s, platform), "Uploads resume after midnight Pacific Time."))
+    items.append(_item("quota", "Estimated YouTube API quota available today (upload calls and general units)",
+                       Q.can_afford_upload(s, platform, thumbnail=bool(video.thumbnail_asset_id)), "Uploads resume after midnight Pacific Time."))
     return items
 
 
@@ -260,10 +261,33 @@ def _fail(s: Session, platform: Platform, job: GenerationJob, att: PublishAttemp
     _finish(s, platform, job, job_state, message, internal)
 
 
+def _wait_for_quota(s: Session, platform: Platform, job: GenerationJob, att: PublishAttempt, retry_at: Any, why: str) -> None:
+    """Not enough YouTube quota for this upload right now: nothing was sent, so it goes back to the queue until capacity returns
+    (the next midnight Pacific Time, or a few minutes when only in-flight uploads hold the rest). Never counted as a failure."""
+    att.state, att.started_at, att.worker_attempt_id = "QUEUED", None, None
+    att.diagnostic = f"Waiting for YouTube quota ({why}). Nothing was uploaded; it starts again automatically."[:500]
+    job.state, job.lease_owner, job.lease_expires_at, job.paid_stage_in_flight = "QUEUED", None, None, None
+    job.not_before, job.updated_at = retry_at, platform.now()
+    job.public_message = "Waiting for YouTube's daily upload allowance. It will be posted automatically when it resets."
+    s.add(JobEvent(job_id=job.id, workspace_id=job.workspace_id, state="QUEUED", message="Waiting for YouTube quota", attempt_id=job.attempt_id))
+    notify(s, job.workspace_id, "needs_review", "Upload waiting for YouTube", "YouTube's daily upload allowance for FaceFree is used up. "
+           "Your video will be posted automatically after it resets (midnight Pacific Time).", link=f"/app/videos/{job.video_id}",
+           dedupe_key=f"quotawait:{att.id}:{Q.quota_day(platform.now())}")
+    audit(s, "publish.quota_wait", workspace_id=job.workspace_id, target_type="publish_attempt", target_id=att.id, details={"why": why})
+
+
 def execute_publish(platform: Platform, job_id: str, attempt_id: str, worker_id: str) -> None:
+    holder: dict[str, str | None] = {"reservation": None}
+    try:
+        _execute_publish(platform, job_id, attempt_id, worker_id, holder)
+    finally:   # whatever happened, the calls made are recorded and the held capacity is released
+        Q.settle(platform, holder["reservation"])
+
+
+def _execute_publish(platform: Platform, job_id: str, attempt_id: str, worker_id: str, holder: dict[str, str | None]) -> None:
     from .jobs import _finish
     from .storage import check_key
-    from .youtube import UploadAmbiguous, UploadRejected, access_token_for
+    from .youtube import UploadAmbiguous, UploadQuotaExceeded, UploadRejected, access_token_for
 
     with platform.db.session() as s:
         job = s.get(GenerationJob, job_id)
@@ -286,17 +310,26 @@ def execute_publish(platform: Platform, job_id: str, attempt_id: str, worker_id:
         req = PublishRequest(visibility=meta.get("requestedVisibility") or meta.get("visibility") or "private", title=meta.get("title") or v.title,
                              description=meta.get("description") or "", tags=meta.get("tags") or [], category_id=meta.get("categoryId"),
                              publish_at=_aware(att.publish_at), contains_synthetic_media=bool(meta.get("containsSyntheticMedia", True)))
-        critical = {"file", "channel", "channel_allowed", "publishing_enabled", "schedule", "quota", "made_for_kids", "synthetic_media", "title"}
+        # quota is not a failure condition here: the atomic reservation below is the gate, and a shortage waits instead of failing
+        critical = {"file", "channel", "channel_allowed", "publishing_enabled", "schedule", "made_for_kids", "synthetic_media", "title"}
         failed = [i for i in checklist(s, platform, ws, v, ch, req, for_attempt=att.id) if not i["ok"] and i["key"] in critical]
         if failed:
             _fail(s, platform, job, att, f"Not posted: {failed[0]['label']}." + (f" {failed[0]['detail']}" if failed[0]["detail"] else ""),
                   f"pre-upload check failed: {failed[0]['key']}")
             return
+        res = Q.reserve(s, platform, f"upload:{att.id}", Q.upload_plan(thumbnail=bool(v.thumbnail_asset_id)))
+        if not res.ok:
+            _wait_for_quota(s, platform, job, att, res.retry_at, f"{res.bucket} {res.why}")
+            return
+        holder["reservation"] = res.id
         try:
             token = access_token_for(s, platform, ch)
             identities = {c["id"] for c in platform.google.my_channels(access_token=token)}
         except HTTPException as exc:
             _fail(s, platform, job, att, f"Not posted: {exc.detail}", "token refresh failed", job_state="NEEDS_ATTENTION")
+            return
+        except Q.QuotaExhausted as exc:   # general quota used up (Google said so) before any upload byte: wait for the reset
+            _wait_for_quota(s, platform, job, att, Q.next_reset(platform.now()) + timedelta(minutes=5), f"{exc.bucket} {exc.reason} reported by Google")
             return
         except Exception as exc:  # noqa: BLE001 - Google unreachable before any upload byte: definitive, safe to try again later
             _fail(s, platform, job, att, "Not posted: YouTube could not be reached. Nothing was uploaded; you can try again.", repr(exc))
@@ -325,9 +358,18 @@ def execute_publish(platform: Platform, job_id: str, attempt_id: str, worker_id:
                 for chunk in iter(lambda: src.read(1 << 20), b""):
                     dst.write(chunk)
             yt_id = platform.google.upload_video(access_token=token, path=str(local), metadata=upload_meta)
+    except UploadQuotaExceeded as exc:   # Google refused the session for quota: nothing was sent; wait for the reset
+        with platform.db.session() as s:
+            job, att = s.get(GenerationJob, job_id), s.get(PublishAttempt, att_id)
+            _wait_for_quota(s, platform, job, att, Q.next_reset(platform.now()) + timedelta(minutes=5), f"video_uploads {exc.reason} reported by Google")
+        return
     except UploadRejected as exc:
         with platform.db.session() as s:
             job, att = s.get(GenerationJob, job_id), s.get(PublishAttempt, att_id)
+            if "uploadLimitExceeded" in str(exc):   # the CHANNEL's own YouTube upload limit, not FaceFree's project quota
+                _fail(s, platform, job, att, "YouTube says this channel has reached its own upload limit for now. Nothing was posted; "
+                      "try again later.", str(exc))
+                return
             _fail(s, platform, job, att, "YouTube refused the upload before anything was sent. Nothing was posted; you can try again.", str(exc))
             notify(s, job.workspace_id, "needs_review", "Upload failed", "YouTube refused the upload. Nothing was posted.", link=f"/app/videos/{job.video_id}",
                    dedupe_key=f"upfail:{att_id}")
@@ -359,6 +401,8 @@ def execute_publish(platform: Platform, job_id: str, attempt_id: str, worker_id:
                 with platform.storage.open(thumb_key) as src:
                     tp.write_bytes(src.read())
                 platform.google.set_thumbnail(access_token=token, video_id=yt_id, path=str(tp), content_type=thumb_type)
+        except Q.QuotaExhausted:
+            notes.append("Custom thumbnail not set: YouTube's daily API quota is used up. Set it in YouTube Studio or try again tomorrow.")
         except Exception as exc:  # noqa: BLE001 - the video is posted; a missing custom thumbnail is reported, not fatal
             notes.append(f"Custom thumbnail not set ({str(exc)[:80]}).")
     status = None
@@ -416,6 +460,9 @@ def reconcile(s: Session, platform: Platform, ctx: TenantContext, attempt_id: st
     a = get_owned(s, PublishAttempt, attempt_id, ctx)
     v = get_owned(s, Video, a.video_id, ctx)
     ch = get_owned(s, Channel, a.channel_id, ctx)
+    if action in ("refresh", "link", "check") and not Q.general_available(s, platform, 4):
+        raise HTTPException(status_code=429, detail="YouTube's daily API quota for FaceFree is used up. Try again after midnight Pacific Time; "
+                                                    "nothing is posted again in the meantime.")
     if action == "refresh":
         if a.state != "PROCESSING" or not a.youtube_video_id:
             raise HTTPException(status_code=409, detail="Only an upload that is still processing can be refreshed.")
