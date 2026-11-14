@@ -353,3 +353,47 @@ class CarTopicRoutingTests(unittest.TestCase):
             self.assertTrue(p["what_is_it"].startswith("Which is the "), p["what_is_it"])
         self.assertEqual(parse_idea("What is credit utilization?")["form"], "what")
         self.assertEqual(parse_idea("What causes rust?")["what_is_it"], "What causes rust?")
+
+
+class ThumbnailHeadlineCapTests(unittest.TestCase):
+    """2026-11-14: the 0-60 video stopped at the thumbnail check because the headline was the whole 9-word question.
+    Every topic must now get a headline of at most 5 words, and a headline the font can't fit is shortened, not fatal."""
+
+    LONG = ["What the fastest 0 to 60 production gasoline vehicle?",
+            "What is the most expensive car ever sold at auction in the United States?",
+            "How did the Ford Model T change the way ordinary American families travelled?",
+            "Explain the complete history of the internal combustion engine from 1860 to today",
+            "Which is the largest animal that has ever lived on planet earth?"]
+
+    def test_every_headline_is_five_words_or_fewer(self):
+        from scripts.youtube_factory.core.metadata_generic import thumbnail_headline
+
+        for idea in self.LONG:
+            h = thumbnail_headline(idea)
+            self.assertLessEqual(len(h.split()), 5, (idea, h))
+            self.assertGreaterEqual(len(h.split()), 2, (idea, h))
+
+    def test_record_questions_keep_their_meaning(self):
+        from scripts.youtube_factory.core.metadata_generic import thumbnail_headline
+
+        self.assertEqual(thumbnail_headline("What the fastest 0 to 60 production gasoline vehicle?"), "FASTEST 0-60 PRODUCTION GASOLINE VEHICLE?")
+        self.assertEqual(thumbnail_headline("What is the most expensive car ever sold at auction in the United States?"), "MOST EXPENSIVE CAR?")
+
+    def test_shorter_fallbacks_shrink(self):
+        from scripts.youtube_factory.core.metadata_generic import shorter_headlines
+
+        out = shorter_headlines("WHAT THE FASTEST 0 TO 60 PRODUCTION GASOLINE VEHICLE")
+        self.assertTrue(out)
+        self.assertTrue(all(len(h.split()) <= 4 for h in out), out)
+
+    def test_long_headline_thumbnail_passes(self):
+        import tempfile
+
+        from scripts.youtube_factory.core.metadata_generic import thumbnail_input
+        from scripts.youtube_factory.thumbnail_generic import render_thumbnail_generic
+
+        for idea in self.LONG:
+            cfg = thumbnail_input(idea, load_profile(ROOT, "cars"))
+            with tempfile.TemporaryDirectory() as d:
+                r = render_thumbnail_generic({"thumbnail": cfg}, Path(d) / "t.png")
+            self.assertEqual(r["errors"], [], (idea, cfg["headline"]))

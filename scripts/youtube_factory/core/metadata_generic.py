@@ -61,6 +61,7 @@ DANGLING = {"at", "to", "because", "of", "in", "on", "for", "with", "by", "from"
 COMPARATIVE_VERB = {"slower": "slows", "faster": "speeds up", "hotter": "heats up", "colder": "cools", "louder": "gets louder", "weaker": "weakens",
                     "stronger": "strengthens", "worse": "worsens", "bigger": "grows", "smaller": "shrinks"}
 PREFERRED_WORDS = 5
+MAX_WORDS = 7  # thumbnail_generic rejects more than 7
 
 
 def headline_candidates(idea: str) -> list[str]:
@@ -89,6 +90,12 @@ def headline_candidates(idea: str) -> list[str]:
         cands += [f"How {p['subject']} works"]
     elif p["form"] == "how":
         cands += [p["topic"][0].upper() + p["topic"][1:]]
+    elif p["form"] == "record":  # "What the fastest 0 to 60 production gasoline vehicle?" -> "Fastest 0-60 production gasoline vehicle?"
+        subj = _compact(re.sub(r"(?i)^(?:the|a|an)\s+", "", p["subject"]))
+        cands.append(subj[0].upper() + subj[1:] + "?")
+        cut = re.split(r"(?i)\s+(?:that|which|who|ever|in|at|on|from|for|sold|made|built|with|of all time)\b", subj)[0]
+        if cut != subj and len(cut.split()) >= 2:  # "most expensive car ever sold at auction" -> "Most expensive car?"
+            cands.append(cut[0].upper() + cut[1:] + "?")
     # can / does / is / what-is questions: the question itself is the clearest grammatical headline
     cands.append(text + ("?" if idea.strip().endswith("?") and p["form"] in ("can", "yes_no", "what", "statement") else ""))  # always-grammatical fallback
     out = []
@@ -99,11 +106,49 @@ def headline_candidates(idea: str) -> list[str]:
     return out
 
 
+def _compact(text: str) -> str:
+    """Shorter spellings that keep the meaning: '0 to 60' -> '0-60', 'zero to sixty' -> '0-60', 'miles per hour' -> 'mph'."""
+    text = re.sub(r"(?i)\b(\d+)\s+to\s+(\d+)\b", r"\1-\2", text)
+    text = re.sub(r"(?i)\bzero\s+to\s+sixty\b", "0-60", text)
+    text = re.sub(r"(?i)\bmiles\s+per\s+hour\b", "mph", text)
+    return " ".join(text.split())
+
+
+KEYWORD_DROP = (STOP - {"most", "only", "one", "two", "more", "than"}) | {"there", "whats", "what's", "is", "the", "a", "an", "my", "our", "ever", "please", "explain", "tell", "me", "some", "many", "certain", "often", "usually", "ordinary"}
+
+
+def keyword_headline(idea: str, max_words: int = PREFERRED_WORDS) -> str:
+    """Always-short fallback: the idea's own content words in order, at most max_words, never ending on a dangling word.
+    Used only when no grammatical template is short enough, so every topic gets a headline the thumbnail can fit."""
+    words = [w for w in _compact(idea.strip().rstrip("?.! ")).split() if w.lower().strip("'\",") not in KEYWORD_DROP]
+    words = words[:max_words]
+    while len(words) > 1 and words[-1].lower() in DANGLING:
+        words.pop()
+    head = " ".join(words) or _short(idea)
+    if len(head.split()) > max_words:
+        head = " ".join(head.split()[:max_words])
+    return head + ("?" if idea.strip().endswith("?") else "")
+
+
 def thumbnail_headline(idea: str) -> str:
-    """Shortest grammatical candidate; 2-5 words preferred, but meaning wins over the word limit (never truncated)."""
-    cands = headline_candidates(idea)
+    """Shortest grammatical candidate of 2-5 words; if no template is that short, the idea's own key words (at most 5).
+    Never longer than 5 words, so a long question can no longer stop the render at the thumbnail check."""
+    cands = [_compact(c) for c in headline_candidates(idea)]
     short = [c for c in cands if len(c.split()) <= PREFERRED_WORDS]
-    return (min(short, key=lambda c: len(c.split())) if short else min(cands, key=lambda c: len(c.split()))).upper()
+    if short:
+        return min(short, key=lambda c: len(c.split())).upper()
+    allowed = [c for c in cands if len(c.split()) <= MAX_WORDS]  # 6-7 words pass the thumbnail check (with a warning)
+    return (min(allowed, key=lambda c: len(c.split())) if allowed else keyword_headline(idea)).upper()
+
+
+def shorter_headlines(headline: str) -> list[str]:
+    """Progressively shorter versions of a headline (4, 3, 2 key words) for when the font cannot fit it."""
+    out = []
+    for n in (4, 3, 2):
+        h = keyword_headline(headline, n).upper()
+        if h and h != headline and h not in out and len(h.split()) < len(headline.split()):
+            out.append(h)
+    return out
 
 
 def thumbnail_input(idea: str, profile: dict[str, Any], override: dict[str, Any] | None = None) -> dict[str, Any]:

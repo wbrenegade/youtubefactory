@@ -88,10 +88,11 @@ class ThumbnailHeadlineTests(unittest.TestCase):
         self.assertEqual(self.h("Why did the Roman Empire fall?"), "WHY THE ROMAN EMPIRE FELL")
         self.assertEqual(self.h("What causes inflation?"), "WHAT CAUSES INFLATION")
 
-    def test_long_title_stays_whole_rather_than_broken(self):
+    def test_long_title_becomes_its_key_words(self):
+        # 2026-11-14: a whole 13-word title fails the thumbnail check (max 7 words) and stopped real videos; use the key words
         idea = "Why do some electric vehicle batteries lose range faster in extreme cold weather?"
         out = self.h(idea)
-        self.assertEqual(out, "WHY SOME ELECTRIC VEHICLE BATTERIES LOSE RANGE FASTER IN EXTREME COLD WEATHER")
+        self.assertEqual(out, "ELECTRIC VEHICLE BATTERIES LOSE RANGE?")
 
     def test_never_dangling_or_broken(self):
         from scripts.youtube_factory.core.metadata_generic import DANGLING

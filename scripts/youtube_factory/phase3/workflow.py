@@ -615,6 +615,8 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
         audio_settings = render_audio_settings(settings.root, load_profile(settings.root, topic["domain"]), topic.get("narration"))
         if brand["thumbnail_style"] != "automotive_legacy":
             thumb = meta.get("thumbnail") or thumbnail_input(topic.get("idea") or topic["question"], load_profile(settings.root, topic["domain"]))
+            if thumb.get("engine") == "generic" and len(str(thumb.get("headline", "")).split()) > 7:  # saved before headlines were capped (the check rejects > 7 words)
+                thumb = dict(thumb, headline=thumbnail_input(topic.get("idea") or topic["question"], load_profile(settings.root, topic["domain"]))["headline"])
         else:
             thumb = (meta.get("thumbnail_headlines") or [{"line_1": "BEFORE YOU", "line_2": "REPLACE IT", "tagline": topic["question"][:32].upper()}])[meta.get("selected", {}).get("thumbnail", 0)]
     else:

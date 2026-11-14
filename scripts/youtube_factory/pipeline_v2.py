@@ -110,6 +110,21 @@ def run_pipeline_v2(*, project_root: Path, content_path: Path, workers: int | No
         from .thumbnail_generic import render_thumbnail_generic
 
         thumb_qc = render_thumbnail_generic(spec, thumbnail_path)
+        if thumb_qc["errors"] and (spec["thumbnail"].get("headline") or "").strip():
+            # A headline the font cannot fit must never stop a video: retry with shorter versions of the same words.
+            from .core.metadata_generic import shorter_headlines
+
+            first = thumb_qc
+            for shorter in shorter_headlines(str(spec["thumbnail"]["headline"]).strip().upper()):
+                trial = dict(spec, thumbnail=dict(spec["thumbnail"], headline=shorter))
+                attempt = render_thumbnail_generic(trial, thumbnail_path)
+                if not attempt["errors"]:
+                    attempt.setdefault("warnings", []).append(f"headline shortened to fit: '{first['text'][0]['text'] if first.get('text') else ''}' -> '{shorter}'")
+                    thumb_qc = attempt
+                    spec["thumbnail"]["headline"] = shorter
+                    break
+            else:  # nothing shorter fit either: keep the original image so the file matches the report
+                render_thumbnail_generic(spec, thumbnail_path)
     else:
         thumb_qc = render_thumbnail_v2(spec, thumbnail_path)
     check_thumbnail(report, thumb_qc)
