@@ -313,3 +313,43 @@ class TLSTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CarTopicRoutingTests(unittest.TestCase):
+    """2026-11-13: "What the fastest 0 to 60 production gasoline vehicle?" picked as Automotive was researched with the repair
+    profile ("which diagnostic checks before replacing parts") and stopped with too few facts. It must never happen again."""
+
+    def test_only_repair_questions_keep_the_repair_profile(self):
+        from scripts.youtube_factory.core.classify import refine_domain
+
+        for t in ("What the fastest 0 to 60 production gasoline vehicle?", "Whats the fastest production car", "How does a turbocharger work?",
+                  "History of the Ford Mustang", "How does a hybrid car save gas?", "Bugatti Chiron vs Koenigsegg Jesko", "How do brakes work?"):
+            self.assertEqual(refine_domain("automotive", t), "cars", t)
+        for t in ("Why do my brakes squeal?", "Car won't start in cold weather", "What does P0420 mean?", "Why is my check engine light on?",
+                  "Why does my car battery keep dying overnight?", "How often should I change my oil?", "Why do brake rotors warp?"):
+            self.assertEqual(refine_domain("automotive", t), "automotive", t)
+        self.assertEqual(refine_domain("science", "What is the fastest animal?"), "science")
+
+    def test_cars_profile_has_no_repair_questions_and_uses_car_press(self):
+        from scripts.youtube_factory.core.profiles import load_profile, validate_profile
+        from scripts.youtube_factory.core.questions import build_questions
+
+        p = load_profile(ROOT, "cars")
+        self.assertEqual(validate_profile(p), [])
+        self.assertIn("caranddriver.com", p["source_policy"]["trusted_search_domains"])
+        qs = build_questions("What the fastest 0 to 60 production gasoline vehicle?", p)
+        text = " ".join(q["intent"] for q in qs)
+        self.assertNotIn("replacing parts", text)
+        self.assertNotIn("What is What", text)
+        self.assertEqual([q["id"] for q in qs if q["required"]], ["what_is_it", "why_it_happens"])
+
+    def test_record_questions_without_a_verb_are_understood(self):
+        from scripts.youtube_factory.core.questions import parse_idea
+
+        for t in ("What the fastest 0 to 60 production gasoline vehicle?", "Whats the fastest production car", "What's the tallest building?",
+                  "What is the fastest production car?", "Which is the oldest university?"):
+            p = parse_idea(t)
+            self.assertEqual(p["form"], "record", t)
+            self.assertTrue(p["what_is_it"].startswith("Which is the "), p["what_is_it"])
+        self.assertEqual(parse_idea("What is credit utilization?")["form"], "what")
+        self.assertEqual(parse_idea("What causes rust?")["what_is_it"], "What causes rust?")

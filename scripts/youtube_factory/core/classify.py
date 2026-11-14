@@ -75,3 +75,33 @@ def classify(root: Path, idea: str) -> Classification:
         return Classification(top, confidence, reason, second if second_s > 0 else FALLBACK, scores, matched)
     why = "no domain keywords matched" if top_s == 0 else f"weak/ambiguous match (best {top} score {top_s}, confidence {confidence})"
     return Classification(FALLBACK, round(1.0 - confidence, 2) if top_s else 1.0, f"fallback: {why}", top if top_s > 0 else None, scores, matched)
+
+
+# 2026-11-13: customers pick "Automotive" for any car topic, but the automotive profile is a repair/diagnosis profile (its critical
+# questions are "which checks before replacing parts", its sources are service data). A record or how-it-works question
+# ("What is the fastest 0 to 60 production car?") could never pass its coverage gate. Only symptom, fault and maintenance topics
+# keep the repair profile; every other car topic is made with the "cars" profile. When unsure, a topic goes to "cars": a repair
+# question there still gets a normal explainer, while a non-repair question in the repair profile always stops.
+REPAIR_RE = re.compile(
+    r"\b(won'?t|wont|doesn'?t|does not|will not|can'?t|isn'?t|keeps?|stopped)\b.{0,40}\b(start|crank|turn|work|charg|shift|stop|idle|run)"
+    r"|\b(noises?|squeal\w*|squeak\w*|grind\w*|rattl\w*|knock\w*|clunk\w*|whin\w*|hum(ming)?|whistl\w*|leak\w*|drips?|smells?|smok\w*|vibrat\w*|shak\w*|"
+    r"shudder\w*|wobbl\w*|pulls? to|pulling to|overheat\w*|stall\w*|misfir\w*|rough idle|hesitat\w*|sputter\w*|surg(e|es|ing)|check engine|"
+    r"warning light|light (is |stays |comes )?on|(trouble|error|fault|obd2?|obd-ii|dtc) codes?|diagnos\w*|symptoms?|replac\w*|repair\w*|fix\w*|"
+    r"broken|failing|failed|failure|worn|wear(ing)? out|dying|dead battery|drain\w*|no start|hard start|maintenance|service interval|oil change|"
+    r"how often|when should|should i|problems?|issues?|troubleshoot\w*|warp\w*|pulsat\w*|spongy|soft pedal|slipp\w*|clogged|corrod\w*|"
+    r"bad (spark|battery|alternator|starter|sensor|o2|fuel|brake|wheel|tie|ball|cv|catalytic)|mpg (dropped|drop)|gas mileage (dropped|drop))\b",
+    re.I)
+REPAIR_CODE_RE = re.compile(r"\b[pbcu][0-3][0-9a-f]{3}\b", re.I)
+
+
+def is_repair_topic(idea: str) -> bool:
+    """A symptom, fault, diagnosis or maintenance question (the automotive repair profile's job). Wording only: the Phase 4
+    taxonomy was dropped here because it matched "How does a hybrid car save gas?" (fuel economy) as a repair topic."""
+    return bool(REPAIR_RE.search(idea) or REPAIR_CODE_RE.search(idea))
+
+
+def refine_domain(domain: str, idea: str) -> str:
+    """The profile a video is actually made with. "automotive" stays only for repair topics; other car topics use "cars"."""
+    if domain == "automotive" and not is_repair_topic(idea):
+        return "cars"
+    return domain

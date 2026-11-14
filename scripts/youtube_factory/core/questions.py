@@ -29,6 +29,7 @@ GENERIC = [
     {"id": "not_conclude", "importance": "critical", "section": "what_not_to_conclude", "intent": "What should a viewer NOT conclude {not_conclude}?"},
 ]
 
+SUPERLATIVE_RE = re.compile(r"(?i)\b(\w{3,}est|most|least|first|largest|biggest|smallest|oldest|best|worst|record|top)\b")
 AUX = r"(?:does|do|did|is|are|was|were|can|could|should|would|will|has|have)"
 IRREGULAR_3SG = {"be": "is", "have": "has", "do": "does", "go": "goes"}
 
@@ -196,7 +197,16 @@ def parse_idea(idea: str) -> dict[str, str]:
         clause = " ".join(x for x in (subject, verb_phrase, tail) if x)
         return {"form": "how", "subject": subject, "clause": clause, "topic": f"how {clause}",
                 "what_is_it": f"What is involved when {clause}?", "why_it_happens": f"What is the mechanism by which {clause}?"}
-    m = re.match(r"(?i)^what\s+(?:is|are)\s+(.+)$", text)
+    # "What the fastest car?" / "Whats the fastest car" / "Which is the tallest building?": a missing or contracted verb is read as "is"
+    # (2026-11-13: "What the fastest 0 to 60 ..." became "What is What the fastest 0 to 60 ...?" and research found nothing).
+    m = (re.match(r"(?i)^(?:what|which|who)(?:\s*['’]?s|\s+(?:is|are|was|were))?\s+((?:the|a|an)\s+.+)$", text)
+         or re.match(r"(?i)^what\s+(?:is|are)\s+(.+)$", text))
+    if m and SUPERLATIVE_RE.search(m.group(1)):  # a record question: name the holder and how it was measured
+        subject = re.sub(r"(?i)\s+(?:is|are|was|were)$", "", m.group(1))
+        who = "Who" if text.lower().startswith("who") else "Which"
+        return {"form": "record", "subject": subject, "clause": subject, "topic": subject,
+                "what_is_it": f"{who} is {subject}, and what evidence or measured figure supports it?",
+                "why_it_happens": f"What explains why it is {subject}: which features or conditions make the difference?"}
     if m:  # "What is credit utilization?"
         subject = m.group(1)
         return {"form": "what", "subject": subject, "clause": subject, "topic": subject,
@@ -217,6 +227,10 @@ def parse_idea(idea: str) -> dict[str, str]:
             clause = " ".join(x for x in (subject, aux, verb, tail) if x)
         return {"form": "yes_no", "subject": subject, "clause": clause, "topic": f"whether {clause}",
                 "what_is_it": f"What would it mean if {clause}?", "why_it_happens": f"What mechanism or cause would explain whether {clause}?"}
+    if re.match(r"(?i)^(what|which|who|where|when|how)\b", text):  # any other question ("What causes rust?"): ask it as written
+        return {"form": "question", "subject": text, "clause": text, "topic": text, "about": f"the question \"{text}?\"",
+                "not_conclude": f"from the answer to \"{text}?\"", "what_is_it": f"{text}?",
+                "why_it_happens": f"What explains the answer to \"{text}?\": which mechanism, cause or evidence?"}
     return {"form": "statement", "subject": text, "clause": text, "topic": text,
             "what_is_it": f"What is {text}, in plain terms?", "why_it_happens": f"What mechanism or cause explains {text}?"}
 

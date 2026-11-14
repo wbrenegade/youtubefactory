@@ -204,7 +204,11 @@ class JobRun:
             self.workspace_id = job.workspace_id
             self.topic_title = topic.title if topic else ""
             self.topic_notes = topic.notes if topic else ""
-            self.domain = (channel.domain_profile if channel and channel.domain_profile else (topic.domain if topic else "general_education"))
+            from scripts.youtube_factory.core.classify import refine_domain
+
+            # "Automotive" means car repair to the factory; other car topics (records, how it works, history) use the "cars" profile
+            self.domain = refine_domain(channel.domain_profile if channel and channel.domain_profile else (topic.domain if topic else "general_education"),
+                                        self.topic_title)
             self.meta: dict[str, Any] = dict((job.cost_estimate or {}).get("meta") or {})
             self.completed = set(job.completed_stages or [])
             self.ai_visuals_allowed = BL.can_use_ai_visuals(s, platform, job.workspace_id).ok
@@ -759,6 +763,11 @@ class FactoryPipelineEngine:
         budget = float(self.platform.settings.platform_max_cost_per_video_usd)
         with run.stage("STARTING", repeatable=True):
             slug = run.meta.get("project")
+            if slug and (Project(root, slug).read("topic.json") or {}).get("domain") not in (None, run.domain) \
+                    and not Project(root, slug).path("script.json").exists():
+                run.log(f"Starting research again with the {run.domain} profile (this topic was first researched as "
+                        f"{Project(root, slug).read('topic.json').get('domain')})")
+                slug = None   # e.g. a car-record topic first run with the repair profile: its research can never pass, so begin again
             if not slug:
                 project = new_idea(root, run.topic_title, domain=run.domain, allow_duplicate=f"saas job {run.job_id}")
                 slug = project.slug

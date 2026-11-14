@@ -354,7 +354,7 @@ class FactoryEngineTests(unittest.TestCase):
             calls["conflicts"] += 1
             return conflicts_resolved
 
-        t = c.post("/api/topics", json={"title": "How do hybrid cars switch between engine and motor?", "domain": "automotive"}).json()["id"]
+        t = c.post("/api/topics", json={"title": "Why does my hybrid engine keep stalling at idle?", "domain": "automotive"}).json()["id"]
         job = c.post("/api/generate", json={"topicId": t, "requestId": "repair-req"}).json()
         with patch("scripts.youtube_factory.core.pipeline.run_pipeline", fake_run), \
                 patch("scripts.youtube_factory.phase3.workflow.repair_blocking_flags", fake_repair), \

@@ -1,0 +1,394 @@
+{
+  "id": "cars",
+  "label": "Cars and vehicles (non-repair)",
+  "description": "Car topics that are not repair or diagnosis: records (0-60, top speed), how cars and engines work, history, models and comparisons. Customers who pick Automotive get this profile unless the topic is a symptom, fault or maintenance question (see core/classify.refine_domain).",
+  "channel": "",
+  "default_theme": "automotive_dark",
+  "classifier": {
+    "keywords": {},
+    "patterns": [],
+    "note": "Never chosen by keyword: reached only through refine_domain from Automotive."
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "government and intergovernmental bodies, universities, primary sources, standards bodies",
+        "domain_suffixes": [
+          ".gov",
+          ".edu",
+          ".ac.uk",
+          ".int"
+        ],
+        "domains": [
+          "who.int",
+          "un.org",
+          "oecd.org",
+          "worldbank.org",
+          "loc.gov",
+          "archives.gov",
+          "nature.com",
+          "science.org",
+          "iso.org",
+          "sae.org",
+          "fueleconomy.gov",
+          "nhtsa.gov",
+          "epa.gov",
+          "iihs.org"
+        ]
+      },
+      "B": {
+        "description": "reference institutions, record keepers, the leading car press and manufacturers' own press/spec pages",
+        "domains": [
+          "britannica.com",
+          "nationalgeographic.com",
+          "si.edu",
+          "bbc.co.uk",
+          "bbc.com",
+          "guinnessworldrecords.com",
+          "pbs.org",
+          "merriam-webster.com",
+          "oed.com",
+          "reuters.com",
+          "apnews.com",
+          "fia.com",
+          "caranddriver.com",
+          "motortrend.com",
+          "roadandtrack.com",
+          "topgear.com",
+          "autocar.co.uk",
+          "edmunds.com",
+          "consumerreports.org",
+          "autonews.com",
+          "autoblog.com",
+          "evo.co.uk",
+          "jalopnik.com",
+          "thedrive.com",
+          "hagerty.com",
+          "kbb.com",
+          "media.ford.com",
+          "pressroom.toyota.com",
+          "news.gm.com",
+          "media.stellantisnorthamerica.com",
+          "porsche.com",
+          "newsroom.porsche.com",
+          "media.bugatti.com",
+          "koenigsegg.com",
+          "rimac-automobili.com",
+          "press.lamborghini.com",
+          "media.ferrari.com",
+          "mclaren.press",
+          "press.bmwgroup.com",
+          "media.mercedes-benz.com",
+          "tesla.com",
+          "lucidmotors.com",
+          "dodge.com",
+          "chevrolet.com",
+          "ford.com"
+        ]
+      },
+      "C": {
+        "description": "quality journalism and explainers",
+        "domains": [
+          "smithsonianmag.com",
+          "scientificamerican.com",
+          "theatlantic.com",
+          "vox.com",
+          "newscientist.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "amazon.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "caranddriver.com",
+      "motortrend.com",
+      "roadandtrack.com",
+      "topgear.com",
+      "autocar.co.uk",
+      "edmunds.com",
+      "consumerreports.org",
+      "guinnessworldrecords.com",
+      "hagerty.com",
+      "evo.co.uk",
+      "sae.org",
+      "fueleconomy.gov",
+      "britannica.com",
+      "loc.gov",
+      "who.int",
+      "un.org",
+      "oecd.org",
+      "si.edu",
+      "nationalgeographic.com",
+      "pbs.org",
+      "nature.com",
+      "science.org",
+      "bbc.com",
+      "bbc.co.uk",
+      "reuters.com",
+      "apnews.com",
+      "smithsonianmag.com",
+      "scientificamerican.com",
+      "newscientist.com",
+      "fia.com"
+    ]
+  },
+  "preferred_source_types": [
+    "instrumented road tests by the established car press",
+    "record keepers (Guinness World Records)",
+    "manufacturer specifications and press releases",
+    "standards bodies and government data (SAE, EPA, NHTSA)",
+    "established reference institutions"
+  ],
+  "disallowed_source_types": [
+    "forums",
+    "Reddit",
+    "content farms",
+    "social posts",
+    "dealer marketing",
+    "parts-retailer SEO pages"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "",
+    "consequence_terms": {}
+  },
+  "specific_context": {
+    "label": "model-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": false,
+    "claim_patterns": [
+      "\\bin (some|certain) (countries|states|regions|cases)\\b",
+      "\\b(as of|in) (19|20)\\d\\d\\b",
+      "\\b(model year|MY) ?(19|20)\\d\\d\\b",
+      "\\b(as tested|in our testing|with launch control|one-foot rollout)\\b"
+    ],
+    "source_hosts": [],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer and fact editor for a car explainer channel",
+    "reviewer": "skeptical senior fact-checker",
+    "tone": "clear, engaging, careful",
+    "writer_rules": "Explain clearly, separate facts from interpretation, and keep model-specific figures tied to the model, year and test conditions (who measured it, with or without rollout). When sources disagree on a record, say so instead of picking one.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": []
+  },
+  "visuals": {
+    "preferred_types": [
+      "fullscreen_headline",
+      "concept_illustration",
+      "process_flow",
+      "comparison",
+      "icon_grid",
+      "timeline"
+    ],
+    "avoid_types": []
+  },
+  "prohibited_generalizations": [
+    "context-specific facts presented as universal",
+    "opinion presented as fact"
+  ],
+  "question_importance": {
+    "not_conclude": "important",
+    "varies_by_context": "important"
+  },
+  "questions": [],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "DRIVEN (test branding)",
+    "brand_label": "DRIVEN",
+    "visual_theme": "automotive_dark",
+    "thumbnail_style": "subject_headline",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "2",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Explained",
+      "{idea_short}? Here's What's Actually Going On"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "2",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [],
+    "patterns": [],
+    "note": "Generic factual checker only: numbers, and any sentence the writer marked technical, still need evidence."
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "TEST default: same narrator as automotive; change voice/speed here without renderer changes."
+  },
+  "relevance": {
+    "note": "Car vocabulary: an idea's terms activate the groups that contain them, so a source about 'acceleration' or 'quickest' counts for '0 to 60'.",
+    "concept_groups": [
+      [
+        "60",
+        "0 to 60",
+        "0-60",
+        "zero to sixty",
+        "0-60 mph",
+        "acceleration",
+        "accelerate",
+        "accelerates",
+        "quickest",
+        "quick",
+        "launch"
+      ],
+      [
+        "fastest",
+        "speed",
+        "top speed",
+        "quickest",
+        "mph",
+        "km/h",
+        "record"
+      ],
+      [
+        "production",
+        "production car",
+        "street-legal",
+        "road car",
+        "series production",
+        "production vehicle"
+      ],
+      [
+        "gasoline",
+        "gas",
+        "petrol",
+        "combustion",
+        "internal combustion",
+        "engine"
+      ],
+      [
+        "electric",
+        "ev",
+        "battery electric",
+        "electric vehicle",
+        "electric car"
+      ],
+      [
+        "hybrid",
+        "plug-in hybrid",
+        "phev"
+      ],
+      [
+        "vehicle",
+        "vehicles",
+        "car",
+        "cars",
+        "automobile",
+        "supercar",
+        "hypercar",
+        "sports car"
+      ],
+      [
+        "engine",
+        "motor",
+        "horsepower",
+        "hp",
+        "torque",
+        "turbo",
+        "turbocharger",
+        "supercharger",
+        "v8",
+        "v12",
+        "w16"
+      ],
+      [
+        "tire",
+        "tires",
+        "tyre",
+        "tyres",
+        "traction",
+        "grip",
+        "all-wheel drive",
+        "awd"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 7.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  }
+}
