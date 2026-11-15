@@ -325,3 +325,32 @@ class FastestCarFailureTests(unittest.TestCase):
         from saas.jobs import SAAS_SCRIPT_REPAIR_BUDGET
 
         self.assertGreaterEqual(SAAS_SCRIPT_REPAIR_BUDGET, 0.1184 + 0.359 + 0.1)
+
+class MislabelledSentenceTests(unittest.TestCase):
+    """Job 7e130d2c: the paid fix-up rewrite was thrown away because one sentence citing claims was labelled nontechnical."""
+
+    def _script(self) -> dict[str, Any]:
+        return {"sections": [{"id": "s1", "sentences": [
+            {"text": "The Nevera R reached sixty in under two seconds.", "type": "nontechnical", "claim_ids": ["C1"], "procedure": "none"},
+            {"text": "That is quick.", "type": "nontechnical", "claim_ids": [], "procedure": "none"}]}]}
+
+    def test_generic_writer_promotes_a_cited_nontechnical_sentence(self):
+        from scripts.youtube_factory.core.profiles import load_profile
+        from scripts.youtube_factory.phase3.multipass import context_for_profile, validate_script
+
+        ctx = context_for_profile(load_profile(ROOT, "cars"))
+        s = self._script()
+        errors = validate_script(s, {"sections": [{"id": "s1"}]}, {"C1"}, None, check_length=False, ctx=ctx)
+        self.assertFalse([e for e in errors if "nontechnical" in e], errors)
+        self.assertEqual([x["type"] for x in s["sections"][0]["sentences"]], ["technical", "nontechnical"])
+
+    def test_unverified_ids_are_still_rejected_and_automotive_is_unchanged(self):
+        from scripts.youtube_factory.core.profiles import load_profile
+        from scripts.youtube_factory.phase3.multipass import AUTOMOTIVE, context_for_profile, validate_script
+
+        s = self._script()
+        errors = validate_script(s, {"sections": [{"id": "s1"}]}, set(), None, check_length=False, ctx=context_for_profile(load_profile(ROOT, "cars")))
+        self.assertTrue(any("non-verified" in e for e in errors), errors)
+        s = self._script()
+        errors = validate_script(s, {"sections": [{"id": "s1"}]}, {"C1"}, None, check_length=False, ctx=AUTOMOTIVE)
+        self.assertTrue(any("nontechnical but cites claims" in e for e in errors), errors)

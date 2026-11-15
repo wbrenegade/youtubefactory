@@ -310,11 +310,30 @@ def validate_plan(plan: Any, verified: set[str], targets: dict[str, Any], ctx: W
     return errors
 
 
+def promote_cited_sentences(script: dict[str, Any]) -> int:
+    """Generic writer only (2026-11-15): a sentence labelled nontechnical that still cites claims becomes technical, in place.
+
+    The model mislabelled one sentence and the whole paid rewrite was thrown away (job 7e130d2c). Technical is the stricter
+    label (its claims are checked against the evidence), so promoting never lets an unsupported sentence through; the cited ids
+    are still validated below. Returns how many sentences were promoted."""
+    promoted = 0
+    for sec in script.get("sections", []):
+        if not isinstance(sec, dict) or not isinstance(sec.get("sentences"), list):
+            continue
+        for s in sec["sentences"]:
+            if isinstance(s, dict) and s.get("type") == "nontechnical" and isinstance(s.get("claim_ids"), list) and s["claim_ids"]:
+                s["type"] = "technical"
+                promoted += 1
+    return promoted
+
+
 def validate_script(script: Any, plan: dict[str, Any], verified: set[str], targets: dict[str, Any] | None, *, check_length: bool = True,
                     ctx: WritingContext | None = None) -> list[str]:
     ctx = ctx or AUTOMOTIVE
     if not isinstance(script, dict) or not isinstance(script.get("sections"), list):
         return ['script must be {"sections": [{"id": "s1", "sentences": [...]}]}']
+    if ctx.no_meta:
+        promote_cited_sentences(script)
     errors: list[str] = []
     plan_ids = [s["id"] for s in plan["sections"]]
     got_ids = [s.get("id") for s in script["sections"] if isinstance(s, dict)]
