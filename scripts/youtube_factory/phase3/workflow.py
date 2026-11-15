@@ -431,6 +431,10 @@ def repair_blocking_flags(settings: Settings, project: Project, *, allow_paid: b
     started = time.time()
     try:
         fixed = pass4_revise(writer, topic_data["question"], pack, plan, {"sections": revised["sections"]}, {"findings": findings}, targets, setup["ctx"])
+    except Exception as exc:  # noqa: BLE001 - 2026-11-15: a refused (cap) or invalid rewrite is a normal "could not repair", never a crash
+        project.logger().warning("auto-repair failed: %s", str(exc)[:300])
+        progress(f"    repair failed ({type(exc).__name__}: {str(exc)[:160]})")
+        return {"findings": 0, "cost_usd": round(budget.spent_usd, 6), "reason": f"repair failed: {type(exc).__name__}"}
     finally:
         project.write("multipass/repair_cost.json", {"writer": writer.label, **budget.summary()})
     for sec in fixed["sections"]:

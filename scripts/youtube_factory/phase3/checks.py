@@ -252,6 +252,7 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
             add("review", "repetition", "script", f"headline '{headline}' used {n} times")
 
     sentence_checks(script, pack, add, automotive=domain_rules["automotive"], lexicon=domain_rules["lexicon"],
+                    strict_safety=domain_rules["automotive"] or domain_rules["safety_section_required"],
                     battery_causes=script.get("writer_mode", "legacy_battery") in ("legacy_battery", "legacy_automotive"))
     onscreen_grounding(script, pack, add)
     if script.get("offline_draft"):
@@ -272,6 +273,11 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
 # ---------------------------------------------------------------- Phase 3.1 sentence-level QC (PASS 5)
 
 SAFETY_CUE = re.compile(r"\b(never|do not|don't|wear|careful|caution|danger\w*|safety|protect\w*|hazard\w*|avoid (injur\w*|sparks?|burns?|shocks?|contact|explosion\w*|fires?))\b", re.I)
+# Generic profiles (2026-11-15): "do not" / "never" are ordinary words in an explainer ("These results do not establish one holder"),
+# so they count as a safety instruction only when they open the sentence as a command. Real safety vocabulary always counts.
+# Automotive and safety-section profiles (home repair) keep the strict cue.
+GENERIC_SAFETY_CUE = re.compile(r"^\W*(never|do not|don't)\b|\b(wear (a |an |the |your )?(\w+ )?(helmets?|gloves?|goggles|glasses|masks?|respirators?|boots|protect\w*|ear \w+|eye \w+|seat ?belts?|harness\w*)|careful|caution|danger\w*|safety|protective|hazard\w*|"
+                                r"avoid (injur\w*|sparks?|burns?|shocks?|contact|explosion\w*|fires?))\b", re.I)
 PROHIBITION = re.compile(r"\b(never|do not|don't|must not|should not|avoid)\b", re.I)
 CONTRAST = re.compile(r"\b(do not confuse|don't confuse|not as an?|rather than|instead of|separate from|separately from|not the same as|different from)\b", re.I)
 META = re.compile(r"\b(supplied|provided|available) (evidence|threshold|sources?|claims?|data)\b|\bthe evidence\b|\bevidence (here|does|doesn't|did)\b|\bsupported possibilities\b|\bsupported (checks?|inspection|steps?|causes?|tests?|areas?|procedures?)\b|\bclaim ids?\b", re.I)
@@ -316,7 +322,7 @@ def _verb_supported(verb: str, evidence_text: str) -> bool:
 
 
 def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automotive: bool = True, lexicon: Lexicon | None = None,
-                    battery_causes: bool = True) -> None:
+                    battery_causes: bool = True, strict_safety: bool = True) -> None:
     lexicon = lexicon or lexicon_for("automotive")
     claims = {c.id: c for c in pack.claims}
     any_sentences = False
@@ -352,7 +358,7 @@ def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automo
                 hits = lexicon.fact_hits(text)
                 if len(hits) >= 2 or IMPERATIVE.search(text.strip()):
                     add("review", "possible_hidden_fact", ref, f"nontechnical sentence may state a fact ({', '.join(hits) or 'instruction'}): {text[:80]!r}")
-            if SAFETY_CUE.search(text):
+            if (SAFETY_CUE if strict_safety else GENERIC_SAFETY_CUE).search(text):
                 if not ids:
                     add("block", "unsupported_safety", ref, f"safety statement without evidence: {text[:80]!r}")
                 elif RATIONALE_CUE.search(text) or consequences(text, lexicon):

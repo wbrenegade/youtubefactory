@@ -272,3 +272,56 @@ class WikimediaContactTests(unittest.TestCase):
             self.assertEqual(wikimedia_contact(), "")
         with mock.patch.dict(os.environ, {"YTF_HTTP_CONTACT": "ops@example.org", "PUBLIC_BASE_URL": "https://facefree.studio"}):
             self.assertEqual(wikimedia_contact(), "ops@example.org")
+
+
+class FastestCarFailureTests(unittest.TestCase):
+    """2026-11-15 production failure: 'What's the fastest production car?' saved under the General education default, two
+    hedging sentences flagged as unbacked safety statements, and the repair's JSON fix-up refused by the $0.40 cap -> crash."""
+
+    def test_car_topics_on_the_default_profile_use_the_car_profiles(self):
+        from scripts.youtube_factory.core.classify import refine_domain
+
+        for t in ("What’s the fastest production car?", "Which EV has the most horsepower?", "Bugatti Chiron vs Koenigsegg Jesko",
+                  "What is the quickest 0-60 sedan?"):
+            self.assertEqual(refine_domain("general_education", t), "cars", t)
+        self.assertEqual(refine_domain("general_education", "Why won't my car start in the cold?"), "automotive")
+        for t in ("How does a search engine work?", "Why is the sky blue?", "How do batteries store energy?", "Why do cats purr?"):
+            self.assertEqual(refine_domain("general_education", t), "general_education", t)
+        self.assertEqual(refine_domain("science", "What is the fastest car?"), "science")   # an explicit choice is kept
+
+    def test_generic_safety_cue_ignores_ordinary_negation(self):
+        from scripts.youtube_factory.phase3.checks import GENERIC_SAFETY_CUE, SAFETY_CUE
+
+        hedges = ("These results do not establish one definitive current holder of the record.",
+                  "The fastest number is only half the answer; the protocol decides what crown it can never claim.",
+                  "The fastest number is only half the answer; the protocol decides what crown it can wear proudly.")
+        for h in hedges:
+            self.assertTrue(SAFETY_CUE.search(h))          # the strict (automotive/home repair) cue is unchanged
+            self.assertFalse(GENERIC_SAFETY_CUE.search(h), h)
+        for s in ("Never look directly at the sun.", "Do not mix bleach and ammonia.", "Wear gloves when handling it.", "Always wear safety glasses.", "Wear a bike helmet.",
+                  "That is a fire hazard.", "Safety comes first."):
+            self.assertTrue(GENERIC_SAFETY_CUE.search(s), s)
+
+    def test_a_refused_repair_stops_cleanly_instead_of_crashing(self):
+        from scripts.youtube_factory.phase3 import workflow as W
+        from scripts.youtube_factory.phase3.llm import BudgetExceeded
+
+        written: dict[str, Any] = {}
+        data = {"multipass/plan.json": {"sections": [{"id": "s1"}]}, "multipass/revised.json": {"sections": [{"id": "s1", "sentences": []}]},
+                "topic.json": {"question": "What's the fastest production car?"}, "script.json": {"targets": {"min": 1, "max": 2, "wpm": 150}}}
+        project = SimpleNamespace(read=lambda k, d=None: data.get(k, d), flags=lambda: [], evidence=lambda: None, dir=Path(ROOT),
+                                  write=lambda k, v: written.__setitem__(k, v), logger=lambda: mock.Mock())
+        with mock.patch.object(W, "blocking_findings", return_value=[{"id": "A1", "sentence": "x"}]), \
+                mock.patch("scripts.youtube_factory.phase3.writer_modes.writer_setup", return_value={"ctx": None, "mode": "generic_profile"}), \
+                mock.patch.object(W, "LLMClient", return_value=SimpleNamespace(label="fake")), \
+                mock.patch("scripts.youtube_factory.phase3.multipass.pass4_revise", side_effect=BudgetExceeded("Paid call refused before sending")):
+            out = W.repair_blocking_flags(SimpleNamespace(root=ROOT), project, allow_paid=True, run_cap=0.75, progress=lambda *_: None)
+        self.assertEqual(out["findings"], 0)
+        self.assertIn("BudgetExceeded", out["reason"])
+        self.assertIn("multipass/repair_cost.json", written)
+        self.assertNotIn("multipass/revised.json", written)   # the saved draft is left as it was
+
+    def test_repair_cap_fits_a_revision_and_its_fix_up(self):
+        from saas.jobs import SAAS_SCRIPT_REPAIR_BUDGET
+
+        self.assertGreaterEqual(SAAS_SCRIPT_REPAIR_BUDGET, 0.1184 + 0.359 + 0.1)

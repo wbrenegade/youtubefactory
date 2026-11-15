@@ -100,8 +100,22 @@ def is_repair_topic(idea: str) -> bool:
     return bool(REPAIR_RE.search(idea) or REPAIR_CODE_RE.search(idea))
 
 
+# 2026-11-15: "General education" is the topic form's default, so customers save car questions there without choosing a profile
+# ("What's the fastest production car?" was researched as general education and hedged "no definitive holder"). A topic that is
+# clearly about cars goes to the car profiles from the default too. Narrow on purpose: "engine", "tire" or "battery" alone are
+# not car topics ("How does a search engine work?").
+CAR_TOPIC_RE = re.compile(
+    r"\b(cars?|trucks?|pickups?|suvs?|vehicles?|automobiles?|supercars?|hypercars?|sports ?cars?|muscle cars?|race ?cars?|evs?|"
+    r"electric cars?|horsepower|top speed|0[- ]?(to[- ]?)?60|quarter[- ]mile|lap record|nurburgring|nürburgring|drag rac\w*|"
+    r"ferrari|porsche|lamborghini|bugatti|koenigsegg|mclaren|tesla|corvette|mustang|camaro|toyota|honda|nissan|subaru|"
+    r"chevrolet|chevy|ford|dodge|jeep|bmw|mercedes|audi|volkswagen|vw|hyundai|kia|mazda|rimac|pagani|yangwang)\b", re.I)
+
+
 def refine_domain(domain: str, idea: str) -> str:
-    """The profile a video is actually made with. "automotive" stays only for repair topics; other car topics use "cars"."""
+    """The profile a video is actually made with. "automotive" stays only for repair topics; other car topics use "cars".
+    A clearly car-related topic left on the "general_education" default is treated as if Automotive had been picked."""
+    if domain == FALLBACK and CAR_TOPIC_RE.search(idea.replace("’", "'")):
+        domain = "automotive"
     if domain == "automotive" and not is_repair_topic(idea):
         return "cars"
     return domain

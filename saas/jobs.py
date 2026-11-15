@@ -900,7 +900,7 @@ class FactoryPipelineEngine:
 # Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).
 SAAS_AI_VISUAL_BUDGET = 1.40
 MAX_CONFLICT_ROUNDS = 3
-SAAS_SCRIPT_REPAIR_BUDGET = 0.40   # one revision pass over the flagged sentences (a full script costs ~$0.35-0.50)
+SAAS_SCRIPT_REPAIR_BUDGET = 0.75   # one revision pass + its one JSON fix-up (each worst case ~$0.36 on the script model; a full script ~$0.80)
 VISUALS_REVIEWER = "FaceFree Standard Generation"
 
 
