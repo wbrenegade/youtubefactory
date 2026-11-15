@@ -94,9 +94,11 @@ def lerp(a: float, b: float, t: float) -> float:
 class Canvas:
     """ImageDraw wrapper: logical coordinates scaled by `s` on the backing image."""
 
-    def __init__(self, image: Image.Image, scale: float, registry: TextRegistry | None = None, owner: str = "", zone: Rect | None = None) -> None:
+    def __init__(self, image: Image.Image, scale: float, registry: TextRegistry | None = None, owner: str = "", zone: Rect | None = None,
+                 *, measure_only: bool = False) -> None:
         self.image = image
         self.s = scale
+        self.measure_only = measure_only   # layout probe: record text boxes without rasterizing glyphs (same boxes, far faster)
         self.d = ImageDraw.Draw(image, "RGBA")
         self.registry = registry
         self.owner = owner
@@ -154,7 +156,8 @@ class Canvas:
     ) -> Rect:
         fnt = font(family, size, variation)
         x0, y0, x1, y1 = self.d.textbbox((xy[0] * self.s, xy[1] * self.s), text, font=font(family, int(round(size * self.s)), variation), anchor=anchor)
-        self.d.text((xy[0] * self.s, xy[1] * self.s), text, font=font(family, int(round(size * self.s)), variation), fill=fill, anchor=anchor, stroke_width=int(round(stroke * self.s)), stroke_fill=stroke_fill)
+        if not self.measure_only:
+            self.d.text((xy[0] * self.s, xy[1] * self.s), text, font=font(family, int(round(size * self.s)), variation), fill=fill, anchor=anchor, stroke_width=int(round(stroke * self.s)), stroke_fill=stroke_fill)
         rect = Rect(x0 / self.s, y0 / self.s, x1 / self.s, y1 / self.s)
         if register and self.registry is not None:
             self.registry.add(TextRecord(self.owner, text, rect, self.zone, self.zone.contains(rect), "stage", appear))
@@ -162,7 +165,7 @@ class Canvas:
         return rect
 
     def text_fitted(self, fitted: FittedText, origin: tuple[float, float], fill: Color, *, align: str = "left", box_width: float | None = None, register: bool = True, appear: float = 0.0) -> Rect:
-        rect = draw_text_lines(self.d, fitted, origin, fill, align=align, box_width=box_width, scale=self.s)
+        rect = draw_text_lines(None if self.measure_only else self.d, fitted, origin, fill, align=align, box_width=box_width, scale=self.s)
         if register and self.registry is not None:
             self.registry.add(TextRecord(self.owner, " / ".join(fitted.lines), rect, self.zone, fitted.fits and self.zone.contains(rect), "stage", appear))
         return rect

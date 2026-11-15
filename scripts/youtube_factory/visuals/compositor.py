@@ -35,12 +35,18 @@ def _cover(img: Image.Image, w: int, h: int, focus: tuple[float, float], zoom: f
     return img.resize((w, h), Image.BICUBIC, box=box)
 
 
+_LETTERBOX_LAST: list = []   # [(source, background, size key), frame]: the most recent letterboxed frame
+
+
 def _letterbox(img: Image.Image, bg: Image.Image, w: int, h: int, zoom: float) -> Image.Image:
     sw, sh = img.size
     scale = min(w / sw, h / sh) * min(zoom, 1.03)
     fw, fh = max(1, int(sw * scale)), max(1, int(sh * scale))
+    if _LETTERBOX_LAST and _LETTERBOX_LAST[0][0] is img and _LETTERBOX_LAST[0][1] is bg and _LETTERBOX_LAST[0][2] == (fw, fh, w, h):
+        return _LETTERBOX_LAST[1].copy()   # the slow push-in grows the photo by a pixel only every ~10 frames: reuse the identical frame
     out = bg.copy()
     out.paste(img.resize((fw, fh), Image.BICUBIC), ((w - fw) // 2, (h - fh) // 2))
+    _LETTERBOX_LAST[:] = [(img, bg, (fw, fh, w, h)), out.copy()]
     return out
 
 

@@ -347,8 +347,8 @@ class SceneRuntime:
     def _probe_stage_text(self) -> None:
         tiny = Image.new("RGBA", (2, 2))
         reg = TextRegistry()
-        c = Canvas(tiny, 1.0, reg, self.scene["id"], self.stage.full)
-        self.stage.draw_background(Canvas(tiny, 1.0, None))
+        c = Canvas(tiny, 1.0, reg, self.scene["id"], self.stage.full, measure_only=True)
+        self.stage.draw_background(Canvas(tiny, 1.0, None, measure_only=True))
         self.stage.draw_static(c)
         static_count = len(reg.records)
         done: list[TextRecord] = [TextRecord(r.owner, r.text, r.rect, r.zone, r.fits, "stage", 0.0, math.inf) for r in reg.records]
@@ -625,12 +625,14 @@ def encode_video(*, job: dict[str, Any], ffmpeg: str, audio_path: Path, output_p
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-framerate", str(fps), "-i", "pipe:0",
         "-i", str(audio_path),
         "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "animation",
+        # veryfast: half the CPU of medium (the encoder cost more than drawing the frames) at SSIM 0.996 vs medium, ~20% smaller files
+        "-c:v", "libx264", "-preset", os.environ.get("YTF_X264_PRESET", "veryfast"), "-crf", "18", "-tune", "animation",
         "-pix_fmt", "yuv420p", "-profile:v", "high", "-r", str(fps),
         "-af", "loudnorm=" + str((job["video_spec"].get("audio") or {}).get("loudnorm") or "I=-16:TP=-1.5:LRA=11"), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart", "-shortest", str(output_path),
     ]
-    workers = workers or max(1, min(10, (os.cpu_count() or 2) - 2))
+    # measured 2026-11-14 with the veryfast encoder: 2 drawing processes beat 1 even on a 2-core server (141 s vs 158 s per 54 s of video)
+    workers = workers or int(os.environ.get("YTF_RENDER_WORKERS") or 0) or max(2, min(10, (os.cpu_count() or 2) - 1))
     with open(log_path, "w", encoding="utf-8") as log_file:
         proc = subprocess.Popen(args, stdin=subprocess.PIPE, stderr=log_file, stdout=subprocess.DEVNULL)
         written = 0

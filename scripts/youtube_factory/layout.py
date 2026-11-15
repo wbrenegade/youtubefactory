@@ -207,7 +207,7 @@ class TextRegistry:
 
 
 def draw_text_lines(
-    draw: ImageDraw.ImageDraw,
+    draw: ImageDraw.ImageDraw | None,
     fitted: FittedText,
     origin: tuple[float, float],
     fill: tuple[int, ...],
@@ -217,8 +217,14 @@ def draw_text_lines(
     scale: float = 1.0,
     shadow: tuple[int, ...] | None = None,
 ) -> Rect:
-    """Draw fitted text with its top-left at origin (in unscaled units). Returns the unscaled ink-ish bounds."""
+    """Draw fitted text with its top-left at origin (in unscaled units). Returns the unscaled ink-ish bounds.
+    draw=None only computes the bounds (they never depend on the drawing)."""
     x, y = origin
+    if draw is None:
+        left = x if align == "left" or box_width is None else x + (
+            (box_width - fitted.width) / 2 if align == "center" else box_width - fitted.width
+        )
+        return Rect(left, y, left + fitted.width, y + fitted.height)
     ascent, _ = line_metrics(fitted.font)
     scaled_font = fitted.font if scale == 1.0 else font_like(fitted.font, fitted.size * scale)
     for index, line in enumerate(fitted.lines):
