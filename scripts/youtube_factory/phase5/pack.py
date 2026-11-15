@@ -363,6 +363,26 @@ P5_MARKS = ("vehicle_specific:", "specific_context:", "quote_support:", "conflic
 VERIFIER_REVIEW_NOTES = ("source tier", "claim contains numbers", "product/brand-specific")
 
 
+PRODUCT_NOTE = "product/brand-specific"
+
+
+def allow_product_claims(pack: EvidencePack, annotations: dict[str, Any]) -> int:
+    """Profiles whose subject IS products (cars: "the 911 Turbo S runs 0-60 in 2.24 s", "MotorTrend tested...") set
+    specific_context.product_claims_ok. Naming a model or the publication is then the point, not promotion, so the verifier's
+    product/brand hold is lifted; every other hold (tier, numbers not quoted, conflicts, support) still applies. 2026-11-15."""
+    if not ((annotations.get("specific_context") or {}).get("product_claims_ok")):
+        return 0
+    n = 0
+    for c in pack.claims:
+        if not any(x.startswith(PRODUCT_NOTE) for x in c.notes):
+            continue
+        c.notes = [x for x in c.notes if not x.startswith(PRODUCT_NOTE)]
+        n += 1
+        if c.status == "needs_review" and c.quote_verified and not any(x.startswith(VERIFIER_REVIEW_NOTES + P5_MARKS + ("possible conflict",)) for x in c.notes):
+            c.status = "verified"
+    return n
+
+
 def reset_p5_marks(pack: EvidencePack, annotations: dict[str, Any]) -> None:
     """Re-derive Phase 5 claims from the verifier's own result each run, so the current rules (not stale marks) decide.
     Base status = what phase3 add_claim gives: verified unless one of its review notes applies."""
@@ -371,6 +391,7 @@ def reset_p5_marks(pack: EvidencePack, annotations: dict[str, Any]) -> None:
             continue
         c.notes = [n for n in c.notes if not n.startswith(P5_MARKS) and not n.startswith("possible conflict")]
         c.status = "needs_review" if any(n.startswith(VERIFIER_REVIEW_NOTES) for n in c.notes) else "verified"
+    allow_product_claims(pack, annotations)
 
 
 def vehicle_specific_reasons(claim_text: str, source_tier_letter: str, source_domain: str, model_flag: bool, source_scope: list[str] | None = None,

@@ -145,6 +145,9 @@ def classify_pair(a_text: str, b_text: str, sc: dict[str, Any] | None = None) ->
                     "explanation": f"one claim is an aggregate (majority/average/overall) and the other is about {', '.join(sub)} specifically; both can be true"}
         if ea and eb and ea.isdisjoint(eb):
             return {"verdict": "compatible", "reason": "different_scope", "explanation": f"different subjects: {sorted(ea)} vs {sorted(eb)}"}
+        if ea - eb and eb - ea:   # each names something the other does not: two different models/places ("911 Turbo S Lightweight" vs "Taycan Turbo S")
+            return {"verdict": "compatible", "reason": "different_scope",
+                    "explanation": f"different named subjects: {sorted(ea - eb)} vs {sorted(eb - ea)} (shared: {sorted(ea & eb)})"}
         return {"verdict": "needs_review", "reason": "scope_unclear", "explanation": f"subjects overlap only partly ({sorted(ea)} vs {sorted(eb)})"}
     pa = {p.lower().replace("-", " ") for p in PERIOD_RE.findall(a_text)}
     pb = {p.lower().replace("-", " ") for p in PERIOD_RE.findall(b_text)}

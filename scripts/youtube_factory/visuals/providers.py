@@ -80,6 +80,16 @@ def _strip_html(s: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", s or "")).split())
 
 
+def wikimedia_contact() -> str:
+    """Wikimedia asks automated clients to identify themselves and throttles anonymous ones sooner. YTF_HTTP_CONTACT (set by the
+    owner) wins; otherwise the service's own public https site URL, never a personal email."""
+    contact = os.environ.get("YTF_HTTP_CONTACT", "").strip()
+    if contact:
+        return contact
+    site = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    return site if site.startswith("https://") else ""
+
+
 class WikimediaCommonsProvider(AssetProvider):
     name = "wikimedia"
     trust = 0.8
@@ -88,9 +98,9 @@ class WikimediaCommonsProvider(AssetProvider):
         params = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrsearch": f"{query} filetype:{filetype}",
                   "gsrlimit": str(limit), "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata|sha1", "iiurlwidth": str(self.cfg.get("thumb_width", 1920))}
         url = self.cfg.get("api", "https://commons.wikimedia.org/w/api.php") + "?" + urllib.parse.urlencode(params)
-        contact = os.environ.get("YTF_HTTP_CONTACT", "").strip()  # Wikimedia asks automated clients for contact details; set by the owner
+        contact = wikimedia_contact()
         if contact:
-            status, _h, body = self.transport()(url, headers={"User-Agent": f"YouTubeFactory-Visuals/1.0 ({contact})"}, timeout=30.0, retries=2)
+            status, _h, body = self.transport()(url, headers={"User-Agent": f"FaceFree-Visuals/1.0 ({contact})"}, timeout=30.0, retries=2)
         else:
             status, _h, body = self.transport()(url, timeout=30.0, retries=2)
         if status != 200:

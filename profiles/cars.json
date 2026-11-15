@@ -201,7 +201,8 @@
       "\\b(as tested|in our testing|with launch control|one-foot rollout)\\b"
     ],
     "source_hosts": [],
-    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim.",
+    "product_claims_ok": true
   },
   "script": {
     "persona": "the lead writer and fact editor for a car explainer channel",

@@ -238,6 +238,7 @@ def postprocess(pack: Any, annotations: dict[str, Any], vpolicy: dict[str, Any],
     tier_letters = {sid: m["tier"] for sid, m in annotations.get("sources_meta", {}).items()}
     P.reset_p5_marks(pack, annotations)
     recheck_conflicts(pack, vpolicy, pdir)  # existing numeric conflict rule
+    P.allow_product_claims(pack, annotations)  # recheck_conflicts re-applies the product rule; product profiles lift it again
     from .conflicts import apply_numeric_scope
 
     numeric = apply_numeric_scope(pack, annotations, vpolicy, pdir, P.is_generic(annotations.get("specific_context")))  # Phase 8.2.2

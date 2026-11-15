@@ -218,3 +218,57 @@ class RateLimitRecoveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CarResearchHoldTests(unittest.TestCase):
+    """2026-11-15: the 0-60 video found "911 Turbo S Lightweight ... 2.24 seconds" but held it, so it said no winner could be named."""
+
+    def test_two_different_named_models_are_not_a_conflict(self):
+        from scripts.youtube_factory.phase5.conflicts import classify_pair
+
+        v = classify_pair("The 2021 Porsche 911 Turbo S Lightweight accelerates 0-60 mph in 2.24 seconds.",
+                          "The Porsche Taycan Turbo S could accelerate to 60 mph in 2.4 seconds.", {"vehicle_rules": False})
+        self.assertEqual(v["verdict"], "compatible", v)
+        v = classify_pair("The Porsche Turbo S Lightweight runs 0-60 mph in 2.24 seconds.",
+                          "The Porsche Turbo S runs 0-60 mph in 2.6 seconds.", {"vehicle_rules": False})
+        self.assertNotEqual(v["verdict"], "compatible", v)   # one name inside the other may be the same car: still checked
+
+    def pack(self):
+        from scripts.youtube_factory.phase3.evidence import Claim, EvidencePack
+
+        p = EvidencePack()
+        p.claims = [Claim("C1", "MotorTrend's 0-60 figures include 1 foot of rollout.", "S1", "q", True, "needs_review", "m", "t",
+                          ["product/brand-specific claim; confirm it is relevant to diagnosis and not promotional"]),
+                    Claim("C2", "The Corvette ZR1X ran 2.0 s.", "S1", "q", True, "needs_review", "m", "t",
+                          ["product/brand-specific claim; confirm it is relevant to diagnosis and not promotional",
+                           "claim contains numbers that do not appear in the supporting quote"])]
+        return p
+
+    def test_product_profiles_lift_only_the_product_hold(self):
+        from scripts.youtube_factory.phase5.pack import allow_product_claims
+
+        p = self.pack()
+        self.assertEqual(allow_product_claims(p, {"specific_context": {"vehicle_rules": False, "product_claims_ok": True}}), 2)
+        self.assertEqual([c.status for c in p.claims], ["verified", "needs_review"])   # the unquoted number still holds C2
+        q = self.pack()
+        self.assertEqual(allow_product_claims(q, {"specific_context": {"vehicle_rules": False}}), 0)
+        self.assertEqual(allow_product_claims(q, {"specific_context": None}), 0)   # automotive repair: unchanged
+        self.assertEqual([c.status for c in q.claims], ["needs_review", "needs_review"])
+
+    def test_only_the_cars_profile_opts_in(self):
+        from scripts.youtube_factory.core.profiles import list_profiles, load_profile
+
+        on = [p for p in list_profiles(ROOT) if (load_profile(ROOT, p).get("specific_context") or {}).get("product_claims_ok")]
+        self.assertEqual(on, ["cars"])
+
+
+class WikimediaContactTests(unittest.TestCase):
+    def test_contact_is_the_public_https_site_unless_the_owner_sets_one(self):
+        from scripts.youtube_factory.visuals.providers import wikimedia_contact
+
+        with mock.patch.dict(os.environ, {"YTF_HTTP_CONTACT": "", "PUBLIC_BASE_URL": "https://facefree.studio/"}):
+            self.assertEqual(wikimedia_contact(), "https://facefree.studio")
+        with mock.patch.dict(os.environ, {"YTF_HTTP_CONTACT": "", "PUBLIC_BASE_URL": "http://127.0.0.1:18080"}):
+            self.assertEqual(wikimedia_contact(), "")
+        with mock.patch.dict(os.environ, {"YTF_HTTP_CONTACT": "ops@example.org", "PUBLIC_BASE_URL": "https://facefree.studio"}):
+            self.assertEqual(wikimedia_contact(), "ops@example.org")
