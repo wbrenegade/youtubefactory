@@ -1100,7 +1100,7 @@ def create_app(platform: Platform) -> FastAPI:
                 "jobs": {st: count(GenerationJob, GenerationJob.state == st) for st in ("QUEUED", "READY", "NEEDS_ATTENTION", "FAILED", "CANCELED")},
                 "connectedChannels": count(Channel, Channel.status == "connected"), "platformSpendTodayUsd": BL.platform_spend_today(s, platform),
                 "storageBytes": int(s.scalar(select(func.coalesce(func.sum(Asset.size_bytes), 0))) or 0),
-                "workers": [{"id": w.worker_id, "kind": w.kind, "lastSeen": w.last_seen, "job": w.current_job_id} for w in s.scalars(select(WorkerHeartbeat))],
+                "workers": [{"id": w.worker_id, "kind": w.kind, "host": (w.info or {}).get("host"), "lastSeen": w.last_seen, "job": w.current_job_id} for w in s.scalars(select(WorkerHeartbeat))],
                 "maintenance": platform.maintenance(s), "flags": platform.flags(s), "signupMode": platform.signup_mode(s), "banner": platform.settings.banner()}
 
     @a.get("/business")

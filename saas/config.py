@@ -125,6 +125,9 @@ class SaasSettings:
     sentry_dsn: str = ""
     housekeeping_seconds: int = 3600
     trusted_proxy_cidrs: list[str] = field(default_factory=list)       # only these peers may set X-Forwarded-For (Phase 18)
+    worker_host: str = "main"                                          # which render server this worker runs on (its /work files stay there)
+    worker_job_kinds: list[str] = field(default_factory=list)          # job kinds this worker takes; empty = all (render servers: generate,cartoon)
+    work_host_takeover_minutes: int = 30                               # a video pinned to a silent server this long may restart on another one
 
     @property
     def signing_secret(self) -> str:
@@ -229,6 +232,13 @@ class SaasSettings:
                 out.append("SECURE_COOKIES must be true in staging/production")
             if self.stripe_mode == "LIVE" and not self.is_production:
                 out.append("LIVE Stripe keys are never allowed outside production")
+        import re as _re
+
+        if not _re.fullmatch(r"[a-z0-9]{1,20}", self.worker_host):
+            out.append("WORKER_HOST must be 1-20 lowercase letters or digits (for example main or render2)")
+        bad_kinds = [k for k in self.worker_job_kinds if k not in ("generate", "cartoon", "publish", "character")]
+        if bad_kinds:
+            out.append("WORKER_JOB_KINDS may list only generate, cartoon, publish, character")
         if self.environment == "staging" and self.platform_max_total_spend_usd <= 0:
             out.append("PLATFORM_MAX_TOTAL_STAGING_SPEND_USD must be set (> 0) in staging")
         if self.is_production:
@@ -328,6 +338,8 @@ def load_settings(env: dict[str, str] | None = None) -> SaasSettings:
         s3_public_endpoint=e.get("OBJECT_STORAGE_PUBLIC_ENDPOINT", ""), s3_sse=(e.get("OBJECT_STORAGE_SSE") or "AES256"),
         sentry_dsn=e.get("SENTRY_DSN", ""), housekeeping_seconds=int(e.get("HOUSEKEEPING_SECONDS") or 3600),
         trusted_proxy_cidrs=_csv(e.get("TRUSTED_PROXY_CIDRS")),
+        worker_host=(e.get("WORKER_HOST") or "main").strip().lower(), worker_job_kinds=[k.lower() for k in _csv(e.get("WORKER_JOB_KINDS"))],
+        work_host_takeover_minutes=max(5, int(e.get("WORK_HOST_TAKEOVER_MINUTES") or 30)),
     )
 
 

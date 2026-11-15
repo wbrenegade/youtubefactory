@@ -1,0 +1,27 @@
+# Main-server side of the private link to render servers (Phase 29). Use it together with the production compose file:
+#
+#   docker compose -f deploy/production/docker-compose.prod.yml -f deploy/production/docker-compose.render-link.yml \
+#     --env-file deploy/production/.env.production up -d render-link
+#
+# It publishes Postgres (5432) and object storage (8333) ONLY on the WireGuard address (10.77.0.1 by default), never on the
+# public IP. deploy/render/wireguard.sh also drops any packet for those ports that did not arrive through the tunnel.
+# deploy_from_tar.sh includes this file automatically once deploy/production/.render-link exists (touch it after the first start).
+services:
+  render-link:
+    image: python:3.13-slim-bookworm
+    command: [ "python", "/link/forward.py" ]
+    environment:
+      FORWARDS: "5432=db:5432,8333=s3:8333"
+      ALLOW_FROM: "${RENDER_LINK_ALLOW:-10.77.0.0/24}"      # render servers' tunnel addresses
+    volumes: [ "../render_link:/link:ro" ]
+    ports:
+      - "${RENDER_LINK_IP:-10.77.0.1}:5432:5432"
+      - "${RENDER_LINK_IP:-10.77.0.1}:8333:8333"
+    networks: [ internal, egress ]                           # egress only so Docker can publish the ports; it calls nothing outside
+    depends_on: { db: { condition: service_healthy }, s3: { condition: service_started } }
+    read_only: true
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
+    user: "65534:65534"
+    mem_limit: 128m
+    restart: always                                         # waits (restarting) until the WireGuard address exists after a reboot

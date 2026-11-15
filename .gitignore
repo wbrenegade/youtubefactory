@@ -70,3 +70,8 @@ REPO_FILE_LIST.txt
 # Production server (generated secrets and runtime config: never commit)
 deploy/production/.env.production
 deploy/production/runtime/
+
+# Phase 29 render servers: secrets copy and the main-server marker stay on the servers
+deploy/render/.env.render
+.env.render
+deploy/production/.render-link

@@ -338,12 +338,40 @@ class JobRun:
 
 # ---------------------------------------------------------------- queue + worker
 
+PINNED_KINDS = ("generate", "cartoon")   # these keep work files (project folders, half-made episodes) on the server that ran them
+
+
+def pinned_host(job: GenerationJob) -> str | None:
+    """The render server holding this job's work files, or None when it can start anywhere. Jobs from before multi-server
+    (attempt > 0, no work_host recorded) ran on the original server, "main"."""
+    if job.kind not in PINNED_KINDS:
+        return None
+    meta = (job.cost_estimate or {}).get("meta") or {}
+    return meta.get("work_host") or ("main" if (job.attempt or 0) > 0 else None)
+
+
+def live_hosts(s: Session, platform: Platform, minutes: int) -> set[str]:
+    """Render servers with a worker heartbeat in the last `minutes`."""
+    cutoff = platform.now() - timedelta(minutes=minutes)
+    out = set()
+    for hb in s.scalars(select(WorkerHeartbeat).where(WorkerHeartbeat.kind == "worker")):
+        seen = hb.last_seen if hb.last_seen.tzinfo else hb.last_seen.replace(tzinfo=cutoff.tzinfo)
+        if seen > cutoff:
+            out.add(((hb.info or {}).get("host")) or "main")
+    return out
+
+
 class DBJobQueue:
     def __init__(self, platform: Platform):
         self.platform = platform
 
-    def claim(self, worker_id: str) -> tuple[str, str] | None:
+    def claim(self, worker_id: str, host: str | None = None, kinds: list[str] | None = None) -> tuple[str, str] | None:
+        """Claims the next QUEUED job this worker may run. A job whose work files live on another render server waits for that
+        server, unless the server has been silent for WORK_HOST_TAKEOVER_MINUTES: then it starts over here (nothing on the silent
+        server can be reached, so research, script and visuals are made again; the credit is still used only once)."""
         p = self.platform
+        host = host or p.settings.worker_host
+        kinds = kinds if kinds is not None else p.settings.worker_job_kinds
         with p.db.session() as s:
             if p.maintenance(s).get("enabled"):
                 return None   # maintenance: running jobs finish, queued jobs wait
@@ -351,12 +379,24 @@ class DBJobQueue:
             if cap and (s.scalar(select(func.count()).select_from(GenerationJob).where(GenerationJob.state.in_(BL.ACTIVE_JOB_STATES))) or 0) >= cap:
                 return None   # private-beta capacity cap (all workspaces together)
             now = p.now()
-            cands = s.execute(select(GenerationJob.id, GenerationJob.workspace_id, GenerationJob.kind).where(
+            q = select(GenerationJob).where(
                 GenerationJob.state == "QUEUED", GenerationJob.cancel_requested.is_(False),
-                (GenerationJob.not_before.is_(None)) | (GenerationJob.not_before <= now)).order_by(
-                GenerationJob.priority.desc(), GenerationJob.queued_at).limit(25)).all()
+                (GenerationJob.not_before.is_(None)) | (GenerationJob.not_before <= now))
+            if kinds:
+                q = q.where(GenerationJob.kind.in_(kinds))
+            cands = s.scalars(q.order_by(GenerationJob.priority.desc(), GenerationJob.queued_at).limit(25)).all()
             cartoons_running = None
-            for job_id, ws, kind in cands:
+            alive = None
+            for job in cands:
+                job_id, ws, kind = job.id, job.workspace_id, job.kind
+                pin = pinned_host(job)
+                takeover = False
+                if pin and pin != host:
+                    if alive is None:
+                        alive = live_hosts(s, p, p.settings.work_host_takeover_minutes)
+                    if pin in alive:
+                        continue          # its files are on a working server: let that server finish it
+                    takeover = True
                 if not BL.can_start_job(s, p, ws).ok:
                     continue
                 if kind == "cartoon":   # CPU-heavy renders on the shared worker: at most platform_max_concurrent_cartoons at once
@@ -371,6 +411,16 @@ class DBJobQueue:
                     lease_expires_at=now + timedelta(seconds=p.settings.job_lease_seconds), started_at=func.coalesce(GenerationJob.started_at, now),
                     updated_at=now))
                 if res.rowcount == 1:
+                    if kind in PINNED_KINDS:
+                        s.refresh(job)
+                        meta = dict((job.cost_estimate or {}).get("meta") or {})
+                        if takeover:   # the old server's files can't be reached: begin this video again from the start
+                            meta = {k: v for k, v in meta.items() if k == "cartoon_episode_id"}
+                            job.completed_stages = []
+                            s.add(JobEvent(job_id=job_id, workspace_id=ws, state="STARTING", attempt_id=attempt_id, worker_id=worker_id,
+                                           message="Moved to another render server; starting over"))
+                        meta["work_host"] = host
+                        job.cost_estimate = {**(job.cost_estimate or {}), "meta": meta}
                     s.add(JobEvent(job_id=job_id, workspace_id=ws, state="STARTING", message="Preparing", attempt_id=attempt_id, worker_id=worker_id))
                     return job_id, attempt_id
         return None
@@ -422,16 +472,18 @@ def lease_keeper(platform: Platform, job_id: str, attempt_id: str, worker_id: st
 class Worker:
     def __init__(self, platform: Platform, worker_id: str | None = None):
         self.platform = platform
-        self.worker_id = worker_id or f"worker-{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
+        self.host = platform.settings.worker_host
+        self.worker_id = worker_id or f"worker-{self.host}-{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:6]}"[:80]
         self.queue = DBJobQueue(platform)
 
     def heartbeat(self, job_id: str | None = None) -> None:
         with self.platform.db.session() as s:
             hb = s.get(WorkerHeartbeat, self.worker_id)
+            info = {"host": self.host, "kinds": list(self.platform.settings.worker_job_kinds) or ["all"]}
             if hb is None:
-                s.add(WorkerHeartbeat(worker_id=self.worker_id, kind="worker", last_seen=self.platform.now(), current_job_id=job_id))
+                s.add(WorkerHeartbeat(worker_id=self.worker_id, kind="worker", last_seen=self.platform.now(), current_job_id=job_id, info=info))
             else:
-                hb.last_seen, hb.current_job_id = self.platform.now(), job_id
+                hb.last_seen, hb.current_job_id, hb.info = self.platform.now(), job_id, info
 
     def recover_stale(self) -> list[str]:
         """Jobs whose lease expired (worker crashed / was killed)."""
@@ -480,7 +532,7 @@ class Worker:
 
     def run_once(self) -> str | None:
         self.recover_stale()
-        claimed = self.queue.claim(self.worker_id)
+        claimed = self.queue.claim(self.worker_id, self.host, self.platform.settings.worker_job_kinds)
         self.heartbeat(claimed[0] if claimed else None)
         if not claimed:
             return None
@@ -763,6 +815,10 @@ class FactoryPipelineEngine:
         budget = float(self.platform.settings.platform_max_cost_per_video_usd)
         with run.stage("STARTING", repeatable=True):
             slug = run.meta.get("project")
+            if slug and not Project(root, slug).path("topic.json").exists():
+                run.log(f"The working files for {slug} are not on this render server; starting this video again from the start")
+                slug = None
+                run.completed.clear()   # every stage must run again here (the old files can't be reached)
             if slug and (Project(root, slug).read("topic.json") or {}).get("domain") not in (None, run.domain) \
                     and not Project(root, slug).path("script.json").exists():
                 run.log(f"Starting research again with the {run.domain} profile (this topic was first researched as "

@@ -1,0 +1,70 @@
+# FaceFree RENDER SERVER (Phase 29): an extra worker on its own VPS. It makes videos only; the website, scheduler, database and
+# storage stay on the main server, reached through the WireGuard tunnel (deploy/render/wireguard.sh).
+#
+#   bash deploy/render/deploy_render.sh <commit>          # builds and starts it (see deploy/render/README.md)
+#
+# deploy/render/.env.render is a byte-for-byte copy of the main server's .env.production. The "link" container answers to the
+# names db and s3 on this server's internal network and forwards to the main server, so DATABASE_URL and
+# OBJECT_STORAGE_ENDPOINT stay exactly as they are there.
+name: facefree-render
+
+services:
+  worker:
+    image: facefree-saas:render
+    build: { context: ../.., dockerfile: deploy/Dockerfile.saas }
+    command: [ "python", "-m", "saas.bootstrap", "worker" ]
+    env_file: [ ".env.render" ]
+    environment:
+      YTF_ROLE: worker
+      WORKER_HOST: "${WORKER_HOST:-render2}"                 # its videos come back here for Try again
+      WORKER_JOB_KINDS: "generate,cartoon"                   # YouTube uploads and character drawings stay on the main server
+      HTTPS_PROXY: "http://egress-research:3128"
+      HTTP_PROXY: "http://egress-research:3128"
+    networks: [ internal ]
+    read_only: true
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
+    user: "10001:10001"
+    tmpfs: [ "/tmp:size=1g,mode=1777" ]
+    volumes: [ "render-work:/work" ]
+    mem_limit: "${WORKER_MEM:-4g}"
+    cpus: "${WORKER_CPUS:-1.8}"                              # KVM 2 (2 vCPU); on a 4 vCPU server use 3.6
+    pids_limit: 256
+    depends_on: [ link, egress-research ]
+    healthcheck: { test: [ "CMD", "python", "/app/deploy/healthcheck.py", "worker" ], interval: 30s }
+    restart: always
+
+  link:                                                      # db:5432 and s3:8333 here = the main server over the tunnel
+    image: python:3.13-slim-bookworm
+    command: [ "python", "/link/forward.py" ]
+    environment: { FORWARDS: "5432=${MAIN_LINK_IP:-10.77.0.1}:5432,8333=${MAIN_LINK_IP:-10.77.0.1}:8333" }
+    volumes: [ "../render_link:/link:ro" ]
+    networks:
+      internal: { aliases: [ db, s3 ] }
+      egress: {}
+    read_only: true
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
+    user: "65534:65534"
+    mem_limit: 128m
+    restart: always
+
+  egress-research:                                           # same as the main server's: any PUBLIC https host, never private addresses
+    image: python:3.13-slim-bookworm
+    command: [ "python", "/proxy/proxy.py" ]
+    environment: { EGRESS_ALLOWLIST: "*" }
+    volumes: [ "../egress_proxy:/proxy:ro" ]
+    networks: [ internal, egress ]
+    read_only: true
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
+    user: "65534:65534"
+    mem_limit: 128m
+    restart: always
+
+networks:
+  internal: { internal: true }
+  egress: {}
+
+volumes:
+  render-work: {}

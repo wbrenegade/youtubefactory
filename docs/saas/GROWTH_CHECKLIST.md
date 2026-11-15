@@ -48,7 +48,7 @@ These need no setup.
 
 - **Current limit:** one 2-vCPU VPS renders about 35–40 videos a day, and Cartoon Studio shares that CPU.
 - **When queues grow:** in Admin, watch "Queue depth" and "Videos made". When waits get long, add a second worker server.
-  - That needs the database and object storage reachable over a private network, plus another deploy. It is a separate task.
+  - Built in Phase 29: deploy/render/README.md sets one up (WireGuard tunnel to the main server, worker-only stack).
 
 ## 5. Measure
 
