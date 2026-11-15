@@ -47,6 +47,10 @@ def _fresh(path: Path, provider: Any) -> bool:
     return cache_age_ok(path, (getattr(provider, "cfg", {}) or {}).get("cache_max_age_hours"))
 
 
+RATE_LIMIT_STRIKES = 3        # a provider is dropped for the run only after this many rate limits
+RATE_LIMIT_REST_SCENES = 3    # scenes a rate-limited provider sits out before it is tried again
+
+
 def _cached_search(provider: Any, media: str, query: str, cache_dir: Path, limit: int, offline: bool = False) -> list[Candidate]:
     path = cache_path(provider.name, media, query, limit, cache_dir)
     if path.exists() and (offline or _fresh(path, provider)):
@@ -163,7 +167,9 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
     ai_images, ai_cost = 0, 0.0
     errors: list[str] = []
     out_scenes = []
-    for s in plan["scenes"]:
+    strikes: dict[str, int] = {}
+    resting: dict[str, int] = {}   # provider -> scene number from which it is used again
+    for scene_no, s in enumerate(plan["scenes"]):
         sid = s["scene_id"]
         cands: dict[str, Candidate] = {}
         want_video = videos and "video" in s["preferred_media"][:3]
@@ -174,6 +180,8 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
             if search_offline:  # re-rank what was already searched for this scene too (queries can change when the plan is rebuilt)
                 queries = list(dict.fromkeys(queries + prior_queries.get(s["scene_id"], [])))
             for p in list(live):  # priority order: local -> pixabay -> wikimedia (secondary) -> stock
+                if resting.get(p.name, -1) > scene_no or (p.name in resting and not p.available()[0]):
+                    continue   # rate limited: sit out a few scenes, and wait out the provider's own cooldown (Pixabay: 120 s)
                 if p.name == "wikimedia" and not _wikimedia_needed(cands, s, policy, rejected):
                     continue
                 failed = False  # video first (Pixabay video is preferred)
@@ -183,12 +191,18 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
                             for c in _cached_search(p, media, query, vdir / "cache", _limit(policy, p.name), search_offline):
                                 cands.setdefault(f"{c.provider}:{c.provider_asset_id}", c)
                         except Exception as exc:  # noqa: BLE001 - any provider failure (HTTP 429, cooldown, TLS, parse...) skips that provider, never the run
-                            why = "rate limited (HTTP 429)" if "429" in str(exc) else str(exc)[:160]
-                            msg = f"provider {p.name} failed ({why}); skipped for the rest of this run"
+                            why = "rate limited (HTTP 429)" if "429" in str(exc) or "cooldown" in str(exc).lower() else str(exc)[:160]
+                            strikes[p.name] = strikes.get(p.name, 0) + 1
+                            if why.startswith("rate limited") and strikes[p.name] < RATE_LIMIT_STRIKES:
+                                # a rate limit is temporary: rest this provider for a few scenes instead of losing it for the whole video
+                                resting[p.name] = scene_no + RATE_LIMIT_REST_SCENES
+                                msg = f"provider {p.name} rate limited; resting it for {RATE_LIMIT_REST_SCENES} scenes (strike {strikes[p.name]})"
+                            else:
+                                msg = f"provider {p.name} failed ({why}); skipped for the rest of this run"
+                                live.remove(p)
+                                next(x for x in status if x["name"] == p.name).update(available=False, why=why)
                             progress(msg)
                             errors.append(msg)
-                            live.remove(p)
-                            next(x for x in status if x["name"] == p.name).update(available=False, why=why)
                             failed = True
                             break
                     if failed:
@@ -199,7 +213,8 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
         searchable = not (s["allow_text_only"] and s["preferred_media"][0] in ("motion_graphic", "text_fallback"))
         goal_q = s.get("visual_goal_query") or ""
         if not best and refine and searchable and goal_q and goal_q not in s["search_queries"]:
-            pix = next((p for p in live if p.name == "pixabay"), None)
+            pix = next((p for p in live if p.name == "pixabay" and resting.get(p.name, -1) <= scene_no
+                        and not (p.name in resting and not p.available()[0])), None)
             if pix is not None:  # ONE more precise search from the scene's visual goal (cached; never a broader generic query)
                 refined_query = goal_q
                 extra: dict[str, Candidate] = {}
@@ -208,12 +223,17 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
                         for c in _cached_search(pix, media, goal_q, vdir / "cache", _limit(policy, "pixabay"), search_offline):
                             extra.setdefault(f"{c.provider}:{c.provider_asset_id}", c)
                     except Exception as exc:  # noqa: BLE001
-                        why = "rate limited (HTTP 429)" if "429" in str(exc) else str(exc)[:160]
-                        msg = f"provider pixabay failed ({why}); skipped for the rest of this run"
+                        why = "rate limited (HTTP 429)" if "429" in str(exc) or "cooldown" in str(exc).lower() else str(exc)[:160]
+                        strikes["pixabay"] = strikes.get("pixabay", 0) + 1
+                        if why.startswith("rate limited") and strikes["pixabay"] < RATE_LIMIT_STRIKES:
+                            resting["pixabay"] = scene_no + RATE_LIMIT_REST_SCENES
+                            msg = f"provider pixabay rate limited; resting it for {RATE_LIMIT_REST_SCENES} scenes (strike {strikes['pixabay']})"
+                        else:
+                            msg = f"provider pixabay failed ({why}); skipped for the rest of this run"
+                            live.remove(pix)
+                            next(x for x in status if x["name"] == "pixabay").update(available=False, why=why)
                         progress(msg)
                         errors.append(msg)
-                        live.remove(pix)
-                        next(x for x in status if x["name"] == "pixabay").update(available=False, why=why)
                         break
                 extra = {k: v for k, v in extra.items() if k not in cands and k not in rejected}
                 if extra:

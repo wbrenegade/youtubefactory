@@ -74,6 +74,7 @@ class WritingContext:
     mode: str = "legacy"  # Phase 9.1.4 (phase3/writer_modes.py)
     plan_context: str = ""  # extra plan-prompt block (e.g. research questions); empty = the original prompt, byte for byte
     no_meta: bool = False  # generic writer: forbid narration about "the evidence" in prompts and validation (automotive prompts stay frozen)
+    dedupe: bool = False  # generic writer: after revision, one extra pass rewrites sentences that restate a point made earlier (2026-11-15)
 
     @property
     def procedure_values(self) -> str:
@@ -120,8 +121,12 @@ STORY_RULES = (
     "The hook may promise the payoff that comes later, but must not give everything away up front. Use short spoken sentences, active voice, "
     "and 'you' where natural; vary sentence length. Make numbers vivid by setting them beside other verified numbers, never by inventing "
     "comparisons. End each section with a reason to keep watching. Finish on the payoff and one memorable closing line, with no "
-    "request to like or subscribe."
+    "request to like or subscribe. Say each fact, definition and number ONCE, where it first matters; a later section may point back to it "
+    "in a few words but must not explain it again, and the ending recaps in at most two sentences. Never restate a point in different words "
+    "to fill time: use a verified fact the script has not used yet, or write less."
 )
+
+REPETITION_CATEGORY = "repeats a fact or point the script already made (in the same or different words)"
 
 
 def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
@@ -131,7 +136,7 @@ def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
     sc = profile["script"]
     label = profile["specific_context"]["label"]
     channel = profile.get("channel") or "an educational YouTube channel"
-    cats = list(GENERIC_REVIEW) + [c for c in sc.get("extra_review_categories", []) if c not in GENERIC_REVIEW]
+    cats = list(GENERIC_REVIEW) + [c for c in sc.get("extra_review_categories", []) if c not in GENERIC_REVIEW] + [REPETITION_CATEGORY]
     system = (
         f"You are {sc['persona']}. Accuracy is the top priority. You may ONLY state facts, numbers, dates, procedures, safety reasons and "
         "explanations that are directly supported by the verified evidence claims provided (each has an exact source quote). If evidence is missing, "
@@ -158,8 +163,67 @@ def context_for_profile(profile: dict[str, Any] | None) -> WritingContext:
                     f"Keep {label} facts in context; set procedure_context to \"none\"."),
         write_procedure_rule='Set every sentence\'s procedure to "none".',
         excluded_example=f"e.g. promotional, {label}, off-topic",
-        numbers_example='(e.g. "40 percent", "1903")', no_meta=True,
+        numbers_example='(e.g. "40 percent", "1903")', no_meta=True, dedupe=True,
     )
+
+
+# ---------------------------------------------------------------- repetition (2026-11-15)
+# The 7-word check in checks.py only catches word-for-word repeats. Writers padding to the word target restate the same fact in new
+# words ("Quickest refers to acceleration" ... "Quickest describes acceleration"). Two deterministic signals catch that: the sentence
+# cites only claims an earlier section already used, or it shares most of its content words with an earlier sentence.
+
+_STOP = set("a an the and or but of to in on for with by at as is are was were be been being it its this that these those than then so not no "
+            "can could may might from into which who what when where why how there their they them do does did has have had more most also "
+            "only just still each every any all you your we our here even".split())
+
+
+def _content_words(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z0-9]+(?:[.'-][a-z0-9]+)*", text.lower()):
+        if w in _STOP:
+            continue
+        out.add(re.sub(r"(ing|ed|es|s)$", "", w) if len(w) > 4 else w)
+    return out
+
+
+def repetition_findings(script: dict[str, Any], kinds: dict[str, str] | None = None, *, ending_recap: int = 2, limit: int = 12) -> list[dict[str, Any]]:
+    """Sentences that restate a point made in an EARLIER section, as review findings for pass4_revise. A sentence that adds at least one
+    claim the script has not cited yet is new information and is kept. The ending may recap in up to `ending_recap` sentences."""
+    kinds = kinds or {sec["id"]: sec.get("kind", "") for sec in script.get("sections", [])}
+    first_claim: dict[str, tuple[str, str]] = {}   # claim id -> (section, sentence) where it was first said
+    earlier: list[tuple[str, str, set[str]]] = []
+    recap_used = 0
+    out: list[dict[str, Any]] = []
+    for sec_id, s in _sentences(script):
+        text = s.get("text", "").strip()
+        words = _content_words(text)
+        claims = [c for c in s.get("claim_ids", []) if c]
+        old = [c for c in claims if c in first_claim and first_claim[c][0] != sec_id]
+        restates_claims = bool(claims) and len(old) == len(claims)
+        twin = None
+        if len(words) >= 4:
+            for prev_sec, prev_text, prev_words in earlier:
+                if prev_sec == sec_id or len(prev_words) < 4:
+                    continue
+                shared = len(words & prev_words)
+                if shared / len(words | prev_words) >= 0.45 or shared / min(len(words), len(prev_words)) >= 0.7:
+                    twin = (prev_sec, prev_text)
+                    break
+        if (restates_claims or twin) and text:
+            if kinds.get(sec_id) == "ending" and recap_used < ending_recap:
+                recap_used += 1
+            else:
+                where, like = twin if twin else first_claim[old[0]]
+                out.append({"id": f"D{len(out) + 1}", "severity": "major", "category": 0, "category_name": REPETITION_CATEGORY, "sentence": text,
+                            "explanation": f"restates what section {where} already said" + (f": \"{like[:160]}\"" if like else ""),
+                            "claim_ids": old, "correction": "Say it once. Remove this sentence, or replace it with a short pointer back (a few words, "
+                            "no re-explaining) or with a verified fact the script has not used yet."})
+                if len(out) >= limit:
+                    break
+        for c in claims:
+            first_claim.setdefault(c, (sec_id, text))
+        earlier.append((sec_id, text, words))
+    return out
 
 
 def _evidence_block(pack: EvidencePack, ids: set[str] | None = None) -> str:
@@ -468,6 +532,25 @@ def run_multipass(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, A
     progress("  PASS 4 revision")
     revised = pass4_revise(llm, topic, pack, plan, draft, review, targets, ctx) if review["findings"] else {"sections": draft["sections"], "resolutions": []}
     progress(f"    revised {script_words(revised)} words")
+    dedupe: dict[str, Any] = {}
+    if ctx.dedupe:
+        kinds = {s["id"]: s.get("kind", "") for s in plan["sections"]}
+        repeats = repetition_findings(revised, kinds)
+        dedupe = {"findings": repeats}
+        if repeats:
+            progress(f"  PASS 5 repetition: {len(repeats)} sentence(s) restate earlier points")
+            try:
+                deduped = pass4_revise(llm, topic, pack, plan, {"sections": revised["sections"]}, {"findings": repeats}, targets, ctx)
+                left = repetition_findings(deduped, kinds)
+                if len(left) < len(repeats):
+                    revised = {**deduped, "resolutions": list(revised.get("resolutions", [])) + list(deduped.get("resolutions", []))}
+                    dedupe["remaining"] = left
+                    progress(f"    {len(repeats) - len(left)} fixed, {len(left)} left; {script_words(revised)} words")
+                else:
+                    dedupe["kept_previous"] = "the rewrite did not reduce repetition"
+            except Exception as exc:  # noqa: BLE001 - an unfixable rewrite keeps the already-reviewed script (never stops the video)
+                dedupe["error"] = str(exc)[:500]
+                progress(f"    repetition rewrite failed ({str(exc)[:120]}); keeping the reviewed script")
     for sec in revised["sections"]:
         meta = next(s for s in plan["sections"] if s["id"] == sec["id"])
         sec.update({k: meta[k] for k in ("kind", "title", "purpose", "procedure_context") if k in meta})
@@ -477,4 +560,5 @@ def run_multipass(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, A
         "draft": draft,
         "review": review,
         "revised": revised,
+        **({"dedupe": dedupe} if dedupe else {}),
     }

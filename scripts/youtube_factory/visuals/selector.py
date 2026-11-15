@@ -68,11 +68,20 @@ def subject_hits(c: Candidate, scene: dict[str, Any]) -> list[str]:
     return [s for s in scene.get("subjects", [])[:4] if any(_phrase_in(a, words) for a in aliases.get(s, [s])) and not confused(s)]
 
 
+BROAD_RELEVANCE = 0.5   # real footage of the scene's broader subject ("sports car" for "sports car launch"): preferred over an AI image
+
+
+def broad_hits(c: Candidate, scene: dict[str, Any]) -> list[str]:
+    """The visual director's broader subjects (generic profiles only) whose non-generic words all appear in the asset's own title/top tags."""
+    words = _tokens(primary_text(c, int(scene.get("_top_tags", 4))))
+    return [b for b in scene.get("broad_subjects") or [] if _phrase_in(b, words)]
+
+
 def relevance(c: Candidate, scene: dict[str, Any]) -> float:
     hits = subject_hits(c, scene)
     subjects = scene.get("subjects", [])[:4]
     if not hits:
-        return 0.0
+        return BROAD_RELEVANCE if broad_hits(c, scene) else 0.0
     first = 0.5 if subjects and subjects[0] in hits else 0.0
     return round(min(1.0, 0.5 * len(hits) / max(1, min(2, len(subjects))) + first), 3)
 
@@ -165,6 +174,8 @@ def score(c: Candidate, rights: dict[str, Any], info: dict[str, Any] | None, sce
     rel = relevance(c, scene)
     if rel == 0:
         reasons.append("none of the scene's subjects appears in the asset's own title, description or categories")
+    elif rel == BROAD_RELEVANCE and not subject_hits(c, scene):
+        notes.append(f"broad match: shows '{broad_hits(c, scene)[0]}' (real footage preferred over an AI image)")
     ptext = primary_text(c, int(scene.get("_top_tags", 4)))
     words_tt = _tokens(ptext) | {w for w in WORD.findall(ptext.lower())}
     anchors = scene.get("context_anchors") or []

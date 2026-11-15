@@ -31,6 +31,8 @@ For every scene below return an entry with:
 - "scene_id": as given
 - "subject": a concrete visual subject, 1-4 words (e.g. "data center servers", "person typing on laptop")
 - "queries": 2-3 stock photo/video search queries, each 1-4 plain words, most specific first
+- "broad": a wider kind of REAL footage that still fits this scene if the exact subject cannot be found, 1-3 words (e.g. "sports car",
+  "race track", "car engine", "city traffic"); never one generic word like "car", "people" or "technology"
 - "image_idea": one sentence describing a still image for this scene (no text, logos or real people's faces)
 
 Scenes:
@@ -124,6 +126,10 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
         if idea and (not s.get("visual_goal") or s.get("action_cues")):  # the AI planner skips scenes with no goal; without this no generic topic
             s["visual_goal"] = idea[:200]                               # ever got an AI image. A profile action cue (brake job) no longer applies.
         s.update(action_cues=[], action_prefer=[], action_primary_prefer=[], visual_goal_query="")
+        broad = _words(str(e.get("broad") or ""))
+        s["broad_subjects"] = [broad] if broad and broad != subject and len(broad.split()) <= 3 else []
+        if s["broad_subjects"] and broad not in queries:   # second search (only 2 run per scene): the broader real footage to fall back on
+            queries = (queries[:1] + [broad] + queries[1:])[:4]
         s.update(subjects=[subject], subject_source=DIRECTED_SOURCE, subject_kinds={subject: "subject"},
                  subject_aliases={subject: list(dict.fromkeys([subject, *(q for q in queries if anchored(q, subject))]))}, search_queries=queries,
                  visual_concepts=[f"{subject} ({s['purpose'].replace('_', ' ')})"], image_idea=str(e.get("image_idea") or "")[:300],
