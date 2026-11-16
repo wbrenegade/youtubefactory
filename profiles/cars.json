@@ -216,6 +216,10 @@
     "min_explanation_sections": 2,
     "extra_review_categories": []
   },
+  "visual_media": {
+    "note": "2026-11-15: a video about a named model (an S550 Mustang) showed a different red sports car. Every stock photo must name the model the video is about.",
+    "named_subject_required": true
+  },
   "visuals": {
     "preferred_types": [
       "fullscreen_headline",

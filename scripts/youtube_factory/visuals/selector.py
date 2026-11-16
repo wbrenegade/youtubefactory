@@ -77,7 +77,16 @@ def broad_hits(c: Candidate, scene: dict[str, Any]) -> list[str]:
     return [b for b in scene.get("broad_subjects") or [] if _phrase_in(b, words)]
 
 
+def names_subject(c: Candidate, scene: dict[str, Any]) -> bool:
+    """Videos about a named model (cars profile, visual_media.named_subject_required): the asset's own title/top tags must name it,
+    so an S550 Mustang video never shows some other red sports car (2026-11-15)."""
+    named = scene.get("named_subject")
+    return not named or _phrase_in(named, _tokens(primary_text(c, int(scene.get("_top_tags", 4)))))
+
+
 def relevance(c: Candidate, scene: dict[str, Any]) -> float:
+    if not names_subject(c, scene):
+        return 0.0
     hits = subject_hits(c, scene)
     subjects = scene.get("subjects", [])[:4]
     if not hits:

@@ -38,7 +38,10 @@ For every scene below return an entry with:
 Scenes:
 {scenes}
 
-Return {{"scenes": [...]}} with one entry per scene, in order."""
+Also return "named_subject": the specific make and model (or named product, place or thing) the WHOLE video is about, 1-3 words exactly
+as the topic names it (e.g. "ford mustang", "rimac nevera"), or "" when the topic names none.
+
+Return {{"named_subject": "...", "scenes": [...]}} with one entry per scene, in order."""
 
 
 def needs_direction(scene: dict[str, Any], topic_text: str = "") -> bool:
@@ -72,6 +75,14 @@ def anchored(query: str, subject: str) -> bool:
     landscape" can vouch for "egyptian pyramids", but "stone transport river" cannot vouch for "nile cargo boat" (it matched a bridge)."""
     core = {_stem(w) for w in subject.split() if len(w) > 2 and w not in DESCRIPTIVE}
     return bool(core & {_stem(w) for w in query.split()})
+
+
+def named_subject(data: Any, topic_text: str) -> str:
+    """The model the whole video is about, kept only when every word of it is in the topic itself (never a model's guess), with
+    digit-bearing chassis codes ("s550") dropped because stock sites do not tag them."""
+    topic_words = set(re.findall(r"[a-z0-9][a-z0-9'-]*", topic_text.lower()))
+    words = [w for w in _words(str((data or {}).get("named_subject") or "")).split() if not re.search(r"\d", w)]
+    return " ".join(words) if words and all(w in topic_words for w in words) else ""
 
 
 def validate(data: Any, ids: list[str]) -> list[str]:
@@ -118,6 +129,7 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
     if usd:
         B.record(project, "visual_director", usd, f"visual directions for {len(todo)} scene(s)")
     by_id = {e["scene_id"]: e for e in data["scenes"]}
+    named = named_subject(data, topic_text) if profile_visuals(profile).get("named_subject_required") else ""
     for s in todo:
         e = by_id[s["scene_id"]]
         subject = _words(e["subject"])
@@ -127,6 +139,8 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
             s["visual_goal"] = idea[:200]                               # ever got an AI image. A profile action cue (brake job) no longer applies.
         s.update(action_cues=[], action_prefer=[], action_primary_prefer=[], visual_goal_query="")
         broad = _words(str(e.get("broad") or ""))
+        if named and not all(w in broad.split() for w in named.split()):
+            broad = named   # a named-model video falls back to other photos of THAT model, never "a sports car" (2026-11-15)
         s["broad_subjects"] = [broad] if broad and broad != subject and len(broad.split()) <= 3 else []
         if s["broad_subjects"] and broad not in queries:   # second search (only 2 run per scene): the broader real footage to fall back on
             queries = (queries[:1] + [broad] + queries[1:])[:4]
@@ -135,7 +149,10 @@ def direct(settings: Any, project: Any, plan: dict[str, Any], *, client: Any = N
                  visual_concepts=[f"{subject} ({s['purpose'].replace('_', ' ')})"], image_idea=str(e.get("image_idea") or "")[:300],
                  ai_prompt=_ai_prompt(str(e.get("image_idea") or subject).rstrip("."), s["purpose"], style,
                                       [a for a in s.get("must_not_show", []) if " " not in a], s.get("evidence_sensitive", False)))
-    plan["director"] = {"at": now(), "scenes": ids, "usd": usd, "model": getattr(getattr(llm, "s", None), "llm_model", None)}
+    if named:   # every scene, directed or not: the selector rejects stock media that does not name the model
+        for s in plan["scenes"]:
+            s["named_subject"] = named
+    plan["director"] = {"at": now(), "named_subject": named, "scenes": ids, "usd": usd, "model": getattr(getattr(llm, "s", None), "llm_model", None)}
     write_json(visuals_dir(project) / "visual_plan.json", plan)
     return {"directed": ids, "usd": usd}
 

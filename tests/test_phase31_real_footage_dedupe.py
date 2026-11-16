@@ -391,3 +391,58 @@ class DropFlaggedSentenceTests(unittest.TestCase):
         out, written, save = self._run(8, [1, 2], min_words=200)
         self.assertFalse(written)
         save.assert_not_called()
+
+
+class NamedModelFootageTests(unittest.TestCase):
+    """2026-11-15: an S550 Mustang video showed a different red sports car (a broad "sports car" match)."""
+
+    def cand(self, title, tags):
+        from scripts.youtube_factory.visuals.models import Candidate
+
+        return Candidate(provider="pixabay", provider_asset_id=title, media_type="image", title=title, tags=tags)
+
+    def test_stock_media_must_name_the_model_the_video_is_about(self):
+        from scripts.youtube_factory.visuals.selector import BROAD_RELEVANCE, relevance
+
+        scene = {"subjects": ["mustang rear suspension"], "subject_aliases": {"mustang rear suspension": ["mustang rear suspension"]},
+                 "broad_subjects": ["sports car"], "named_subject": "ford mustang", "_top_tags": 4}
+        self.assertEqual(relevance(self.cand("red classic sports car", ["sports car", "classic", "red"]), scene), 0.0)
+        self.assertEqual(relevance(self.cand("ford mustang gt", ["ford", "mustang", "sports car"]), scene), BROAD_RELEVANCE)
+        self.assertEqual(relevance(self.cand("red classic sports car", ["sports car"]), {**scene, "named_subject": ""}), BROAD_RELEVANCE)
+
+    def _direct(self, question: str, named: str, broad: str, domain: str = "cars") -> dict[str, Any]:
+        from scripts.youtube_factory.phase3.project import Project
+        from scripts.youtube_factory.visuals.director import direct
+
+        class LLM:
+            def generate_json(self, system, prompt, *, purpose, max_tokens, validator):
+                assert '"named_subject"' in prompt
+                return {"named_subject": named, "scenes": [{"scene_id": "scene_001", "subject": "independent rear suspension",
+                                                            "queries": ["rear suspension"], "broad": broad, "image_idea": "A car's rear suspension."}]}
+
+        plan = {"scenes": [{"scene_id": "scene_001", "narration": "It moved to an independent rear suspension.", "allow_text_only": False,
+                            "purpose": "process", "subject_source": "narration word pairs (no profile vocabulary match)", "must_not_show": [],
+                            "evidence_sensitive": False, "search_queries": ["rear suspension"]},
+                           {"scene_id": "scene_002", "narration": "Intro.", "subject_source": "profile vocabulary", "subjects": ["engine"]}]}
+        tmp = Path(__import__("tempfile").mkdtemp())
+        try:
+            project = Project(tmp, "p")
+            project.dir.mkdir(parents=True)
+            project.write("topic.json", {"question": question, "domain": domain})
+            with mock.patch("scripts.youtube_factory.visuals.director.needs_direction", side_effect=lambda s, t="": s["scene_id"] == "scene_001"):
+                direct(SimpleNamespace(root=ROOT), project, plan, client=LLM())
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return plan
+
+    def test_director_ties_every_scene_to_the_named_model_in_car_videos(self):
+        plan = self._direct("Why did the S550 Mustang switch to independent rear suspension?", "S550 Mustang", "sports car")
+        self.assertEqual([s.get("named_subject") for s in plan["scenes"]], ["mustang", "mustang"])
+        self.assertEqual(plan["scenes"][0]["broad_subjects"], ["mustang"])   # not "sports car"
+
+    def test_guessed_names_and_other_profiles_are_ignored(self):
+        plan = self._direct("What is the quickest car?", "rimac nevera", "sports car")   # not named in the topic
+        self.assertNotIn("named_subject", plan["scenes"][0])
+        self.assertEqual(plan["scenes"][0]["broad_subjects"], ["sports car"])
+        plan = self._direct("Why did the S550 Mustang switch?", "mustang", "sports car", domain="technology")   # profile does not opt in
+        self.assertNotIn("named_subject", plan["scenes"][0])
