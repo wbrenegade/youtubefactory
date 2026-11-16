@@ -807,7 +807,7 @@ class FactoryPipelineEngine:
         from scripts.youtube_factory.phase3.config import load_settings
         from scripts.youtube_factory.phase3.llm import SpendLedger
         from scripts.youtube_factory.phase3.project import Project
-        from scripts.youtube_factory.phase3.workflow import repair_blocking_flags
+        from scripts.youtube_factory.phase3.workflow import drop_blocking_sentences, repair_blocking_flags
         from ui.backend.automation import evaluate_auto_script_approval, evaluate_auto_visual_approval
 
         root = self.workspace_root(run.workspace_id, ai_visuals=run.ai_visuals_allowed)
@@ -871,6 +871,13 @@ class FactoryPipelineEngine:
                 with run.stage("SCRIPTING", paid=True, repeatable=True):
                     fix = repair_blocking_flags(settings, project, allow_paid=True, run_cap=SAAS_SCRIPT_REPAIR_BUDGET, progress=run.log)
                 if fix["findings"]:
+                    continue
+            if "blocking flag" in result.stopped and "drop" not in repaired:
+                # 2026-11-15: the paid repair failed or left blockers; take the flagged sentences out (no model) instead of stopping
+                repaired.add("drop")
+                with run.stage("SCRIPTING", paid=False, repeatable=True):
+                    cut = drop_blocking_sentences(settings, project, progress=run.log)
+                if cut["dropped"]:
                     continue
             if result.stopped.startswith("coverage gate not met"):
                 raise NeedsAttention("Not enough verified facts", "Research couldn't verify enough facts for this topic, so no script was written and "

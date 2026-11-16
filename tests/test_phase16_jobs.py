@@ -323,7 +323,7 @@ class FactoryEngineTests(unittest.TestCase):
         finally:
             env.close()
 
-    def _run_with_stops(self, stops: list[Any], *, repair_findings: int = 1, conflicts_resolved: bool = True) -> tuple[Any, dict[str, int]]:
+    def _run_with_stops(self, stops: list[Any], *, repair_findings: int = 1, conflicts_resolved: bool = True, dropped: int = 0) -> tuple[Any, dict[str, int]]:
         """Factory engine run whose first pipeline calls stop with the given RunResults, then finish normally."""
         env = SaasEnv()
         self.addCleanup(env.close)
@@ -333,7 +333,7 @@ class FactoryEngineTests(unittest.TestCase):
         from scripts.youtube_factory.core.pipeline import RunResult
         from tests.test_phase13_automation import _create_ready_project, _mark_rendered
 
-        calls = {"repair": 0, "conflicts": 0}
+        calls = {"repair": 0, "conflicts": 0, "drop": 0}
         queue = list(stops)
 
         def fake_run(settings, project, *, allow_paid, progress=print, stages=None, max_steps=20):
@@ -350,6 +350,10 @@ class FactoryEngineTests(unittest.TestCase):
             calls["repair"] += 1
             return {"findings": repair_findings, "cost_usd": 0.0}
 
+        def fake_drop(settings, project, **kw):
+            calls["drop"] += 1
+            return {"dropped": dropped}
+
         def fake_conflicts(settings, project, log):
             calls["conflicts"] += 1
             return conflicts_resolved
@@ -357,7 +361,7 @@ class FactoryEngineTests(unittest.TestCase):
         t = c.post("/api/topics", json={"title": "Why does my hybrid engine keep stalling at idle?", "domain": "automotive"}).json()["id"]
         job = c.post("/api/generate", json={"topicId": t, "requestId": "repair-req"}).json()
         with patch("scripts.youtube_factory.core.pipeline.run_pipeline", fake_run), \
-                patch("scripts.youtube_factory.phase3.workflow.repair_blocking_flags", fake_repair), \
+                patch("scripts.youtube_factory.phase3.workflow.repair_blocking_flags", fake_repair),                 patch("scripts.youtube_factory.phase3.workflow.drop_blocking_sentences", fake_drop), \
                 patch("saas.jobs.exclude_research_conflicts", fake_conflicts):
             Worker(env.platform, "w").run_once()
         return job_row(env, job["id"]), calls
@@ -369,6 +373,15 @@ class FactoryEngineTests(unittest.TestCase):
         self.assertEqual((row.state, calls["repair"]), ("NEEDS_ATTENTION", 1))
         row, calls = self._run_with_stops([("scripted", "2 blocking flag(s): fix them")], repair_findings=0)   # nothing the repair can target
         self.assertEqual((row.state, calls["repair"]), ("NEEDS_ATTENTION", 1))
+
+    def test_flagged_sentences_are_removed_when_the_repair_cannot_clear_them(self) -> None:
+        # 2026-11-15 (job 7e130d2c): a failed repair no longer stops the video; the flagged sentences are cut once, then checked again
+        row, calls = self._run_with_stops([("scripted", "1 blocking flag(s): fix them")], repair_findings=0, dropped=1)
+        self.assertEqual((row.state, calls["repair"], calls["drop"]), ("READY", 1, 1), row.internal_error)
+        row, calls = self._run_with_stops([("scripted", "1 blocking flag(s): fix them")] * 2, dropped=1)   # repaired, still blocked, then cut
+        self.assertEqual((row.state, calls["repair"], calls["drop"]), ("READY", 1, 1), row.internal_error)
+        row, calls = self._run_with_stops([("scripted", "1 blocking flag(s): fix them")] * 3, dropped=1)   # still blocked after both
+        self.assertEqual((row.state, calls["drop"]), ("NEEDS_ATTENTION", 1))
 
     def test_research_conflicts_are_excluded_then_research_rechecked(self) -> None:
         stop = ("researching", "coverage gate not met: varies_by_context has 1 unresolved conflicting claim(s)")

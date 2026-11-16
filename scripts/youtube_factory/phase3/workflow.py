@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from ..errors import PipelineError
@@ -449,6 +450,59 @@ def repair_blocking_flags(settings: Settings, project: Project, *, allow_paid: b
                            result=result, writer=writer, budget=budget, started=started)
     project.logger().info("auto-repair of %d flagged sentence(s): cost $%.4f", len(findings), budget.spent_usd)
     return {"findings": len(findings), "cost_usd": round(budget.spent_usd, 6)}
+
+
+DROP_MAX_SHARE = 0.25      # never cut more than a quarter of the sentences
+DROP_MIN_WORDS_SHARE = 0.6  # and keep at least 60% of the minimum word target
+
+
+def drop_blocking_sentences(settings: Settings, project: Project, *, progress: Any = print) -> dict[str, Any]:
+    """Last resort for runs with no human (FaceFree), after the paid repair failed or left blockers (2026-11-15): remove every sentence
+    a blocking flag points at, with no model, and rebuild script.json from the remaining draft. Removing a sentence can only take a
+    statement out, never add an unsupported one. Generic projects only (their cards are deterministic). Refuses when the cut would be
+    large (> DROP_MAX_SHARE of sentences, or below DROP_MIN_WORDS_SHARE of the minimum words) so a gutted script is never rendered.
+    Nothing is waived: the next check run decides whether the script passes."""
+    from datetime import datetime, timezone
+
+    from .llm import RunBudget
+    from .multipass import script_words
+
+    plan, revised, topic_data = project.read("multipass/plan.json"), project.read("multipass/revised.json"), project.read("topic.json") or {}
+    if not plan or not revised or not topic_data.get("domain"):
+        return {"dropped": 0, "reason": "no generic multipass draft"}
+    findings = blocking_findings(project.flags(), revised)
+    bad = {f["sentence"].strip() for f in findings}
+    if not bad:
+        return {"dropped": 0, "reason": "no blocking flag points at a sentence"}
+    total = sum(len(sec.get("sentences", [])) for sec in revised["sections"])
+    kept_sections, removed = [], []
+    for sec in revised["sections"]:
+        keep = [st for st in sec.get("sentences", []) if st["text"].strip() not in bad]
+        removed += [st["text"] for st in sec.get("sentences", []) if st["text"].strip() in bad]
+        if keep:
+            kept_sections.append({**sec, "sentences": keep})
+    trimmed = {**revised, "sections": kept_sections}
+    targets = project.read("script.json", {}).get("targets") or word_targets(settings.root)
+    words = script_words(trimmed)
+    if not removed or len(removed) > total * DROP_MAX_SHARE or words < targets["min"] * DROP_MIN_WORDS_SHARE:
+        why = f"cutting {len(removed)} of {total} sentence(s) would leave {words} words"
+        project.logger().warning("flagged-sentence removal refused: %s", why)
+        return {"dropped": 0, "reason": why}
+    from ..core.profiles import load_profile
+
+    profile = load_profile(settings.root, topic_data["domain"])
+    old = project.read("script.json", {}) or {}
+    review = project.read("multipass/review.json") or {"findings": []}
+    result = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "plan": plan, "draft": project.read("multipass/draft.json") or {},
+              "review": {**review, "findings": list(review.get("findings", [])) + findings}, "revised": trimmed}
+    writer = SimpleNamespace(label=f"{old.get('generated_by', 'writer')} + flagged sentences removed (no model)")
+    project.write("multipass/dropped_sentences.json", {"removed": removed, "findings": findings})
+    project.write("multipass/revised.json", trimmed)
+    _save_multipass_script(settings, project, topic_data=topic_data, profile=profile, writer_mode=old.get("writer_mode", "generic_profile"), pack=project.evidence(),
+                           targets=targets, result=result, writer=writer, budget=RunBudget(cap_usd=0.0), started=time.time())
+    progress(f"    removed {len(removed)} flagged sentence(s) the repair could not fix ({words} words left)")
+    project.logger().info("removed %d flagged sentence(s) without a model: %s", len(removed), [t[:60] for t in removed])
+    return {"dropped": len(removed), "words": words}
 
 
 def check_and_storyboard(settings: Settings, project: Project) -> dict[str, Any]:

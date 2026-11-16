@@ -354,3 +354,40 @@ class MislabelledSentenceTests(unittest.TestCase):
         s = self._script()
         errors = validate_script(s, {"sections": [{"id": "s1"}]}, {"C1"}, None, check_length=False, ctx=AUTOMOTIVE)
         self.assertTrue(any("nontechnical but cites claims" in e for e in errors), errors)
+
+
+class DropFlaggedSentenceTests(unittest.TestCase):
+    """Last resort after a failed repair: the flagged sentences are cut (no model) unless that would gut the script."""
+
+    def _run(self, n_sentences: int, flagged: list[int], domain: str | None = "cars", min_words: int = 10):
+        from scripts.youtube_factory.phase3 import workflow as W
+
+        sents = [{"text": f"Sentence number {i} says one clear thing about fast cars.", "type": "nontechnical", "claim_ids": []} for i in range(n_sentences)]
+        data = {"multipass/plan.json": {"sections": [{"id": "s1"}]}, "multipass/revised.json": {"sections": [{"id": "s1", "sentences": sents}]},
+                "topic.json": {"question": "Fastest car?", **({"domain": domain} if domain else {})},
+                "script.json": {"targets": {"min": min_words, "max": 900, "wpm": 150}, "generated_by": "gpt"}}
+        written: dict[str, Any] = {}
+        project = SimpleNamespace(read=lambda k, d=None: data.get(k, d), flags=lambda: [], evidence=lambda: None,
+                                  write=lambda k, v: written.__setitem__(k, v), logger=lambda: mock.Mock())
+        findings = [{"id": f"A{i}", "sentence": sents[i]["text"]} for i in flagged]
+        with mock.patch.object(W, "blocking_findings", return_value=findings), mock.patch.object(W, "_save_multipass_script") as save, \
+                mock.patch("scripts.youtube_factory.core.profiles.load_profile", return_value={"id": "cars"}):
+            out = W.drop_blocking_sentences(SimpleNamespace(root=ROOT), project, progress=lambda *_: None)
+        return out, written, save
+
+    def test_flagged_sentence_is_removed_and_the_script_rebuilt(self):
+        out, written, save = self._run(8, [3])
+        self.assertEqual(out["dropped"], 1)
+        kept = [s["text"] for s in written["multipass/revised.json"]["sections"][0]["sentences"]]
+        self.assertEqual(len(kept), 7)
+        self.assertNotIn("Sentence number 3 says one clear thing about fast cars.", kept)
+        save.assert_called_once()
+        self.assertEqual(save.call_args.kwargs["budget"].spent_usd, 0)   # no model, no spend
+
+    def test_a_large_cut_or_too_few_words_or_automotive_stops_instead(self):
+        self.assertEqual(self._run(8, [0, 1, 2])[0]["dropped"], 0)                 # 3 of 8 > a quarter
+        self.assertEqual(self._run(8, [0], min_words=200)[0]["dropped"], 0)        # 70 words < 60% of 200
+        self.assertEqual(self._run(8, [0], domain=None)[0]["dropped"], 0)          # legacy automotive projects keep the human gate
+        out, written, save = self._run(8, [1, 2], min_words=200)
+        self.assertFalse(written)
+        save.assert_not_called()
