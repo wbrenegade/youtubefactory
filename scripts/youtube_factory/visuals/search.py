@@ -75,10 +75,16 @@ def _cached_search(provider: Any, media: str, query: str, cache_dir: Path, limit
     return res
 
 
+VERIFY_TRIES = 3   # candidates looked at per scene before the scene falls back to AI/text
+
+
 def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = True, web: bool = False, local: bool = True, allow_ai: bool = False,
            budget: float = 0.0, transport: Callable[..., Any] | None = None, ai_transport: Callable[..., Any] | None = None,
-           progress: Callable[[str], None] = print, offline: bool = False, pixabay: bool = False, cache_only: bool = False) -> dict[str, Any]:
-    """offline=True: re-select from cached search results and already-downloaded files only (no network)."""
+           progress: Callable[[str], None] = print, offline: bool = False, pixabay: bool = False, cache_only: bool = False,
+           verify: Callable[[dict[str, Any], Candidate, dict[str, Any]], dict[str, Any]] | None = None) -> dict[str, Any]:
+    """offline=True: re-select from cached search results and already-downloaded files only (no network).
+    verify (2026-11-17, visuals/vision_check.py): looks at each would-be pick, best score first, up to VERIFY_TRIES per scene. A "no"
+    (ok False) moves on to the next candidate; when the check cannot run (ok None) the pick stands, exactly as without it."""
     from .visual_review import load as load_review
     from .visual_review import rejected_keys, status_for
 
@@ -138,7 +144,7 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
             pre = score(c, r, None, s, policy=policy, trust=_trust(c, policy), used=used, prev_hashes=[], history=history)
             rows.append((pre["score"], key, c, r, pre))
         rows.sort(key=lambda x: (-x[0], x[1]))
-        details, best = [], None
+        details, passing = [], []
         for rank, (_pre_score, key, c, r, pre) in enumerate(rows):  # candidate #1, then #2, then #3 ...
             entry = {"key": key, "provider": c.provider, "title": c.title, "media_type": c.media_type, "source_page_url": c.source_page_url,
                      "license_name": c.license_name, "creator": c.creator, "rights": r, "query": c.query, "prescore": pre}
@@ -158,11 +164,26 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
                     if not final["rejected"] and final["score"] < floor:
                         final["notes"].append(f"score {final['score']} below the selection floor {floor} (quality over coverage"
                                               + ("; flagged assets must be otherwise excellent)" if floor > min_sel else ")"))
-                    if not final["rejected"] and final["score"] >= floor and (best is None or final["score"] > best[0]):
-                        best = (final["score"], c, r, info, final)
+                    if not final["rejected"] and final["score"] >= floor:
+                        passing.append((final["score"], rank, c, r, info, final, entry))
                 except Exception as exc:  # noqa: BLE001 - one bad download never stops the run
                     entry["download_error"] = str(exc)[:200]
             details.append(entry)
+        best = None
+        for tries, (sc, _rank, c, r, info, final, entry) in enumerate(sorted(passing, key=lambda x: (-x[0], x[1]))):
+            if verify is None or tries >= VERIFY_TRIES:
+                best = best or (sc, c, r, info, final)
+                break
+            try:
+                v = verify(s, c, info)
+            except Exception as exc:  # noqa: BLE001 - a broken check never blocks a pick
+                v = {"ok": None, "reason": f"check failed: {exc}"[:200]}
+            entry["vision"] = v
+            if v.get("ok") is False:
+                final["notes"].append(f"vision check: {v.get('reason') or 'does not show the subject'}")
+                continue
+            best = (sc, c, r, info, final)
+            break
         return details, best
     ai_images, ai_cost = 0, 0.0
     errors: list[str] = []

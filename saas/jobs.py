@@ -914,7 +914,7 @@ VISUALS_REVIEWER = "FaceFree Standard Generation"
 def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events: Any, *, ai_budget: float, approve: Callable[..., dict[str, Any]],
                     progress: Callable[[str], None], transport: Any = None, ai_transport: Any = None, character: dict[str, Any] | None = None,
                     clips: Callable[[dict[str, Any]], dict[str, Any]] | None = None, on_clips: Callable[[str, int, float], None] | None = None,
-                    clip_client: Any = None, on_alert: Callable[[str, str, str], None] | None = None) -> dict[str, Any]:
+                    clip_client: Any = None, on_alert: Callable[[str, str, str], None] | None = None, vision_client: Any = None) -> dict[str, Any]:
     """Stock images/clips for every scene (Pixabay, Wikimedia), then AI stills for the gaps when ai_budget > 0 (with the customer's
     recurring character in the scenes that suit one, when `character` is given), then the automatic
     visual gate. A scene whose asset the gate will not pass falls back to its text card instead of stopping the video; if the package
@@ -946,10 +946,26 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
         progress(f"visual director: {len(directed['directed'])} scene(s) given search terms (${directed['usd']:.4f})")
     except Exception as exc:  # noqa: BLE001 - the deterministic plan still works, just with weaker queries
         progress(f"visual director skipped ({type(exc).__name__}: {exc})")
+    checker = None
+    try:   # 2026-11-17: look at each stock pick before using it (wrong car, watermark, unrelated); a failure here only skips the check
+        from scripts.youtube_factory.visuals.vision_check import VisionChecker
+
+        topic = project.read("topic.json") or {}
+        checker = VisionChecker(settings, project, client=vision_client, topic=str(topic.get("question") or topic.get("title") or ""))
+    except Exception as exc:  # noqa: BLE001
+        progress(f"vision check unavailable ({type(exc).__name__}: {exc})")
     try:
-        gather(settings, project, images=True, videos=True, web=True, local=False, pixabay=True, transport=transport, progress=progress)
+        gather(settings, project, images=True, videos=True, web=True, local=False, pixabay=True, transport=transport, progress=progress, verify=checker)
     except Exception as exc:  # noqa: BLE001 - a stock search outage never stops the video
         return give_up(f"stock visuals unavailable ({type(exc).__name__}: {exc})")
+    if checker is not None:
+        summary = checker.summary()
+        if summary["usd_this_run"]:
+            from scripts.youtube_factory.core import budget as B
+
+            B.record(project, "visual_vision_check", summary["usd_this_run"], f"{summary['calls_this_run']} stock picture check(s)")
+        progress(f"vision check: {summary['calls_this_run']} picture(s) looked at, {summary['rejected']} rejected (${summary['usd_this_run']:.4f})"
+                 + (f"; {summary['disabled']}" if summary["disabled"] else ""))
     if ai_budget > 0:
         try:
             generate(settings, project, budget=ai_budget, allow_paid=True, transport=ai_transport, progress=progress, character=character)

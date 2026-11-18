@@ -135,6 +135,9 @@ class SpendLedger:
         self.path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
+IMAGE_TOKEN_ESTIMATE = 600   # a low-detail image is ~85 tokens on OpenAI's published scheme; counted high so the spend guard never under-reserves
+
+
 class LLMClient:
     def __init__(self, settings: Settings, audit_dir: Path | None = None, *, role: str = "default", allow_paid: bool = False, run_budget: RunBudget | None = None) -> None:
         if role == "script" and settings.script_provider:
@@ -218,16 +221,20 @@ class LLMClient:
 
     # ---- calls
 
-    def generate(self, system: str, prompt: str, *, purpose: str, json_mode: bool = True, max_tokens: int = 4096, temperature: float = 0.4) -> str:
+    def generate(self, system: str, prompt: str, *, purpose: str, json_mode: bool = True, max_tokens: int = 4096, temperature: float = 0.4,
+                 images: list[str] | None = None) -> str:
+        """images: data URIs sent at low detail (openai_compatible only); each is counted as IMAGE_TOKEN_ESTIMATE input tokens."""
+        if images and self.s.llm_provider != "openai_compatible":
+            raise LLMUnavailable(f"image input is only wired for openai_compatible, not {self.s.llm_provider}")
         # conservative estimate (chars/3.5) so the pre-call bound is not optimistic
-        in_tok = max(estimate_tokens(system + prompt), int(len(system + prompt) / 3.5))
+        in_tok = max(estimate_tokens(system + prompt), int(len(system + prompt) / 3.5)) + IMAGE_TOKEN_ESTIMATE * len(images or [])
         last: Exception | None = None
         retries = 1 if self.s.is_paid_provider else self.s.llm_retries
         for attempt in range(retries + 1):
             estimate = self._guard(in_tok, max_tokens, purpose)  # checked before EVERY paid attempt
             started = time.time()
             try:
-                text, usage = self._call(system, prompt, json_mode, max_tokens, temperature)
+                text, usage = self._call(system, prompt, json_mode, max_tokens, temperature, images)
                 in_used = usage.get("input", in_tok)
                 out_used = usage.get("output", estimate_tokens(text))
                 cached = usage.get("cached", 0)
@@ -251,9 +258,10 @@ class LLMClient:
                 time.sleep(2 * (attempt + 1))
         raise RuntimeError(f"LLM call failed after retries ({purpose}): {last}")
 
-    def generate_json(self, system: str, prompt: str, *, purpose: str, max_tokens: int = 4096, temperature: float = 0.3, validator: Any = None, repairs: int = 1) -> Any:
+    def generate_json(self, system: str, prompt: str, *, purpose: str, max_tokens: int = 4096, temperature: float = 0.3, validator: Any = None, repairs: int = 1,
+                      images: list[str] | None = None) -> Any:
         """Generate JSON; on parse/validation failure, re-ask up to `repairs` times with the errors."""
-        text = self.generate(system, prompt, purpose=purpose, json_mode=True, max_tokens=max_tokens, temperature=temperature)
+        text = self.generate(system, prompt, purpose=purpose, json_mode=True, max_tokens=max_tokens, temperature=temperature, images=images)
         for attempt in range(repairs + 1):
             try:
                 data = extract_json(text)
@@ -266,10 +274,10 @@ class LLMClient:
             if attempt == repairs:
                 raise ValueError(f"model output failed validation ({purpose}): {problem}")
             fix = prompt + f"\n\nYour previous answer had these problems: {problem}\nReturn corrected JSON only."
-            text = self.generate(system, fix, purpose=purpose + ":repair", json_mode=True, max_tokens=max_tokens, temperature=temperature)
+            text = self.generate(system, fix, purpose=purpose + ":repair", json_mode=True, max_tokens=max_tokens, temperature=temperature, images=images)
         raise ValueError("unreachable")
 
-    def _call(self, system: str, prompt: str, json_mode: bool, max_tokens: int, temperature: float) -> tuple[str, dict[str, int]]:
+    def _call(self, system: str, prompt: str, json_mode: bool, max_tokens: int, temperature: float, images: list[str] | None = None) -> tuple[str, dict[str, int]]:
         p = self.s.llm_provider
         timeout = self.s.llm_timeout_s
         if p == "ollama":
@@ -285,9 +293,12 @@ class LLMClient:
             return data["message"]["content"], {"input": int(data.get("prompt_eval_count", 0)), "output": int(data.get("eval_count", 0))}
         if p == "openai_compatible":
             reasoning_model = self.s.llm_model.startswith(("gpt-5", "o1", "o3", "o4"))
+            user: Any = prompt
+            if images:
+                user = [{"type": "text", "text": prompt}] + [{"type": "image_url", "image_url": {"url": u, "detail": "low"}} for u in images]
             payload = {
                 "model": self.s.llm_model,
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             }
             if reasoning_model:  # reasoning models: max_completion_tokens covers reasoning + visible output; no temperature
                 payload["max_completion_tokens"] = max_tokens
