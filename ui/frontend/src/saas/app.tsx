@@ -50,6 +50,7 @@ export function CustomerApp() {
   const videos = useData<AnyRecord[]>(me.data ? '/api/videos' : '', 20000)
   const yt = useYouTubeConnect()
   const cartoonsOn = useConfig()?.flags?.cartoons === true
+  const analyticsOn = useConfig()?.flags?.analytics === true
   const [open, setOpen] = useState(false), [verifyMsg, setVerifyMsg] = useState('')
   useEffect(() => { if (me.error && /log in|401/i.test(me.error)) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`) }, [me.error])
   useEffect(() => { setOpen(false) }, [location.pathname])
@@ -68,7 +69,7 @@ export function CustomerApp() {
       <nav className="nav-group">{link('/app', 'Studio', Wand2)}{link('/app/videos', 'Videos', Film, toReview ? <span className="nav-count" title={`${toReview} to review`}>{toReview}</span> : null)}
         {link('/app/topics', 'Topics', Lightbulb)}{link('/app/characters', 'Characters', Smile, usage && !usage.features?.ai_characters ? <span className="tag">Pro</span> : null)}
         {cartoonsOn && link('/app/cartoons', 'Cartoons', Clapperboard, usage && !(usage.addons || []).some((a: AnyRecord) => a.key === 'cartoons' && a.active) ? <span className="tag">Add-on</span> : null)}</nav>
-      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/automation', 'Schedules', CalendarClock)}{link('/app/analytics', 'Analytics', BarChart3)}</nav>}
+      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/automation', 'Schedules', CalendarClock)}{analyticsOn && link('/app/analytics', 'Analytics', BarChart3)}</nav>}
       <div className="side-foot">
         {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left{usage.bonusVideos ? ` +${usage.bonusVideos}` : ''}</span></div>
           <div className="meter" role="meter" aria-label="Videos left this month" aria-valuemin={0} aria-valuemax={usage.videoCreditsTotal} aria-valuenow={usage.videoCreditsRemaining}><i style={{ width: `${usage.videoCreditsTotal ? (usage.videoCreditsRemaining / usage.videoCreditsTotal) * 100 : 0}%` }} /></div>

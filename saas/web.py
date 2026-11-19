@@ -14,7 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -148,11 +148,11 @@ def create_app(platform: Platform) -> FastAPI:
     r = APIRouter(prefix="/api")
 
     # ---------------------------------------------------------------- health
-    @app.get("/health")
+    @app.api_route("/health", methods=["GET", "HEAD"])   # HEAD: uptime monitors
     def health() -> dict[str, Any]:
         return {"ok": True}
 
-    @app.get("/ready")
+    @app.api_route("/ready", methods=["GET", "HEAD"])
     def ready() -> JSONResponse:
         checks: dict[str, Any] = {}
         try:
@@ -1339,8 +1339,30 @@ def create_app(platform: Platform) -> FastAPI:
     app.include_router(r)
     app.include_router(a)
 
+    # ---------------------------------------------------------------- crawler files (never the SPA page)
+    PUBLIC_PAGES = ("", "pricing", "signup", "login", "privacy", "terms", "data-deletion", "contact")
+
+    @app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+    def robots() -> str:
+        base = platform.settings.public_base_url.rstrip("/")
+        return f"User-agent: *\nDisallow: /app\nDisallow: /api/\nDisallow: /admin\nAllow: /\nSitemap: {base}/sitemap.xml\n"
+
+    @app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+    def sitemap() -> Response:
+        base = platform.settings.public_base_url.rstrip("/")
+        urls = "".join(f"<url><loc>{base}/{p}</loc></url>" for p in PUBLIC_PAGES)
+        return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
+                        media_type="application/xml")
+
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
+    def favicon() -> Response:
+        icon = FRONTEND_DIST / "assets" / "brand" / "favicon-32.png"
+        if not icon.is_file():
+            raise HTTPException(status_code=404, detail="Not found.")
+        return Response(icon.read_bytes(), media_type="image/png", headers={"cache-control": "public, max-age=86400"})
+
     # ---------------------------------------------------------------- SPA (saas.html) for everything else
-    @app.get("/{full_path:path}", response_class=HTMLResponse)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], response_class=HTMLResponse)
     def spa(full_path: str):
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found.")

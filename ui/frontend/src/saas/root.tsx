@@ -83,7 +83,7 @@ export function PlanCards({ onChoose, current, currentInterval = 'month' }: { on
         <li><Check size={15} /> {p.limits.connected_channels} YouTube channel{p.limits.connected_channels === 1 ? '' : 's'}</li>
         {cfg?.flags?.ai_clips && p.features.ai_clips && <li><Check size={15} /> {p.limits.ai_clip_units_per_month} AI video clips a month</li>}
         <li><Check size={15} /> {p.features.automation_enabled ? `Posting schedules (${p.limits.automation_profiles})` : 'Make videos when you want'}</li>
-        <li><Check size={15} /> {p.features.advanced_analytics ? 'Advanced analytics' : 'Analytics'}</li>
+        {cfg?.flags?.analytics && <li><Check size={15} /> {p.features.advanced_analytics ? 'Advanced analytics' : 'Analytics'}</li>}
         <li><Check size={15} /> {p.limits.concurrent_jobs} video{p.limits.concurrent_jobs === 1 ? '' : 's'} in the works at once</li></ul>
       {onChoose ? <button className={`button ${isFeatured || !isCurrent ? 'primary' : ''}`} disabled={isCurrent || !available} onClick={() => onChoose(p.key, yearly ? 'year' : 'month')}>{isCurrent ? 'Current plan' : available ? (current === p.key ? `Switch to ${yearly ? 'yearly' : 'monthly'}` : `Switch to ${p.name}`) : 'Not available yet'}</button>
         : <Link className={`button ${isFeatured ? 'primary' : ''}`} to="/signup">Start free</Link>}
@@ -311,6 +311,9 @@ function linkify(text: string): ReactNode[] {
 function Legal({ kind }: { kind: string }) {
   const cfg = useConfig()
   const doc = legalDocs(cfg)[kind]
+  // Until the config arrives the operator name and email are unknown: show the title only, never the "Draft"/placeholder text
+  // (crawlers and app reviewers often capture the first paint).
+  if (!cfg) return <PublicPage><article className="legal" aria-busy="true"><h1>{doc.title}</h1><p className="muted">Loading…</p></article></PublicPage>
   return <PublicPage><article className="legal">{!legalReady(cfg) && <div className="draft-flag"><ShieldCheck size={15} /> Draft: the operator name and contact email are not set yet.</div>}<h1>{doc.title}</h1>
     {doc.updated && <p className="muted">Last updated {doc.updated}</p>}
     {doc.sections.map(([h, p]) => <section key={h}><h2>{h}</h2>{p.split('\n\n').map((para, i) => <p key={i}>{linkify(para)}</p>)}</section>)}</article></PublicPage>
