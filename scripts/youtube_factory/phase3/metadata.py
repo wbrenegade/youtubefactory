@@ -129,3 +129,66 @@ def compose_description(meta: dict[str, Any], chapters: list[dict[str, Any]], so
         parts.append("Sources used for fact-checking:\n" + "\n".join(f"- {s['title']}: {s['url']}" for s in sources))
     parts.append(DISCLAIMER)
     return "\n\n".join(parts)
+
+
+# ---------------------------------------------------------------- captions (2026-11-18)
+CAPTION_MAX_CHARS = 84      # two lines of ~42 characters, the usual subtitle limit
+CAPTION_MIN_SECONDS = 0.8
+
+
+def _srt_time(t: float) -> str:
+    ms = max(0, int(round(t * 1000)))
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def _wrap_two_lines(words: list[str], max_chars: int = CAPTION_MAX_CHARS) -> str:
+    text = " ".join(words)
+    if len(text) <= max_chars // 2:
+        return text
+    best, cut = len(text), 1
+    for i in range(1, len(words)):   # the most even split into two lines
+        a = len(" ".join(words[:i]))
+        if abs(len(text) - 2 * a) < best:
+            best, cut = abs(len(text) - 2 * a), i
+    return " ".join(words[:cut]) + "\n" + " ".join(words[cut:])
+
+
+def caption_cues(manifest: dict[str, Any], max_chars: int = CAPTION_MAX_CHARS) -> list[tuple[float, float, str]]:
+    """(start, end, text) cues from the narrated sentence timings. A long sentence is split into parts of at most two lines, each
+    timed in proportion to its share of the sentence's characters (narration speed is close to constant within a sentence)."""
+    cues: list[tuple[float, float, str]] = []
+    for sc in manifest.get("scenes") or []:
+        base = float(sc.get("start_seconds") or 0.0)
+        for sent in sc.get("sentences") or []:
+            words = str(sent.get("text") or "").split()
+            if not words:
+                continue
+            start, end = base + float(sent["start"]), base + float(sent["end"])
+            parts: list[list[str]] = [[]]
+            for w in words:
+                if parts[-1] and len(" ".join(parts[-1] + [w])) > max_chars:
+                    parts.append([])
+                parts[-1].append(w)
+            total = sum(len(" ".join(p)) for p in parts) or 1
+            t = start
+            for p in parts:
+                d = (end - start) * len(" ".join(p)) / total
+                cues.append((t, t + d, _wrap_two_lines(p, max_chars)))
+                t += d
+    out: list[tuple[float, float, str]] = []
+    total = float(manifest.get("duration_seconds") or 0.0)
+    for i, (a, b, text) in enumerate(cues):   # keep cues readable, never overlapping and never past the end of the video
+        nxt = cues[i + 1][0] if i + 1 < len(cues) else (total if total > a else None)
+        b = max(b, a + CAPTION_MIN_SECONDS)
+        if nxt is not None:
+            b = min(b, nxt)
+        out.append((a, max(b, a + 0.05), text))
+    return out
+
+
+def captions_srt(manifest: dict[str, Any]) -> str:
+    """SubRip captions for YouTube (Studio → Subtitles → Upload file → With timing)."""
+    return "".join(f"{i}\n{_srt_time(a)} --> {_srt_time(b)}\n{text}\n\n" for i, (a, b, text) in enumerate(caption_cues(manifest), 1))

@@ -304,7 +304,8 @@ def ensure_metadata(settings: Settings, project: Project) -> dict[str, Any]:
 
 
 PACKAGE_NAMES = {"video": "video.mp4", "thumbnail": "thumbnail.png", "narration": "narration.txt", "research_report": "research_report.md",
-                 "coverage_matrix": "coverage_matrix.md", "metadata": "metadata.json", "qc": "qc.json"}
+                 "coverage_matrix": "coverage_matrix.md", "metadata": "metadata.json", "qc": "qc.json",
+                 "captions": "captions.srt"}
 FIXTURE_MARKER = "NON-PUBLISHABLE_TEST_FIXTURE.txt"
 
 
@@ -332,9 +333,19 @@ def assemble_ready_for_review(project: Project) -> list[str]:
     report = project.read("render_report.json", {}) or {}
     files = {"video": Path(report["video"]) if report.get("video") else None, "thumbnail": Path(report["thumbnail"]) if report.get("thumbnail") else None,
              "narration": project.path("final_narration_review.txt"), "research_report": project.path("research_report.md"),
-             "coverage_matrix": project.path("coverage_matrix.md"), "metadata": project.path("metadata.json"), "qc": project.path("render_qc.json")}
+             "coverage_matrix": project.path("coverage_matrix.md"), "metadata": project.path("metadata.json"), "qc": project.path("render_qc.json"),
+             "captions": project.path("captions.srt")}
     fixture = bool(project.read("topic.json").get("fixture"))
-    return package_ready_for_review(project.path("ready_for_review"), files, fixture=fixture, publish_hint=f"factory.py publish {project.slug} --confirm")
+    copied = package_ready_for_review(project.path("ready_for_review"), files, fixture=fixture, publish_hint=f"factory.py publish {project.slug} --confirm")
+    src, dest = project.path("shorts"), project.path("ready_for_review") / "shorts"   # vertical Shorts cut from this render (2026-11-19)
+    if dest.exists():
+        shutil.rmtree(dest)
+    if (src / "shorts.json").is_file():
+        dest.mkdir(parents=True)
+        for f in [src / "shorts.json", *sorted(src.glob("short_*.mp4"))]:
+            shutil.copy2(f, dest / f.name)
+            copied.append(f"shorts/{f.name}")
+    return copied
 
 
 def invalidate_render(settings: Settings, slug: str, *, reason: str, affected: list[str] | None = None, reviewer: str = "human",

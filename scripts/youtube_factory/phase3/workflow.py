@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ from .checks import run_checks, save_flags
 from .config import Settings
 from .evidence import add_claim, extract_claims_with_llm, fetch_sources, load_policy, recheck_conflicts
 from .llm import LLMClient, LLMUnavailable
-from .metadata import chapters_from_manifest, cited_sources, compose_description, generate_metadata
+from .metadata import captions_srt, chapters_from_manifest, cited_sources, compose_description, generate_metadata
 from .project import ApprovalError, Project, now, slugify, write_review
 from .scriptgen import generate_script, word_targets
 from .storyboard import build_storyboard, to_render_content
@@ -687,6 +688,26 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
     return content
 
 
+def _make_shorts(project: Project, video: Path, manifest: dict[str, Any], board: dict[str, Any], topic: dict[str, Any], progress: Any) -> list[dict[str, Any]]:
+    """Vertical Shorts cut from the approved render (2026-11-19). A failure here never fails the long video: it is logged and the
+    package simply has no Shorts. YTF_SHORTS_COUNT=0 turns them off."""
+    from .shorts import make_shorts
+
+    if os.environ.get("YTF_SHORTS_COUNT", "3").strip() == "0":
+        shutil.rmtree(project.path("shorts"), ignore_errors=True)   # never package Shorts left over from an earlier render
+        return []
+    try:
+        made = make_shorts(video=Path(video), manifest=manifest, storyboard=board, video_title=str(topic.get("question") or topic.get("title") or ""),
+                           out_dir=project.path("shorts"))
+        progress(f"  shorts: {len(made)} made")
+        return made
+    except Exception as exc:  # noqa: BLE001
+        project.logger().warning("shorts failed (the long video is unaffected): %s", exc)
+        shutil.rmtree(project.path("shorts"), ignore_errors=True)
+        progress(f"  shorts skipped: {str(exc)[:160]}")
+        return []
+
+
 def render(settings: Settings, project: Project, *, workers: int | None = None, retries: int = 1, progress: Any = print) -> dict[str, Any]:
     from ..pipeline_v2 import run_pipeline_v2
 
@@ -729,6 +750,8 @@ def render(settings: Settings, project: Project, *, workers: int | None = None, 
         raise PipelineError(str(last))
     manifest = json.loads((settings.root / "logs" / f"{project.video_id}_manifest.json").read_text(encoding="utf-8"))
     chapters = chapters_from_manifest(manifest, board)
+    project.path("captions.srt").write_text(captions_srt(manifest), encoding="utf-8")   # subtitles from the real narration timings
+    shorts = _make_shorts(project, result.video_path, manifest, board, topic, progress)
     if meta:
         meta["chapters"] = chapters
         meta["description_full"] = compose_description(meta, chapters, meta.get("sources", []))
@@ -758,6 +781,7 @@ def render(settings: Settings, project: Project, *, workers: int | None = None, 
         "qc_report": str(result.qc_path),
         "ffprobe": json.loads(probe.stdout) if probe.returncode == 0 else probe.stderr,
         "chapters": chapters,
+        "shorts": shorts,
         "approved_by": approval["reviewer"],
         "published": False,
     }

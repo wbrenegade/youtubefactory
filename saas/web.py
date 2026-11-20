@@ -604,7 +604,9 @@ def create_app(platform: Platform) -> FastAPI:
                     "Choose the downloaded MP4. While it uploads, paste the title and the description below.",
                     "Under Thumbnail, click Upload file and choose the downloaded thumbnail.",
                     "Set the audience and, under Altered content, choose Yes: the narration and some visuals are AI-made.",
-                    "Pick Private, Unlisted, Public or a scheduled time, then click Save or Publish."]
+                    "Optional: after it uploads, open Subtitles, click Add language, then Upload file, choose With timing and pick the downloaded captions file.",
+                    "Pick Private, Unlisted, Public or a scheduled time, then click Save or Publish.",
+                    "Shorts: upload each vertical clip the same way. YouTube turns a vertical video under a minute into a Short by itself."]
 
     def package_metadata(s: Session, v: Video) -> dict[str, Any]:
         from .autopost import video_metadata
@@ -626,6 +628,10 @@ def create_app(platform: Platform) -> FastAPI:
         name = safe_download_name((v.title or title)[:80])
         thumb = s.get(Asset, v.thumbnail_asset_id) if v.thumbnail_asset_id else None
         thumb_ext = ".jpg" if thumb is not None and thumb.content_type == "image/jpeg" else ".png"
+        captions = s.scalar(select(Asset).where(Asset.workspace_id == v.workspace_id, Asset.video_id == v.id, Asset.kind == "captions",
+                                                Asset.deleted_at.is_(None)).order_by(Asset.created_at.desc()).limit(1))
+        shorts = list(s.scalars(select(Asset).where(Asset.workspace_id == v.workspace_id, Asset.video_id == v.id, Asset.kind == "short",
+                                                    Asset.deleted_at.is_(None)).order_by(Asset.created_at, Asset.storage_key)))
 
         def url(asset_id: str | None, ext: str) -> str | None:
             a = s.get(Asset, asset_id) if asset_id else None
@@ -634,6 +640,8 @@ def create_app(platform: Platform) -> FastAPI:
             return signed_url(platform.settings, platform.storage, a, now=platform.now().timestamp(), download_name=f"{name}{ext}")
         return {"id": v.id, "title": title, "titleOptions": titles[:5], "description": description, "tags": tags,
                 "videoDownloadUrl": url(v.video_asset_id, ".mp4"), "thumbnailDownloadUrl": url(v.thumbnail_asset_id, thumb_ext),
+                "captionsDownloadUrl": url(captions.id if captions is not None else None, ".srt"),
+                "shorts": [{"title": a.original_name or f"Short {n}", "downloadUrl": url(a.id, f"-short-{n}.mp4")} for n, a in enumerate(shorts, 1)],
                 "durationSeconds": v.duration_seconds, "containsSyntheticMedia": True, "steps": UPLOAD_STEPS}
 
     class ThumbnailIn(BaseModel):

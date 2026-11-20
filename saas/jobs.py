@@ -184,6 +184,8 @@ class EngineOutput:
     title: str | None = None
     costs: dict[str, float | None] = field(default_factory=dict)   # internal estimate; None = unknown
     metadata_path: Path | None = None   # factory metadata.json (titles, description with chapters/sources, tags) for the download package
+    captions_path: Path | None = None   # captions.srt timed from the narration (2026-11-18)
+    shorts: list[tuple[Path, str]] = field(default_factory=list)   # (vertical mp4, title) cut from the video (2026-11-19)
 
 
 class Engine(Protocol):
@@ -616,6 +618,12 @@ class Worker:
                     thumb = store_file(s, p.storage, workspace_id=job.workspace_id, kind="thumbnail", src=Path(out.thumbnail_path), content_type="image/png", ext=".png", video_id=job.video_id)
                 if out.metadata_path and Path(out.metadata_path).is_file():
                     store_file(s, p.storage, workspace_id=job.workspace_id, kind="metadata", src=Path(out.metadata_path), content_type="application/json", ext=".json", video_id=job.video_id)
+                if out.captions_path and Path(out.captions_path).is_file():
+                    store_file(s, p.storage, workspace_id=job.workspace_id, kind="captions", src=Path(out.captions_path), content_type="application/x-subrip", ext=".srt", video_id=job.video_id)
+                for short_path, short_title in out.shorts or []:
+                    if Path(short_path).is_file():
+                        a = store_file(s, p.storage, workspace_id=job.workspace_id, kind="short", src=Path(short_path), content_type="video/mp4", ext=".mp4", video_id=job.video_id)
+                        a.original_name = (short_title or "")[:200] or None
                 v = s.get(Video, job.video_id)
                 v.video_asset_id, v.thumbnail_asset_id = vid.id, thumb.id if thumb else None
                 v.duration_seconds, v.status = out.duration_seconds, "ready"
@@ -719,6 +727,7 @@ class FakeEngine:
         self.on_stage, self.cost = on_stage, cost_per_paid_stage
         self.paid_calls: list[str] = []
         self.write_metadata = True
+        self.write_shorts = 0   # how many placeholder Shorts to return
 
     def run(self, run: JobRun) -> EngineOutput:
         for name, paid in (("RESEARCHING", True), ("SCRIPTING", True), ("NARRATION", False), ("VISUALS", True), ("RENDERING", False), ("QC", False)):
@@ -743,7 +752,14 @@ class FakeEngine:
         if meta:
             meta.write_text(json.dumps({"titles": [run.topic_title], "selected": {"title": 0}, "tags": ["fake", "test"],
                                         "description_full": f"About {run.topic_title}.\n\nChapters\n0:00 Intro\n1:00 Details"}), encoding="utf-8")
-        return EngineOutput(out, thumb, 420.0, title=run.topic_title, metadata_path=meta)
+        srt = out.with_suffix(".srt")
+        srt.write_text(f"1\n00:00:00,000 --> 00:00:03,000\n{run.topic_title}\n\n", encoding="utf-8")
+        shorts = []
+        for n in range(1, self.write_shorts + 1):
+            sp = out.with_name(f"{run.job_id}_short_{n}.mp4")
+            sp.write_bytes(b"\x00\x00\x00\x18ftypmp42fake-short")
+            shorts.append((sp, f"Part {n} of {run.topic_title}"))
+        return EngineOutput(out, thumb, 420.0, title=run.topic_title, metadata_path=meta, captions_path=srt, shorts=shorts)
 
 
 STATE_TO_STAGE = {"idea": "STARTING", "classified": "RESEARCHING", "researching": "RESEARCHING", "evidence_ready": "SCRIPTING", "scripted": "SCRIPTING",
@@ -901,7 +917,16 @@ class FactoryPipelineEngine:
         rfr = project.path("ready_for_review")
         report = project.read("render_report.json") or {}
         return EngineOutput(rfr / "video.mp4", rfr / "thumbnail.png" if (rfr / "thumbnail.png").is_file() else None, report.get("duration_seconds"),
-                            title=(project.read("topic.json") or {}).get("question"), metadata_path=rfr / "metadata.json")
+                            title=(project.read("topic.json") or {}).get("question"), metadata_path=rfr / "metadata.json",
+                            captions_path=rfr / "captions.srt", shorts=factory_shorts(rfr / "shorts"))
+
+
+def factory_shorts(folder: Path) -> list[tuple[Path, str]]:
+    try:
+        listed = json.loads((folder / "shorts.json").read_text(encoding="utf-8")).get("shorts") or []
+    except (OSError, ValueError):
+        return []
+    return [(folder / str(x["file"]), str(x.get("title") or "")) for x in listed if isinstance(x, dict) and x.get("file") and (folder / str(x["file"])).is_file()]
 
 
 # Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).

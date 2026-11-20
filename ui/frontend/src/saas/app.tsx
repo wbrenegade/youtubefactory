@@ -448,10 +448,14 @@ function DownloadPanel({ id }: { id: string }) {
   return <div className="panel download-panel"><div className="panel-head"><h2><Download size={18} /> Download for YouTube</h2></div>
     <p className="hint">Upload it yourself in YouTube Studio. No channel connection needed.</p>
     <div className="download-row">{d.videoDownloadUrl && <a className="button primary" href={d.videoDownloadUrl} download><Download size={15} /> Download MP4</a>}
-      {d.thumbnailDownloadUrl && <a className="button" href={d.thumbnailDownloadUrl} download><Download size={15} /> Download thumbnail</a>}</div>
+      {d.thumbnailDownloadUrl && <a className="button" href={d.thumbnailDownloadUrl} download><Download size={15} /> Download thumbnail</a>}
+      {d.captionsDownloadUrl && <a className="button" href={d.captionsDownloadUrl} download><Download size={15} /> Download captions</a>}</div>
     <label>Title<div className="copy-row"><input readOnly value={d.title} />{copyBtn('title', d.title)}</div></label>
     <label>Description<textarea readOnly rows={6} value={d.description} /><div>{copyBtn('description', d.description, 'Copy description')}</div></label>
     {!!d.tags?.length && <label>Tags<div className="copy-row"><input readOnly value={d.tags.join(', ')} />{copyBtn('tags', d.tags.join(', '))}</div></label>}
+    {!!d.shorts?.length && <><h3>Shorts</h3><p className="hint">Vertical clips cut from this video, with large captions. Upload each one as its own video.</p>
+      <div className="shorts-list">{d.shorts.map((sh: AnyRecord, i: number) => <div className="copy-row" key={i}><input readOnly value={sh.title} aria-label={`Short ${i + 1} title`} />
+        {copyBtn(`short${i}`, sh.title)}{sh.downloadUrl && <a className="button small" href={sh.downloadUrl} download><Download size={14} /> Short {i + 1}</a>}</div>)}</div></>}
     <h3>How to upload</h3><ol className="upload-steps">{(d.steps || []).map((s: string) => <li key={s}>{s}</li>)}</ol>
     <span className="hint">Download links expire after a few minutes. Reload the page for fresh ones.</span></div>
 }
