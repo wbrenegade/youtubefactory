@@ -294,6 +294,48 @@ class CartoonEngine:
                 show.updated_at = self.platform.now()
 
 
+STALE_WORK_DAYS = 30   # a failed episode's script stays this long so Retry never pays for it twice
+
+
+def sweep_work(platform: Platform) -> dict[str, int]:
+    """Worker housekeeping (only the worker mounts the work folder): removes the local files of deleted workspaces (all of
+    tenants/<id>), and cartoon work folders whose job is finished, dropped, gone, or failed more than STALE_WORK_DAYS ago."""
+    import re
+    from datetime import timedelta, timezone
+
+    from .models import Workspace
+
+    base = Path(platform.settings.work_root or "saas-work").resolve() / "tenants"
+    out = {"workspaces": 0, "episodes": 0}
+    if not base.is_dir():
+        return out
+    cutoff = platform.now() - timedelta(days=STALE_WORK_DAYS)
+    with platform.db.session() as s:
+        for wdir in base.iterdir():
+            if not (wdir.is_dir() and re.fullmatch(r"[0-9a-f-]{36}", wdir.name)):
+                continue
+            ws = s.get(Workspace, wdir.name)
+            if ws is None or ws.status == "deleted":
+                shutil.rmtree(wdir, ignore_errors=True)
+                out["workspaces"] += 1
+                continue
+            cdir = wdir / "cartoons"
+            for jdir in (cdir.iterdir() if cdir.is_dir() else []):
+                if not re.fullmatch(r"[0-9a-f-]{36}", jdir.name):
+                    continue
+                job = s.get(GenerationJob, jdir.name)
+                if job is not None and job.workspace_id != ws.id:
+                    continue
+                when = job.finished_at or job.updated_at if job is not None else None
+                if when is not None and when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+                if (job is None or job.state in ("READY", "CANCELED")
+                        or (job.state in ("FAILED", "NEEDS_ATTENTION") and when is not None and when < cutoff)):
+                    shutil.rmtree(jdir, ignore_errors=True)
+                    out["episodes"] += 1
+    return out
+
+
 def cleanup_work(platform: Platform, workspace_id: str, job_id: str) -> None:
     """Remove a finished job's work directory (the video is in storage by then)."""
     d = Path(platform.settings.work_root or "saas-work").resolve() / "tenants" / workspace_id / "cartoons" / job_id

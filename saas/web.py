@@ -608,6 +608,9 @@ def create_app(platform: Platform) -> FastAPI:
                     "Pick Private, Unlisted, Public or a scheduled time, then click Save or Publish.",
                     "Shorts: upload each vertical clip the same way. YouTube turns a vertical video under a minute into a Short by itself."]
 
+    KIDS_STEP = ("Under Audience, choose Yes, it's made for kids: this cartoon is for young children, and YouTube requires that. Under Altered "
+                 "content, choose Yes: the voices and pictures are AI-made.")
+
     def package_metadata(s: Session, v: Video) -> dict[str, Any]:
         from .autopost import video_metadata
 
@@ -628,6 +631,7 @@ def create_app(platform: Platform) -> FastAPI:
         name = safe_download_name((v.title or title)[:80])
         thumb = s.get(Asset, v.thumbnail_asset_id) if v.thumbnail_asset_id else None
         thumb_ext = ".jpg" if thumb is not None and thumb.content_type == "image/jpeg" else ".png"
+        kids = PB.kids_cartoon(s, v)
         captions = s.scalar(select(Asset).where(Asset.workspace_id == v.workspace_id, Asset.video_id == v.id, Asset.kind == "captions",
                                                 Asset.deleted_at.is_(None)).order_by(Asset.created_at.desc()).limit(1))
         shorts = list(s.scalars(select(Asset).where(Asset.workspace_id == v.workspace_id, Asset.video_id == v.id, Asset.kind == "short",
@@ -642,7 +646,8 @@ def create_app(platform: Platform) -> FastAPI:
                 "videoDownloadUrl": url(v.video_asset_id, ".mp4"), "thumbnailDownloadUrl": url(v.thumbnail_asset_id, thumb_ext),
                 "captionsDownloadUrl": url(captions.id if captions is not None else None, ".srt"),
                 "shorts": [{"title": a.original_name or f"Short {n}", "downloadUrl": url(a.id, f"-short-{n}.mp4")} for n, a in enumerate(shorts, 1)],
-                "durationSeconds": v.duration_seconds, "containsSyntheticMedia": True, "steps": UPLOAD_STEPS}
+                "durationSeconds": v.duration_seconds, "containsSyntheticMedia": True, "madeForKids": kids,
+                "steps": [KIDS_STEP if kids and st.startswith("Set the audience") else st for st in UPLOAD_STEPS]}
 
     class ThumbnailIn(BaseModel):
         uploadId: str = Field(min_length=1, max_length=40)

@@ -32,8 +32,46 @@ def request_deletion(s: Session, platform: Platform, ctx: TenantContext) -> Work
     ws.deletion_scheduled_for = platform.now() + timedelta(days=platform.settings.deletion_grace_days)
     # stop new work immediately; queued jobs are canceled by the worker pre-check
     s.execute(update(AutomationProfile).where(AutomationProfile.workspace_id == ws.id).values(enabled=False, status_reason="Workspace deletion requested"))
-    audit(s, "workspace.deletion_requested", actor=ctx.user_id, workspace_id=ws.id, details={"scheduled_for": ws.deletion_scheduled_for.isoformat()})
+    stopped = _stop_renewals(s, platform, ws.id)
+    audit(s, "workspace.deletion_requested", actor=ctx.user_id, workspace_id=ws.id, details={"scheduled_for": ws.deletion_scheduled_for.isoformat(),
+                                                                                             "renewals_stopped": stopped})
     return ws
+
+
+def _renewals_key(workspace_id: str) -> str:
+    return f"deletion_renewals:{workspace_id}"
+
+
+def _stop_renewals(s: Session, platform: Platform, workspace_id: str) -> list[str]:
+    """Deletion requested: the plan and add-on subscriptions stop renewing (nothing more is charged during the grace period). The ids
+    this switched are remembered so canceling the deletion turns renewal back on for exactly those, never for one the customer stopped."""
+    from . import billing as BL
+
+    stopped = []
+    sub = s.scalar(select(Subscription).where(Subscription.workspace_id == workspace_id))
+    if (sub is not None and sub.stripe_subscription_id and sub.status in BL.MANAGED_STATUSES and not sub.cancel_at_period_end
+            and not BL.granted_plan(s, platform, workspace_id)):
+        if BL.stripe_change(s, platform, workspace_id, f"stop renewal of plan subscription {sub.stripe_subscription_id}",
+                            platform.stripe.set_cancel_at_period_end, sub.stripe_subscription_id, True):
+            sub.cancel_at_period_end = True
+            stopped.append(sub.stripe_subscription_id)
+    stopped += [row.stripe_subscription_id for row in BL.end_addons_with_plan(s, platform, workspace_id, immediately=False)]
+    platform.set_setting(s, _renewals_key(workspace_id), stopped, None)
+    return stopped
+
+
+def _end_subscriptions(s: Session, platform: Platform, workspace_id: str) -> list[str]:
+    """Purge: every paid subscription of the workspace ends now, so a deleted workspace is never charged again."""
+    from . import billing as BL
+
+    ended = []
+    sub = s.scalar(select(Subscription).where(Subscription.workspace_id == workspace_id))
+    if sub is not None and sub.stripe_subscription_id and sub.status in BL.MANAGED_STATUSES and not BL.granted_plan(s, platform, workspace_id):
+        if BL.stripe_change(s, platform, workspace_id, f"cancel plan subscription {sub.stripe_subscription_id}",
+                            platform.stripe.cancel_subscription_now, sub.stripe_subscription_id):
+            ended.append(sub.stripe_subscription_id)
+    ended += [row.stripe_subscription_id for row in BL.end_addons_with_plan(s, platform, workspace_id, immediately=True)]
+    return ended
 
 
 def cancel_deletion(s: Session, platform: Platform, ctx: TenantContext) -> Workspace:
@@ -42,8 +80,27 @@ def cancel_deletion(s: Session, platform: Platform, ctx: TenantContext) -> Works
     if ws.status != "deletion_pending":
         raise HTTPException(status_code=409, detail="No deletion is pending.")
     ws.status, ws.deletion_requested_at, ws.deletion_scheduled_for = "active", None, None
-    audit(s, "workspace.deletion_canceled", actor=ctx.user_id, workspace_id=ws.id)
+    resumed = _resume_renewals(s, platform, ws.id)
+    audit(s, "workspace.deletion_canceled", actor=ctx.user_id, workspace_id=ws.id, details={"renewals_resumed": resumed})
     return ws
+
+
+def _resume_renewals(s: Session, platform: Platform, workspace_id: str) -> list[str]:
+    from . import billing as BL
+    from .models import WorkspaceAddon
+
+    resumed = []
+    for sid in platform.setting(s, _renewals_key(workspace_id)) or []:
+        sub = s.scalar(select(Subscription).where(Subscription.workspace_id == workspace_id, Subscription.stripe_subscription_id == sid))
+        row = s.scalar(select(WorkspaceAddon).where(WorkspaceAddon.workspace_id == workspace_id, WorkspaceAddon.stripe_subscription_id == sid))
+        target = sub or row
+        if target is None or target.status not in BL.MANAGED_STATUSES:
+            continue   # it ended meanwhile; nothing to resume
+        if BL.stripe_change(s, platform, workspace_id, f"resume renewal of subscription {sid}", platform.stripe.set_cancel_at_period_end, sid, False):
+            target.cancel_at_period_end = False
+            resumed.append(sid)
+    s.execute(delete(PlatformSetting).where(PlatformSetting.key == _renewals_key(workspace_id)))
+    return resumed
 
 
 def purge_workspace(s: Session, platform: Platform, workspace_id: str) -> dict[str, int]:
@@ -51,6 +108,7 @@ def purge_workspace(s: Session, platform: Platform, workspace_id: str) -> dict[s
     if ws is None or ws.status != "deletion_pending":
         raise ValueError("only a deletion_pending workspace can be purged")
     counts: dict[str, int] = {}
+    counts["stripe_subscriptions_ended"] = len(_end_subscriptions(s, platform, workspace_id))
     counts["objects"] = platform.storage.delete_prefix(workspace_id)
     member_ids = list(s.scalars(select(WorkspaceMembership.user_id).where(WorkspaceMembership.workspace_id == workspace_id)))
     job_ids = list(s.scalars(select(GenerationJob.id).where(GenerationJob.workspace_id == workspace_id)))
@@ -60,7 +118,7 @@ def purge_workspace(s: Session, platform: Platform, workspace_id: str) -> dict[s
                   Video, Topic, Channel, Notification, SupportRequest, AuthSession, WorkspaceMembership):
         res = s.execute(delete(model).where(model.workspace_id == workspace_id))
         counts[model.__tablename__] = int(res.rowcount or 0)
-    s.execute(delete(PlatformSetting).where(PlatformSetting.key == f"onboarded:{workspace_id}"))
+    s.execute(delete(PlatformSetting).where(PlatformSetting.key.in_((f"onboarded:{workspace_id}", _renewals_key(workspace_id)))))
     # accounts that belonged ONLY to this workspace are deleted too (with their tokens, sessions and stored emails)
     users_deleted = 0
     for uid in member_ids:

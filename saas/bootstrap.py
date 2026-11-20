@@ -120,6 +120,7 @@ def main(argv: list[str]) -> int:
         from .jobs import Worker
 
         w = Worker(platform)
+        last_sweep = 0.0
         while True:
             if drain.exists():   # graceful drain for deploys: finish the current job, claim nothing new
                 time.sleep(5)
@@ -127,6 +128,11 @@ def main(argv: list[str]) -> int:
             try:
                 ran = w.run_once()
                 EM.dispatch_pending(platform)
+                if ran is None and time.time() - last_sweep > settings.housekeeping_seconds:   # idle: local files of deleted workspaces, old episodes
+                    from .cartoons import sweep_work
+
+                    sweep_work(platform)
+                    last_sweep = time.time()
             except Exception as exc:  # noqa: BLE001 - one bad loop must not kill the worker
                 capture_exception(exc, role="worker")
                 ran = None

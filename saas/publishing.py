@@ -133,8 +133,10 @@ def checklist(s: Session, platform: Platform, ws: Workspace, video: Video, chann
         ok = now + timedelta(minutes=MIN_SCHEDULE_MINUTES) <= req.publish_at <= now + timedelta(days=MAX_SCHEDULE_DAYS)
         items.append(_item("schedule", f"Scheduled time is at least {MIN_SCHEDULE_MINUTES} minutes in the future (and within {MAX_SCHEDULE_DAYS} days)", ok,
                            "Scheduled videos stay Private until the scheduled time."))
-    items.append(_item("made_for_kids", "Audience (made for kids) declared", channel is not None and channel.made_for_kids in (True, False),
-                       "Made for kids" if channel is not None and channel.made_for_kids else "Not made for kids"))
+    kids = kids_cartoon(s, video)
+    items.append(_item("made_for_kids", "Audience (made for kids) declared", kids or (channel is not None and channel.made_for_kids in (True, False)),
+                       "Made for kids: a cartoon for young children is always posted as made for kids" if kids
+                       else "Made for kids" if channel is not None and channel.made_for_kids else "Not made for kids"))
     items.append(_item("synthetic_media", "Altered or synthetic content declared", req.contains_synthetic_media in (True, False),
                        "Declared: contains synthetic media" if req.contains_synthetic_media else "Declared: no synthetic media"))
     items.append(_item("quota", "Estimated YouTube API quota available today (upload calls and general units)",
@@ -142,11 +144,30 @@ def checklist(s: Session, platform: Platform, ws: Workspace, video: Video, chann
     return items
 
 
-def _request_json(req: PublishRequest, channel: Channel) -> dict[str, Any]:
+KIDS_AUDIENCES = ("preschool", "kids")
+
+
+def kids_cartoon(s: Session, video: Video | None) -> bool:
+    """A Cartoon Studio episode from a show for preschool or kids (2-11): YouTube and COPPA require it to be declared made for kids."""
+    from .models import CartoonEpisode, CartoonShow
+
+    if video is None:
+        return False
+    ep = s.scalar(select(CartoonEpisode).where(CartoonEpisode.video_id == video.id, CartoonEpisode.workspace_id == video.workspace_id).limit(1))
+    show = s.get(CartoonShow, ep.show_id) if ep is not None else None
+    return bool(show is not None and show.workspace_id == video.workspace_id and (show.bible or {}).get("audience") in KIDS_AUDIENCES)
+
+
+def made_for_kids(s: Session, video: Video | None, channel: Channel | None) -> bool:
+    """Kids cartoon episodes are always made for kids, whatever the channel's default; everything else follows the channel."""
+    return True if kids_cartoon(s, video) else bool(channel is not None and channel.made_for_kids)
+
+
+def _request_json(req: PublishRequest, channel: Channel, *, kids: bool = False) -> dict[str, Any]:
     return {"title": req.title.strip()[:100], "description": req.description[:5000], "tags": _clean_tags(req.tags),
             "categoryId": req.category_id or channel.category_id, "visibility": "private" if req.publish_at else req.visibility,
             "requestedVisibility": req.visibility, "publishAt": req.publish_at.strftime("%Y-%m-%dT%H:%M:%SZ") if req.publish_at else None,
-            "timezone": req.timezone, "madeForKids": bool(channel.made_for_kids), "containsSyntheticMedia": bool(req.contains_synthetic_media),
+            "timezone": req.timezone, "madeForKids": kids or bool(channel.made_for_kids), "containsSyntheticMedia": bool(req.contains_synthetic_media),
             "notifySubscribers": bool(req.notify_subscribers), "expectedChannelId": channel.youtube_channel_id}
 
 
@@ -196,7 +217,7 @@ def enqueue_publish(s: Session, platform: Platform, ctx: TenantContext, video_id
     if failed:
         raise HTTPException(status_code=409, detail={"code": "CHECKLIST", "message": failed[0]["label"] + (f": {failed[0]['detail']}" if failed[0]["detail"] else ""),
                                                      "items": failed})
-    meta = _request_json(req, ch)
+    meta = _request_json(req, ch, kids=kids_cartoon(s, v))
     if platform.settings.youtube_private_lock:
         meta["privateLock"], meta["customerVisibility"] = True, chosen
     att = PublishAttempt(workspace_id=ctx.workspace_id, channel_id=ch.id, video_id=v.id, state="QUEUED", visibility=meta["visibility"],
@@ -306,6 +327,7 @@ def _execute_publish(platform: Platform, job_id: str, attempt_id: str, worker_id
             s.flush()
         att.state, att.started_at, att.worker_attempt_id = "VALIDATING", platform.now(), attempt_id
         meta = dict(att.request or {})
+        meta["madeForKids"] = bool(meta.get("madeForKids")) or made_for_kids(s, v, ch)   # re-checked at upload time: never posts a kids cartoon as not for kids
         ws = s.get(Workspace, job.workspace_id)
         req = PublishRequest(visibility=meta.get("requestedVisibility") or meta.get("visibility") or "private", title=meta.get("title") or v.title,
                              description=meta.get("description") or "", tags=meta.get("tags") or [], category_id=meta.get("categoryId"),

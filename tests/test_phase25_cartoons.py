@@ -296,7 +296,8 @@ class EpisodeTests(CartoonEnv):
 
         sid = self.show()
         with self.env.platform.db.session() as s:
-            for i in range(9):
+            for i in range(9):   # as in production: every committed episode was reserved first
+                BL.ledger(s, self.env.platform, workspace_id=self.ws, job_id=f"old-{i}", event_type="CARTOON_EPISODE_RESERVED", idempotency_key=f"oldr{i}")
                 BL.ledger(s, self.env.platform, workspace_id=self.ws, job_id=f"old-{i}", event_type="CARTOON_EPISODE_COMMITTED", idempotency_key=f"old{i}")
         self.assertEqual(self.episode(sid, "ep-a").status_code, 202)
         r = self.episode(sid, "ep-b")

@@ -13,6 +13,9 @@ class FakeStripe:
         self.portals: list[dict[str, Any]] = []
         self.configurations: list[list[str]] = []
         self.subscription_prices: dict[str, str] = {}   # subscription id -> current price (plan changes)
+        self.cancel_at_period_end: dict[str, bool] = {}   # subscription id -> last renewal switch sent
+        self.canceled_now: list[str] = []
+        self.fail_cancel = False
 
     def create_customer(self, *, email: str, workspace_id: str) -> str:
         import uuid
@@ -39,6 +42,16 @@ class FakeStripe:
     def create_portal_session(self, *, customer_id: str, return_url: str, configuration: str | None = None, flow_data: dict[str, Any] | None = None) -> str:
         self.portals.append({"customer": customer_id, "return_url": return_url, "configuration": configuration, "flow_data": flow_data})
         return f"https://billing.stripe.test/p/{customer_id}" + ("/confirm" if flow_data else "")
+
+    def set_cancel_at_period_end(self, subscription_id: str, cancel: bool) -> None:
+        if self.fail_cancel:
+            raise RuntimeError("fake Stripe outage")
+        self.cancel_at_period_end[subscription_id] = cancel
+
+    def cancel_subscription_now(self, subscription_id: str) -> None:
+        if self.fail_cancel:
+            raise RuntimeError("fake Stripe outage")
+        self.canceled_now.append(subscription_id)
 
     def subscription_item(self, subscription_id: str) -> tuple[str, str]:
         return f"si_{subscription_id}", self.subscription_prices.get(subscription_id, "")

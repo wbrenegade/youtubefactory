@@ -484,11 +484,14 @@ def cartoon_period_start(s: Session, platform: Platform, workspace_id: str) -> d
 
 
 def cartoon_episodes_used(s: Session, platform: Platform, workspace_id: str) -> int:
-    """Episodes used this add-on period: a job counts while its latest CARTOON_EPISODE event is RESERVED or COMMITTED."""
+    """Episodes used this add-on period: jobs RESERVED in this period whose latest CARTOON_EPISODE event (at any time) is RESERVED or
+    COMMITTED. An episode reserved just before the add-on renewed and finished after it counts in the period it started in only."""
     since = cartoon_period_start(s, platform, workspace_id)
+    started = select(UsageLedger.job_id).where(UsageLedger.workspace_id == workspace_id, UsageLedger.event_type == "CARTOON_EPISODE_RESERVED",
+                                               UsageLedger.created_at >= since)
     latest: dict[str, str] = {}
     for job_id, etype in s.execute(select(UsageLedger.job_id, UsageLedger.event_type).where(
-            UsageLedger.workspace_id == workspace_id, UsageLedger.event_type.in_(CARTOON_EVENTS), UsageLedger.created_at >= since).order_by(UsageLedger.id)).all():
+            UsageLedger.workspace_id == workspace_id, UsageLedger.event_type.in_(CARTOON_EVENTS), UsageLedger.job_id.in_(started)).order_by(UsageLedger.id)).all():
         latest[job_id] = etype
     return sum(1 for e in latest.values() if e != "CARTOON_EPISODE_RELEASED")
 
@@ -541,6 +544,41 @@ def can_make_cartoon(s: Session, platform: Platform, workspace_id: str) -> Decis
     if cartoon_episodes_today(s, platform) >= platform.settings.platform_max_cartoon_episodes_per_day:
         return Decision(False, "Cartoon Studio has reached today's episode limit. Please try again tomorrow.", "PLATFORM_CAP")
     return Decision(True)
+
+
+def stripe_change(s: Session, platform: Platform, workspace_id: str, what: str, fn: Any, *args: Any) -> bool:
+    """One Stripe call that stops or resumes billing. A failure never breaks the caller (a webhook, a deletion): it is audited and the
+    operator is emailed to finish it in the Stripe Dashboard, so no customer keeps being charged unnoticed."""
+    try:
+        fn(*args)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        from . import email as EM
+
+        audit(s, "billing.stripe_change_failed", workspace_id=workspace_id, details={"what": what, "error": type(exc).__name__})
+        EM.operator_alert(s, platform, "Stripe subscription change failed",
+                          f"Workspace {workspace_id}: could not {what} in Stripe ({type(exc).__name__}). Do it in the Stripe Dashboard so the "
+                          "customer is not charged for something they can no longer use.", key=f"stripe_change:{workspace_id}:{what}")
+        return False
+
+
+def end_addons_with_plan(s: Session, platform: Platform, workspace_id: str, *, immediately: bool) -> list[WorkspaceAddon]:
+    """Add-ons need an active paid plan. When the plan stops renewing, their own Stripe subscriptions stop renewing too; when the plan
+    has ended (or the workspace is deleted) they end now. Operator grants are never touched. Returns the add-ons changed."""
+    changed = []
+    rows = s.scalars(select(WorkspaceAddon).where(WorkspaceAddon.workspace_id == workspace_id, WorkspaceAddon.granted.is_(False),
+                                                  WorkspaceAddon.stripe_subscription_id.is_not(None), WorkspaceAddon.status.in_(MANAGED_STATUSES)))
+    for row in list(rows):
+        sid = row.stripe_subscription_id
+        if immediately:
+            if stripe_change(s, platform, workspace_id, f"cancel add-on subscription {sid}", platform.stripe.cancel_subscription_now, sid):
+                row.status, row.status_changed_at, row.current_period_end, row.updated_at = "canceled", platform.now(), platform.now(), platform.now()
+                changed.append(row)
+        elif not row.cancel_at_period_end:
+            if stripe_change(s, platform, workspace_id, f"stop renewal of add-on subscription {sid}", platform.stripe.set_cancel_at_period_end, sid, True):
+                row.cancel_at_period_end, row.updated_at = True, platform.now()
+                changed.append(row)
+    return changed
 
 
 def grant_addon(s: Session, platform: Platform, workspace_id: str, key: str, *, actor: str | None = None) -> WorkspaceAddon:
@@ -704,6 +742,21 @@ class HttpStripeGateway:
         if flow_data:
             data["flow_data"] = flow_data
         return self._post("billing_portal/sessions", data)["url"]
+
+    def set_cancel_at_period_end(self, subscription_id: str, cancel: bool) -> None:
+        """Stop (True) or resume (False) renewal; the customer keeps what they paid for until the period ends."""
+        self._post(f"subscriptions/{subscription_id}", {"cancel_at_period_end": "true" if cancel else "false"})
+
+    def cancel_subscription_now(self, subscription_id: str) -> None:
+        """End a subscription immediately (no further invoices). Used when the workspace is deleted."""
+        import httpx
+
+        client = self._http or httpx.Client(timeout=20)
+        resp = client.delete(f"https://api.stripe.com/v1/subscriptions/{subscription_id}", auth=(self._key, ""))
+        if resp.status_code == 404:
+            return   # already gone
+        if resp.status_code >= 400:
+            raise StripeError(f"Stripe error {resp.status_code}")
 
     def subscription_item(self, subscription_id: str) -> tuple[str, str]:
         """(item id, current price id) of a single-item subscription."""
@@ -1083,6 +1136,7 @@ def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> st
             sub.plan_key = plan
             sub.billing_interval = interval_for_price(platform, price_id) or sub.billing_interval
         sub.stripe_subscription_id = obj.get("id") or sub.stripe_subscription_id
+        was_canceling = bool(sub.cancel_at_period_end)
         item0 = items[0] if items else {}  # API 2025-03-31.basil+ moved the billing period from the subscription onto its items
         sub.current_period_start = _dt(obj.get("current_period_start") or item0.get("current_period_start")) or sub.current_period_start
         sub.current_period_end = _dt(obj.get("current_period_end") or item0.get("current_period_end")) or sub.current_period_end
@@ -1091,6 +1145,14 @@ def process_webhook(s: Session, platform: Platform, event: dict[str, Any]) -> st
             sub.current_period_end = _dt(obj.get("ended_at")) or _dt(obj.get("canceled_at")) or platform.now()
         sub.last_event_created = created
         sub.updated_at = platform.now()
+        ended = etype == "customer.subscription.deleted" or new_status in ("canceled", "expired")
+        if ended or (sub.cancel_at_period_end and not was_canceling):   # add-ons can't be used without the plan: stop billing them too
+            for row in end_addons_with_plan(s, platform, sub.workspace_id, immediately=ended):
+                name = (platform.addons.get(row.addon_key) or {}).get("name", "Your add-on")
+                when = "too" if ended else "at the end of its billing period too"
+                notify(s, sub.workspace_id, "billing_problem", f"{name} ends with your plan",
+                       f"{name} needs a paid plan, so it has been canceled {when}. You won't be charged for it again. Choose a plan to add it back.",
+                       link="/app/settings/billing", dedupe_key=f"addon_end:{row.id}:{eid}")
         status = "processed"
     elif etype == "invoice.payment_failed" and sub is not None:
         if sub.status in FULL_STATES and created >= (sub.last_event_created or 0):
