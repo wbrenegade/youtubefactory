@@ -320,7 +320,9 @@ function JobProgress({ job, video, onChange, sel }: { job: AnyRecord; video?: An
 
 function Notifications() {
   const n = useData<AnyRecord[]>('/api/notifications', 15000)
-  return <div className="panel"><div className="panel-head"><h2><Bell size={17} /> Updates</h2></div>{(n.data || []).slice(0, 8).map((x) => <div key={x.id} className={`notif ${x.read ? 'read' : ''}`}><b>{x.title}</b><small>{x.body}</small></div>)}
+  const [clearing, setClearing] = useState(false)
+  const clear = async () => { setClearing(true); try { await api('/api/notifications/clear', { body: {} }); await n.reload() } catch { /* the box simply stays as it was */ } finally { setClearing(false) } }
+  return <div className="panel"><div className="panel-head"><h2><Bell size={17} /> Updates</h2>{!!n.data?.length && <button type="button" className="text-link" disabled={clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</button>}</div>{(n.data || []).slice(0, 8).map((x) => <div key={x.id} className={`notif ${x.read ? 'read' : ''}`}><b>{x.title}</b><small>{x.body}</small></div>)}
     {n.data && !n.data.length && <p className="hint">Nothing new. You’ll see finished videos and anything that needs you here.</p>}</div>
 }
 

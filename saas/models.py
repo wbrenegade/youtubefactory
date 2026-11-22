@@ -454,6 +454,7 @@ class Notification(Base):
     dedupe_key: Mapped[str | None] = mapped_column(String(160), unique=True)
     created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
     read_at: Mapped[datetime | None] = mapped_column(TS)
+    cleared_at: Mapped[datetime | None] = mapped_column(TS)          # hidden from Updates by Clear; kept so dedupe keys still hold; revision 0011
 
 
 class EmailOutbox(Base):

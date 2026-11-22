@@ -1077,7 +1077,17 @@ def create_app(platform: Platform) -> FastAPI:
     @r.get("/notifications")
     def notifications(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
         return [{"id": n.id, "kind": n.kind, "title": n.title, "body": n.body, "link": n.link, "createdAt": n.created_at, "read": n.read_at is not None}
-                for n in list_owned(s, Notification, ctx, order_by=Notification.created_at.desc(), limit=50)]
+                for n in list_owned(s, Notification, ctx, Notification.cleared_at.is_(None), order_by=Notification.created_at.desc(), limit=50)]
+
+    @r.post("/notifications/clear")
+    def notifications_clear(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Clear the Updates box. The rows stay (hidden) so the same alert is never sent again."""
+        now = platform.now()
+        rows = list(s.scalars(select(Notification).where(Notification.workspace_id == ctx.workspace_id, Notification.cleared_at.is_(None))))
+        for n in rows:
+            n.cleared_at = now
+            n.read_at = n.read_at or now
+        return {"cleared": len(rows)}
 
     @r.post("/notifications/{nid}/read")
     def notification_read(nid: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:

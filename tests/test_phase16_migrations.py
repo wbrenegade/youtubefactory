@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0010_video_library"   # video archive + folders (2026-11-21), after 0009_quota_buckets
+HEAD = "0011_notifications_cleared"   # Updates box Clear (2026-11-22), after 0010_video_library
 
 
 class MigrationChecks:
