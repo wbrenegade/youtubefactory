@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0009_quota_buckets"   # Phase 28 (YouTube granular quota buckets), after 0008_business_logs (added on the server 2026-11-07)
+HEAD = "0010_video_library"   # video archive + folders (2026-11-21), after 0009_quota_buckets
 
 
 class MigrationChecks:

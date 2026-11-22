@@ -461,3 +461,30 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .addon-title{display:inline-flex;align-items:center;gap:12px}
 .upsell-card{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.upsell-card>div:first-of-type{flex:1;min-width:220px}.upsell-card h2{margin:0 0 4px}
 .interval-switch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.interval-switch .chip .tag{margin-left:6px}
+
+/* video library: archive / folder / delete menu */
+.video-actions{position:relative;flex:none}
+.va-menu{position:absolute;top:calc(100% + 6px);z-index:60;width:248px;max-width:calc(100vw - 32px);padding:6px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line-2);box-shadow:0 18px 40px #05060F99;display:flex;flex-direction:column;gap:2px;text-align:left}
+.va-menu.right{right:0}.va-menu.left{left:0}
+.va-menu>button{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--text-2);font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+.va-menu>button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.va-menu>button:hover:not(:disabled){background:var(--surface-3);color:var(--text)}
+.va-menu>button:disabled{opacity:.55;cursor:default}
+.va-check{color:var(--cyan)}
+.va-label{padding:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.va-new{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;color:var(--muted)}
+.va-new input{flex:1;min-width:0;height:32px;padding:0 9px;border-radius:7px;border:1px solid var(--line-2);background:var(--ink-2);font-size:13px}
+.va-sep{height:1px;margin:4px 2px;background:var(--line)}
+.va-menu>button.va-danger{color:#FF9AAE}.va-menu>button.va-danger:hover:not(:disabled){background:#2A1426;color:#FFC2CF}
+.va-err{margin:4px 6px 2px;font-size:13px;color:#FF9AAE}
+.video-tile{position:relative;cursor:default;overflow:visible}
+.video-tile .vt-open{display:flex;flex-direction:column;text-align:left;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;border-radius:var(--r-lg);overflow:hidden;width:100%}
+.video-tile .video-actions{position:absolute;top:8px;right:8px}
+.video-tile .va-trigger{background:#0E0F22CC;color:#fff;backdrop-filter:blur(6px)}
+.video-tile .va-trigger:hover{background:#0E0F22;border-color:var(--line-2)}
+.vt-folder-icon{vertical-align:-2px}
+.folder-chips{display:flex;flex-wrap:wrap;gap:8px}
+.list-row .lr-link{flex:1;min-width:0;display:flex;align-items:center;gap:14px}
+.list-row .lr-link:hover .lr-title{color:var(--cyan)}
+.job-top-right{display:flex;align-items:center;gap:6px;flex:none}
+.hero-actions{margin-left:auto}

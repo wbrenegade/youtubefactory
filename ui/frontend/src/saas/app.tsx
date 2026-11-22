@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, BarChart3, Bell, CalendarClock, Camera, Check, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { Brand, PlanCards, useConfig } from './root'
 
@@ -42,6 +42,49 @@ function StatusPill({ video }: { video: AnyRecord }) { const [l, t] = videoStatu
 const needsReview = (v: AnyRecord) => v.status === 'ready' && !v.accepted
 const fmtDuration = (s?: number | null) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '')
 
+/** Archive, move to a folder, or delete one video. Used on video tiles, Studio rows, queued jobs and the video page. */
+function VideoActions({ video, onChange, onDeleted, align = 'right' }: { video: AnyRecord; onChange: () => void; onDeleted?: () => void; align?: 'left' | 'right' }) {
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [name, setName] = useState(''), [folders, setFolders] = useState<string[]>([])
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    setErr(''); setName('')
+    api<string[]>('/api/video-folders').then(setFolders).catch(() => setFolders([]))
+    const away = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
+    document.addEventListener('mousedown', away); window.addEventListener('keydown', esc, true)
+    return () => { document.removeEventListener('mousedown', away); window.removeEventListener('keydown', esc, true) }
+  }, [open])
+  const run = async (fn: () => Promise<unknown>, after?: () => void) => {
+    setBusy(true); setErr('')
+    try { await fn(); setOpen(false); (after || onChange)() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  const patch = (body: AnyRecord) => run(() => api(`/api/videos/${video.id}`, { method: 'PATCH', body }))
+  const del = () => {
+    const s = video.status
+    const q = s === 'generating' || s === 'in_production' ? `Delete “${video.title}”? If it is still waiting in the queue it is canceled and its credit comes back.`
+      : s === 'needs_attention' || s === 'failed' ? `Delete “${video.title}”? Its credit was already returned.`
+      : s === 'published' ? `Delete “${video.title}” from FaceFree? It stays on YouTube; only the copy here and its files are removed.`
+      : `Delete “${video.title}” and its files for good? This can’t be undone.`
+    if (!window.confirm(q)) return
+    void run(() => api(`/api/videos/${video.id}`, { method: 'DELETE' }), () => { onChange(); onDeleted?.() })
+  }
+  const newFolder = (e: FormEvent) => { e.preventDefault(); if (name.trim()) void patch({ folder: name.trim() }) }
+  return <div className="video-actions" ref={ref} onClick={(e) => e.stopPropagation()}>
+    <button type="button" className="icon-button va-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={`More actions for ${video.title}`} title="Archive, folder, delete" onClick={(e) => { e.preventDefault(); setOpen(!open) }}><MoreHorizontal size={18} /></button>
+    {open && <div className={`va-menu ${align}`} role="menu" aria-label="Video actions">
+      <div className="va-label">Move to folder</div>
+      {folders.map((f) => <button type="button" role="menuitemradio" aria-checked={video.folder === f} key={f} disabled={busy} onClick={() => void patch({ folder: f })}><Folder size={15} /><span>{f}</span>{video.folder === f && <Check size={15} className="va-check" />}</button>)}
+      {video.folder && <button type="button" role="menuitem" disabled={busy} onClick={() => void patch({ folder: null })}><X size={15} /><span>Remove from “{video.folder}”</span></button>}
+      <form className="va-new" onSubmit={newFolder}><FolderPlus size={15} /><input value={name} maxLength={60} placeholder="New folder" aria-label="New folder name" onChange={(e) => setName(e.target.value)} /><button type="submit" className="button small" disabled={busy || !name.trim()}>Add</button></form>
+      <div className="va-sep" />
+      {video.archived ? <button type="button" role="menuitem" disabled={busy} onClick={() => void patch({ archived: false })}><ArchiveRestore size={15} /><span>Unarchive</span></button>
+        : <button type="button" role="menuitem" disabled={busy} onClick={() => void patch({ archived: true })}><Archive size={15} /><span>Archive</span></button>}
+      <button type="button" role="menuitem" className="va-danger" disabled={busy} onClick={del}><Trash2 size={15} /><span>Delete</span></button>
+      {err && <p className="va-err" role="alert">{err}</p>}
+    </div>}</div>
+}
+
 // ---------------------------------------------------------------- shell
 export function CustomerApp() {
   const navigate = useNavigate(), location = useLocation()
@@ -56,7 +99,7 @@ export function CustomerApp() {
   useEffect(() => { setOpen(false) }, [location.pathname])
   if (!me.data) return <div className="saas-loading">{me.error && !/log in|401/i.test(me.error) ? me.error : <><LoaderCircle className="spin" size={18} /> Loading your studio…</>}</div>
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined); navigate('/login') }
-  const toReview = (videos.data || []).filter(needsReview).length
+  const toReview = (videos.data || []).filter((v) => needsReview(v) && !v.archived).length
   const usage = ws.data?.usage
   const link = (to: string, label: string, Icon: any, extra?: ReactNode) => <NavLink key={to} end={to === '/app'} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18} /><span>{label}</span>{extra}</NavLink>
   const initial = (me.data.workspace.name || me.data.email || '?').trim().charAt(0).toUpperCase()
@@ -116,23 +159,26 @@ function HomePage({ onChange, usage }: { onChange: () => void; usage?: AnyRecord
   const active = (jobs.data || []).filter((j) => !['READY', 'FAILED', 'CANCELED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate')
   const stopped = (jobs.data || []).filter((j) => ['FAILED', 'NEEDS_ATTENTION'].includes(j.state) && j.kind === 'generate').slice(0, 3)  // a stopped video already got its credit back; a retry uses one only if it finishes
   const shown = [...active, ...stopped]
-  const review = (videos.data || []).filter(needsReview)
-  const recent = (videos.data || []).filter((v) => !needsReview(v)).slice(0, 5)
+  const live = (videos.data || []).filter((v) => !v.archived)
+  const review = live.filter(needsReview)
+  const recent = live.filter((v) => !needsReview(v)).slice(0, 5)
+  const byId: Record<string, AnyRecord> = Object.fromEntries((videos.data || []).map((v) => [v.id, v]))
   const changed = () => { void jobs.reload(); void videos.reload(); onChange() }
   return <div className="page-stack"><GrowthPrompts usage={usage} readyCount={(videos.data || []).length} /><Composer onStarted={changed} />
     <div className="grid-side"><div className="page-stack">
       {review.length > 0 && <div className="panel"><div className="panel-head"><h2>Ready for you to review</h2><Link className="text-link" to="/app/videos">All videos</Link></div>
-        <div className="list">{review.slice(0, 4).map((v) => <VideoRow key={v.id} v={v} />)}</div></div>}
+        <div className="list">{review.slice(0, 4).map((v) => <VideoRow key={v.id} v={v} onChange={changed} />)}</div></div>}
       <div className="panel"><div className="panel-head"><h2>In the works</h2></div>
-        {shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} onChange={changed} />)
+        {shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} video={byId[j.videoId]} onChange={changed} />)
           : <Empty icon={<Film size={22} />} title="Nothing is being made">{jobs.data ? <p>Type a topic above and press Make video. It usually takes under an hour.</p> : null}</Empty>}</div>
-      {recent.length > 0 && <div className="panel"><div className="panel-head"><h2>Recent videos</h2><Link className="text-link" to="/app/videos">All videos</Link></div><div className="list">{recent.map((v) => <VideoRow key={v.id} v={v} />)}</div></div>}
+      {recent.length > 0 && <div className="panel"><div className="panel-head"><h2>Recent videos</h2><Link className="text-link" to="/app/videos">All videos</Link></div><div className="list">{recent.map((v) => <VideoRow key={v.id} v={v} onChange={changed} />)}</div></div>}
     </div><Notifications /></div></div>
 }
 
-function VideoRow({ v }: { v: AnyRecord }) {
-  return <Link className="list-row" to={`/app/videos/${v.id}`}><span className="lr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={18} />}</span>
-    <span className="lr-main"><span className="lr-title">{v.title}</span><span className="lr-sub">{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{v.durationSeconds ? `, ${Math.max(1, Math.round(v.durationSeconds / 60))} min` : ''}</span></span><StatusPill video={v} /></Link>
+function VideoRow({ v, onChange }: { v: AnyRecord; onChange: () => void }) {
+  return <div className="list-row"><Link className="lr-link" to={`/app/videos/${v.id}`}><span className="lr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={18} />}</span>
+    <span className="lr-main"><span className="lr-title">{v.title}</span><span className="lr-sub">{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{v.durationSeconds ? `, ${Math.max(1, Math.round(v.durationSeconds / 60))} min` : ''}{v.folder ? ` · ${v.folder}` : ''}</span></span><StatusPill video={v} /></Link>
+    <VideoActions video={v} onChange={onChange} /></div>
 }
 
 /** The one place to start a video: type a new topic or pick a saved one, then Make video. */
@@ -184,15 +230,15 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
 }
 
 const FRIENDLY_STEPS = ['Research', 'Script', 'Narration', 'Visuals', 'Render', 'Quality check']
-function JobProgress({ job, onChange }: { job: AnyRecord; onChange: () => void }) {
+function JobProgress({ job, video, onChange }: { job: AnyRecord; video?: AnyRecord; onChange: () => void }) {
   const cancel = async () => { await api(`/api/jobs/${job.id}/cancel`, { method: 'POST' }).catch(() => undefined); onChange() }
   const [retryMsg, setRetryMsg] = useState('')
   const retry = async () => { setRetryMsg(''); try { await api(`/api/jobs/${job.id}/retry`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const drop = async () => { if (!window.confirm('Drop this video? Its credit was already returned. The work done so far is discarded.')) return; setRetryMsg(''); try { await api(`/api/jobs/${job.id}/drop`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const isStopped = ['FAILED', 'NEEDS_ATTENTION'].includes(job.state)
   const queued = job.state === 'QUEUED'
-  const head = <div className="job-top"><div><div className="job-title">{job.title || job.label}</div>{job.title && !isStopped && <div className="job-sub">{queued ? 'Waiting for a free slot' : job.label}</div>}</div>
-    <span className={`pill ${isStopped ? 'warn' : queued ? 'info' : 'live'}`}>{isStopped ? 'Stopped' : queued ? 'Queued' : 'Making'}</span></div>
+  const head = <div className="job-top"><div><div className="job-title">{job.title || job.label}</div>{job.title && !isStopped && <div className="job-sub">{queued ? 'Waiting for a free slot' : job.label}{video?.folder ? ` · ${video.folder}` : ''}{video?.archived ? ' · Archived' : ''}</div>}</div>
+    <div className="job-top-right"><span className={`pill ${isStopped ? 'warn' : queued ? 'info' : 'live'}`}>{isStopped ? 'Stopped' : queued ? 'Queued' : 'Making'}</span>{video && <VideoActions video={video} onChange={onChange} />}</div></div>
   if (isStopped) return <div className="job stopped">{head}{job.message && <p className="hint">{job.message}</p>}
     <div className="job-actions"><button className="button small primary" onClick={() => void retry()}><RefreshCw size={14} /> Try again</button>
       {job.kind === 'generate' && <button className="button small danger-quiet" onClick={() => void drop()}><X size={14} /> Drop it</button>}</div>{retryMsg && <p className="hint">{retryMsg}</p>}</div>
@@ -402,24 +448,31 @@ function EpisodeForm({ show, options, onBack, onChanged }: { show: AnyRecord; op
 }
 
 // ---------------------------------------------------------------- videos
-const VIDEO_FILTERS: [string, string, (v: AnyRecord) => boolean][] = [['all', 'All', () => true], ['review', 'To review', needsReview],
-  ['approved', 'Approved', (v) => (v.status === 'ready' && v.accepted) || v.status === 'approved'], ['posted', 'Posted', (v) => v.status === 'published'],
-  ['making', 'In progress', (v) => ['generating', 'in_production', 'publishing'].includes(v.status)]]
+const VIDEO_FILTERS: [string, string, (v: AnyRecord) => boolean][] = [['all', 'All', (v) => !v.archived], ['review', 'To review', (v) => needsReview(v) && !v.archived],
+  ['approved', 'Approved', (v) => !v.archived && ((v.status === 'ready' && v.accepted) || v.status === 'approved')], ['posted', 'Posted', (v) => !v.archived && v.status === 'published'],
+  ['making', 'In progress', (v) => !v.archived && ['generating', 'in_production', 'publishing'].includes(v.status)], ['archived', 'Archived', (v) => !!v.archived]]
 
 function VideosPage() {
   const videos = useData<AnyRecord[]>('/api/videos', 8000)
-  const [open, setOpen] = useState<AnyRecord | null>(null), [filter, setFilter] = useState('all')
+  const [open, setOpen] = useState<AnyRecord | null>(null), [filter, setFilter] = useState('all'), [folder, setFolder] = useState('')
   const all = videos.data || []
   const fn = VIDEO_FILTERS.find(([k]) => k === filter)![2]
-  const shown = all.filter(fn)
+  const folders = [...new Set(all.map((v) => v.folder).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  useEffect(() => { if (folder && folder !== '-' && videos.data && !folders.includes(folder)) setFolder('') }, [videos.data])
+  const inFolder = (v: AnyRecord) => !folder || (folder === '-' ? !v.folder : v.folder === folder)
+  const shown = all.filter((v) => fn(v) && inFolder(v))
   return <div className="page-stack"><PageHead title="Videos" sub="Everything you’ve made. Open one to watch, approve, download or post it."><Link className="button primary" to="/app"><Sparkles size={16} /> New video</Link></PageHead>
     {!videos.data ? <Loading error={videos.error} /> : !all.length ? <div className="panel"><Empty icon={<Film size={22} />} title="No videos yet"><p>Your finished videos show up here.</p><Link className="button primary" to="/app">Make your first video</Link></Empty></div> : <>
-      <div className="tabs" role="tablist">{VIDEO_FILTERS.map(([k, l, f]) => { const n = all.filter(f).length; return (k === 'all' || n > 0) && <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} <em>{n}</em></button> })}</div>
-      <div className="video-tiles">{shown.map((v) => <button type="button" key={v.id} className="video-tile" onClick={() => setOpen(v)} title={v.title}>
+      <div className="tabs" role="tablist">{VIDEO_FILTERS.map(([k, l, f]) => { const n = all.filter((v) => f(v) && inFolder(v)).length; return (k === 'all' || k === filter || n > 0) && <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{k === 'archived' && <Archive size={14} />}{l} <em>{n}</em></button> })}</div>
+      {folders.length > 0 && <div className="folder-chips" role="group" aria-label="Folders"><button type="button" className={`chip ${!folder ? 'on' : ''}`} aria-pressed={!folder} onClick={() => setFolder('')}>All folders</button>
+        {folders.map((f) => <button type="button" key={f} className={`chip ${folder === f ? 'on' : ''}`} aria-pressed={folder === f} onClick={() => setFolder(f)}><Folder size={14} /><span>{f}</span></button>)}
+        <button type="button" className={`chip ${folder === '-' ? 'on' : ''}`} aria-pressed={folder === '-'} onClick={() => setFolder('-')}>No folder</button></div>}
+      <div className="video-tiles">{shown.map((v) => <div key={v.id} className="video-tile"><button type="button" className="vt-open" onClick={() => setOpen(v)} title={v.title}>
         <div className="vt-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={26} />}<StatusPill video={v} />
           {v.durationSeconds ? <span className="vt-dur">{fmtDuration(v.durationSeconds)}</span> : null}{v.videoUrl !== null && ['ready', 'published', 'approved'].includes(v.status) && <span className="vt-play"><Play size={16} /></span>}</div>
-        <div className="vt-body"><b>{v.title}</b><small>{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small></div></button>)}</div>
-      {!shown.length && <p className="hint">No videos in this group.</p>}</>}
+        <div className="vt-body"><b>{v.title}</b><small>{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}{v.folder ? <> · <Folder size={12} className="vt-folder-icon" /> {v.folder}</> : null}</small></div></button>
+        <VideoActions video={v} onChange={() => void videos.reload()} /></div>)}</div>
+      {!shown.length && <p className="hint">{filter === 'archived' ? 'Nothing archived. Use a video’s ⋯ menu to archive it.' : 'No videos in this group.'}</p>}</>}
     {open && <VideoModal video={open} onClose={() => setOpen(null)} />}</div>
 }
 
@@ -547,6 +600,7 @@ function VideoProgress({ d, yt }: { d: AnyRecord; yt: boolean }) {
 
 function VideoPage({ onChange }: { onChange?: () => void }) {
   const { id = '' } = useParams()
+  const navigate = useNavigate()
   const v = useData<AnyRecord>(`/api/videos/${id}`, 5000)
   const yt = useYouTubeConnect()
   const cfg = useConfig()
@@ -574,7 +628,8 @@ function VideoPage({ onChange }: { onChange?: () => void }) {
   const notReady = d.status === 'generating' || d.status === 'in_production' ? 'This video is still being made. This page updates by itself, and we’ll email you when it’s ready.'
     : d.status === 'needs_attention' || d.status === 'failed' ? 'This video stopped before it was finished. Go to the Studio to try again or drop it.' : 'This video isn’t ready to watch yet.'
   return <div className="page-stack"><Link to="/app/videos" className="back-link">← Videos</Link>
-    <div className="video-hero"><div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><StatusPill video={d} />{d.durationSeconds ? <span className="hint">{fmtDuration(d.durationSeconds)} long</span> : null}</div><h1>{d.title}</h1><VideoProgress d={d} yt={yt} /></div>
+    <div className="video-hero"><div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><StatusPill video={d} />{d.durationSeconds ? <span className="hint">{fmtDuration(d.durationSeconds)} long</span> : null}{d.folder ? <span className="hint"><Folder size={13} className="vt-folder-icon" /> {d.folder}</span> : null}{d.archived ? <span className="pill">Archived</span> : null}
+      <span className="hero-actions"><VideoActions video={d} onChange={() => { void v.reload(); onChange?.() }} onDeleted={() => navigate('/app/videos')} /></span></div><h1>{d.title}</h1><VideoProgress d={d} yt={yt} /></div>
     <div className="ready-layout"><div className="ready-main"><div className="player-card">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} videoRef={playerRef} /> : <div className="player-empty"><div><Film size={28} /><p>{notReady}</p></div></div>}</div>
       {d.status === 'ready' && d.videoUrl && <ThumbnailPanel video={d} videoRef={playerRef} onChanged={() => void v.reload()} />}
       {d.accepted && ['ready', 'published'].includes(d.status) && <DownloadPanel id={id} />}</div>

@@ -230,6 +230,8 @@ class Video(Base):
     youtube_video_id: Mapped[str | None] = mapped_column(String(32))
     published_at: Mapped[datetime | None] = mapped_column(TS)
     created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    archived_at: Mapped[datetime | None] = mapped_column(TS)         # hidden from the main lists; revision 0010
+    folder: Mapped[str | None] = mapped_column(String(60))          # the customer's own grouping; revision 0010
 
 
 class GenerationJob(Base):

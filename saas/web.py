@@ -26,6 +26,7 @@ from . import billing as BL
 from . import characters as CH
 from . import email as EM
 from . import jobs as JB
+from . import library as LIB
 from . import observability as OB
 from . import publishing as PB
 from . import quota as Q
@@ -590,7 +591,8 @@ def create_app(platform: Platform) -> FastAPI:
             return signed_url(platform.settings, platform.storage, a, now=platform.now().timestamp()) if a is not None and a.workspace_id == v.workspace_id and a.deleted_at is None else None
         return {"id": v.id, "title": v.title, "status": v.status, "topicId": v.topic_id, "channelId": v.channel_id, "durationSeconds": v.duration_seconds,
                 "videoUrl": url(v.video_asset_id), "thumbnailUrl": url(v.thumbnail_asset_id), "customThumbnail": TH.is_custom(s, v), "accepted": v.accepted_at is not None,
-                "youtubeVideoId": v.youtube_video_id, "publishedAt": v.published_at, "createdAt": v.created_at}
+                "youtubeVideoId": v.youtube_video_id, "publishedAt": v.published_at, "createdAt": v.created_at,
+                "archived": v.archived_at is not None, "archivedAt": v.archived_at, "folder": v.folder}
 
     @r.get("/videos")
     def videos(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
@@ -599,6 +601,26 @@ def create_app(platform: Platform) -> FastAPI:
     @r.get("/videos/{video_id}")
     def video(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         return video_json(s, get_owned(s, Video, video_id, ctx))
+
+    class VideoPatchIn(BaseModel):
+        archived: bool | None = None
+        folder: str | None = Field(default=None, max_length=200)
+
+    @r.patch("/videos/{video_id}")
+    def organize_video(video_id: str, body: VideoPatchIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Archive / unarchive and move to a folder (folder null or blank = no folder). Only the fields sent are changed."""
+        sent = body.model_fields_set
+        v = LIB.update_video(s, platform, ctx, video_id, archived=body.archived if "archived" in sent else None,
+                             folder=body.folder, set_folder="folder" in sent)
+        return video_json(s, v)
+
+    @r.delete("/videos/{video_id}")
+    def delete_video(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return LIB.delete_video(s, platform, ctx, video_id)
+
+    @r.get("/video-folders")
+    def video_folders(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[str]:
+        return LIB.folders(s, ctx)
 
     UPLOAD_STEPS = ["Open YouTube Studio (studio.youtube.com) on the channel you want and click Create, then Upload videos.",
                     "Choose the downloaded MP4. While it uploads, paste the title and the description below.",
