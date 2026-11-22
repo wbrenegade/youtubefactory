@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { Brand, PlanCards, useConfig } from './root'
 
@@ -41,6 +41,68 @@ function videoStatus(v: AnyRecord): [string, string] {
 function StatusPill({ video }: { video: AnyRecord }) { const [l, t] = videoStatus(video); return <span className={`pill ${t}`}>{l}</span> }
 const needsReview = (v: AnyRecord) => v.status === 'ready' && !v.accepted
 const fmtDuration = (s?: number | null) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '')
+
+type Selection = { on: boolean; picked: Set<string>; start: () => void; stop: () => void; toggle: (id: string) => void; setAll: (ids: string[]) => void; has: (id: string) => boolean }
+
+/** Select mode for one list of videos: checkboxes appear, then archive or delete the picked ones together. */
+function useSelection(visible: string[]): Selection {
+  const [on, setOn] = useState(false), [picked, setPicked] = useState<Set<string>>(new Set())
+  const key = visible.join(',')
+  useEffect(() => { setPicked((p) => { const keep = new Set([...p].filter((id) => visible.includes(id))); return keep.size === p.size ? p : keep }) }, [key])
+  return {
+    on, picked,
+    start: () => { setOn(true); setPicked(new Set()) },
+    stop: () => { setOn(false); setPicked(new Set()) },
+    toggle: (id) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n }),
+    setAll: (ids) => setPicked(new Set(ids)),
+    has: (id) => picked.has(id),
+  }
+}
+
+function SelectButton({ sel, disabled }: { sel: Selection; disabled?: boolean }) {
+  return sel.on ? <button type="button" className="button small ghost" onClick={sel.stop}>Done</button>
+    : <button type="button" className="button small ghost" disabled={disabled} onClick={sel.start}><CheckSquare size={14} /> Select</button>
+}
+
+function PickBox({ checked, onToggle, label }: { checked: boolean; onToggle: () => void; label: string }) {
+  return <input type="checkbox" className="pick-box" checked={checked} aria-label={`Select ${label}`} onClick={(e) => e.stopPropagation()} onChange={onToggle} />
+}
+
+/** The bar shown while selecting: how many are picked, select all, and the Archive / Delete buttons. */
+function BulkBar({ sel, items, onDone }: { sel: Selection; items: AnyRecord[]; onDone: () => void }) {
+  const [busy, setBusy] = useState(''), [msg, setMsg] = useState('')
+  if (!sel.on) return null
+  const chosen = items.filter((v) => sel.has(v.id))
+  const n = chosen.length
+  const allArchived = n > 0 && chosen.every((v) => v.archived)
+  const go = async (action: 'archive' | 'unarchive' | 'delete') => {
+    if (action === 'delete') {
+      const queued = chosen.some((v) => ['generating', 'in_production'].includes(v.status))
+      if (!window.confirm(`Delete ${n} video${n === 1 ? '' : 's'} and their files for good? This can’t be undone.${queued ? ' Videos still waiting in the queue are canceled and their credits come back.' : ''} Posted videos stay on YouTube.`)) return
+    }
+    setBusy(action); setMsg('')
+    try {
+      const r = await api<AnyRecord>('/api/videos/bulk', { body: { ids: chosen.map((v) => v.id), action } })
+      const failed: AnyRecord[] = r.failed || []
+      const verb = action === 'delete' ? 'Deleted' : action === 'archive' ? 'Archived' : 'Unarchived'
+      if (failed.length) {
+        const names = failed.map((f) => items.find((v) => v.id === f.id)?.title || 'A video')
+        setMsg(`${verb} ${r.done.length}. Not changed: ${names.join(', ')} (${failed[0].message})`)
+        sel.setAll(failed.map((f) => f.id))
+      } else { sel.stop() }
+      onDone()
+    } catch (e) { setMsg((e as Error).message) } finally { setBusy('') }
+  }
+  return <div className="bulk-bar" role="toolbar" aria-label="Selected videos">
+    <span className="bulk-count">{n ? `${n} selected` : 'Tick the videos you want'}</span>
+    {items.length > 0 && (n < items.length ? <button type="button" className="text-link" onClick={() => sel.setAll(items.map((v) => v.id))}>Select all</button>
+      : <button type="button" className="text-link" onClick={() => sel.setAll([])}>Clear</button>)}
+    <span className="bulk-actions">
+      <button type="button" className="button small" disabled={!n || !!busy} onClick={() => void go(allArchived ? 'unarchive' : 'archive')}>{busy === 'archive' || busy === 'unarchive' ? <LoaderCircle size={14} className="spin" /> : allArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />} {allArchived ? 'Unarchive' : 'Archive'}</button>
+      <button type="button" className="button small danger-quiet" disabled={!n || !!busy} onClick={() => void go('delete')}>{busy === 'delete' ? <LoaderCircle size={14} className="spin" /> : <Trash2 size={14} />} Delete</button>
+    </span>
+    {msg && <p className="bulk-msg" role="status">{msg}</p>}</div>
+}
 
 /** Archive, move to a folder, or delete one video. Used on video tiles, Studio rows, queued jobs and the video page. */
 function VideoActions({ video, onChange, onDeleted, align = 'right' }: { video: AnyRecord; onChange: () => void; onDeleted?: () => void; align?: 'left' | 'right' }) {
@@ -164,21 +226,29 @@ function HomePage({ onChange, usage }: { onChange: () => void; usage?: AnyRecord
   const recent = live.filter((v) => !needsReview(v)).slice(0, 5)
   const byId: Record<string, AnyRecord> = Object.fromEntries((videos.data || []).map((v) => [v.id, v]))
   const changed = () => { void jobs.reload(); void videos.reload(); onChange() }
+  const reviewShown = review.slice(0, 4)
+  const workVideos = shown.map((j) => byId[j.videoId]).filter(Boolean) as AnyRecord[]
+  const selReview = useSelection(reviewShown.map((v) => v.id)), selWork = useSelection(workVideos.map((v) => v.id)), selRecent = useSelection(recent.map((v) => v.id))
   return <div className="page-stack"><GrowthPrompts usage={usage} readyCount={(videos.data || []).length} /><Composer onStarted={changed} />
     <div className="grid-side"><div className="page-stack">
-      {review.length > 0 && <div className="panel"><div className="panel-head"><h2>Ready for you to review</h2><Link className="text-link" to="/app/videos">All videos</Link></div>
-        <div className="list">{review.slice(0, 4).map((v) => <VideoRow key={v.id} v={v} onChange={changed} />)}</div></div>}
-      <div className="panel"><div className="panel-head"><h2>In the works</h2></div>
-        {shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} video={byId[j.videoId]} onChange={changed} />)
+      {review.length > 0 && <div className="panel"><div className="panel-head"><h2>Ready for you to review</h2><span className="panel-head-actions"><SelectButton sel={selReview} /><Link className="text-link" to="/app/videos">All videos</Link></span></div>
+        <BulkBar sel={selReview} items={reviewShown} onDone={changed} />
+        <div className="list">{reviewShown.map((v) => <VideoRow key={v.id} v={v} onChange={changed} sel={selReview} />)}</div></div>}
+      <div className="panel"><div className="panel-head"><h2>In the works</h2>{workVideos.length > 0 && <SelectButton sel={selWork} />}</div>
+        <BulkBar sel={selWork} items={workVideos} onDone={changed} />
+        {shown.length ? shown.map((j) => <JobProgress key={j.id} job={j} video={byId[j.videoId]} onChange={changed} sel={selWork} />)
           : <Empty icon={<Film size={22} />} title="Nothing is being made">{jobs.data ? <p>Type a topic above and press Make video. It usually takes under an hour.</p> : null}</Empty>}</div>
-      {recent.length > 0 && <div className="panel"><div className="panel-head"><h2>Recent videos</h2><Link className="text-link" to="/app/videos">All videos</Link></div><div className="list">{recent.map((v) => <VideoRow key={v.id} v={v} onChange={changed} />)}</div></div>}
+      {recent.length > 0 && <div className="panel"><div className="panel-head"><h2>Recent videos</h2><span className="panel-head-actions"><SelectButton sel={selRecent} /><Link className="text-link" to="/app/videos">All videos</Link></span></div>
+        <BulkBar sel={selRecent} items={recent} onDone={changed} /><div className="list">{recent.map((v) => <VideoRow key={v.id} v={v} onChange={changed} sel={selRecent} />)}</div></div>}
     </div><Notifications /></div></div>
 }
 
-function VideoRow({ v, onChange }: { v: AnyRecord; onChange: () => void }) {
-  return <div className="list-row"><Link className="lr-link" to={`/app/videos/${v.id}`}><span className="lr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={18} />}</span>
+function VideoRow({ v, onChange, sel }: { v: AnyRecord; onChange: () => void; sel?: Selection }) {
+  const picking = !!sel?.on
+  return <div className={`list-row ${picking && sel!.has(v.id) ? 'picked' : ''}`}>{picking && <PickBox checked={sel!.has(v.id)} onToggle={() => sel!.toggle(v.id)} label={v.title} />}
+    <Link className="lr-link" to={`/app/videos/${v.id}`} onClick={(e) => { if (picking) { e.preventDefault(); sel!.toggle(v.id) } }}><span className="lr-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={18} />}</span>
     <span className="lr-main"><span className="lr-title">{v.title}</span><span className="lr-sub">{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{v.durationSeconds ? `, ${Math.max(1, Math.round(v.durationSeconds / 60))} min` : ''}{v.folder ? ` · ${v.folder}` : ''}</span></span><StatusPill video={v} /></Link>
-    <VideoActions video={v} onChange={onChange} /></div>
+    {!picking && <VideoActions video={v} onChange={onChange} />}</div>
 }
 
 /** The one place to start a video: type a new topic or pick a saved one, then Make video. */
@@ -230,19 +300,21 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
 }
 
 const FRIENDLY_STEPS = ['Research', 'Script', 'Narration', 'Visuals', 'Render', 'Quality check']
-function JobProgress({ job, video, onChange }: { job: AnyRecord; video?: AnyRecord; onChange: () => void }) {
+function JobProgress({ job, video, onChange, sel }: { job: AnyRecord; video?: AnyRecord; onChange: () => void; sel?: Selection }) {
+  const picking = !!sel?.on && !!video
   const cancel = async () => { await api(`/api/jobs/${job.id}/cancel`, { method: 'POST' }).catch(() => undefined); onChange() }
   const [retryMsg, setRetryMsg] = useState('')
   const retry = async () => { setRetryMsg(''); try { await api(`/api/jobs/${job.id}/retry`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const drop = async () => { if (!window.confirm('Drop this video? Its credit was already returned. The work done so far is discarded.')) return; setRetryMsg(''); try { await api(`/api/jobs/${job.id}/drop`, { method: 'POST' }) } catch (e) { setRetryMsg((e as Error).message) } onChange() }
   const isStopped = ['FAILED', 'NEEDS_ATTENTION'].includes(job.state)
   const queued = job.state === 'QUEUED'
-  const head = <div className="job-top"><div><div className="job-title">{job.title || job.label}</div>{job.title && !isStopped && <div className="job-sub">{queued ? 'Waiting for a free slot' : job.label}{video?.folder ? ` · ${video.folder}` : ''}{video?.archived ? ' · Archived' : ''}</div>}</div>
-    <div className="job-top-right"><span className={`pill ${isStopped ? 'warn' : queued ? 'info' : 'live'}`}>{isStopped ? 'Stopped' : queued ? 'Queued' : 'Making'}</span>{video && <VideoActions video={video} onChange={onChange} />}</div></div>
-  if (isStopped) return <div className="job stopped">{head}{job.message && <p className="hint">{job.message}</p>}
+  const head = <div className="job-top">{picking && <PickBox checked={sel!.has(video!.id)} onToggle={() => sel!.toggle(video!.id)} label={job.title || job.label} />}<div className="job-top-main"><div className="job-title">{job.title || job.label}</div>{job.title && !isStopped && <div className="job-sub">{queued ? 'Waiting for a free slot' : job.label}{video?.folder ? ` · ${video.folder}` : ''}{video?.archived ? ' · Archived' : ''}</div>}</div>
+    <div className="job-top-right"><span className={`pill ${isStopped ? 'warn' : queued ? 'info' : 'live'}`}>{isStopped ? 'Stopped' : queued ? 'Queued' : 'Making'}</span>{video && !picking && <VideoActions video={video} onChange={onChange} />}</div></div>
+  const pickedCls = picking && sel!.has(video!.id) ? ' picked' : ''
+  if (isStopped) return <div className={`job stopped${pickedCls}`}>{head}{job.message && <p className="hint">{job.message}</p>}
     <div className="job-actions"><button className="button small primary" onClick={() => void retry()}><RefreshCw size={14} /> Try again</button>
       {job.kind === 'generate' && <button className="button small danger-quiet" onClick={() => void drop()}><X size={14} /> Drop it</button>}</div>{retryMsg && <p className="hint">{retryMsg}</p>}</div>
-  return <div className="job">{head}<div className="timeline" role="list">{(job.steps || []).map((s: AnyRecord, i: number) => <div role="listitem" key={s.key} className={`tl-seg ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`} aria-label={`${FRIENDLY_STEPS[i] || s.label}: ${s.state}`}><i /><span>{FRIENDLY_STEPS[i] || s.label}</span></div>)}</div>
+  return <div className={`job${pickedCls}`}>{head}<div className="timeline" role="list">{(job.steps || []).map((s: AnyRecord, i: number) => <div role="listitem" key={s.key} className={`tl-seg ${s.state === 'done' ? 'done' : s.state === 'active' ? 'active' : ''}`} aria-label={`${FRIENDLY_STEPS[i] || s.label}: ${s.state}`}><i /><span>{FRIENDLY_STEPS[i] || s.label}</span></div>)}</div>
     {job.message && <p className="hint">{job.message}</p>}{!job.cancelRequested ? <div className="job-actions"><button className="button small ghost" onClick={() => void cancel()}><X size={14} /> Cancel</button></div> : <p className="hint">Canceling…</p>}</div>
 }
 
@@ -461,17 +533,20 @@ function VideosPage() {
   useEffect(() => { if (folder && folder !== '-' && videos.data && !folders.includes(folder)) setFolder('') }, [videos.data])
   const inFolder = (v: AnyRecord) => !folder || (folder === '-' ? !v.folder : v.folder === folder)
   const shown = all.filter((v) => fn(v) && inFolder(v))
+  const sel = useSelection(shown.map((v) => v.id))
   return <div className="page-stack"><PageHead title="Videos" sub="Everything you’ve made. Open one to watch, approve, download or post it."><Link className="button primary" to="/app"><Sparkles size={16} /> New video</Link></PageHead>
     {!videos.data ? <Loading error={videos.error} /> : !all.length ? <div className="panel"><Empty icon={<Film size={22} />} title="No videos yet"><p>Your finished videos show up here.</p><Link className="button primary" to="/app">Make your first video</Link></Empty></div> : <>
       <div className="tabs" role="tablist">{VIDEO_FILTERS.map(([k, l, f]) => { const n = all.filter((v) => f(v) && inFolder(v)).length; return (k === 'all' || k === filter || n > 0) && <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{k === 'archived' && <Archive size={14} />}{l} <em>{n}</em></button> })}</div>
       {folders.length > 0 && <div className="folder-chips" role="group" aria-label="Folders"><button type="button" className={`chip ${!folder ? 'on' : ''}`} aria-pressed={!folder} onClick={() => setFolder('')}>All folders</button>
         {folders.map((f) => <button type="button" key={f} className={`chip ${folder === f ? 'on' : ''}`} aria-pressed={folder === f} onClick={() => setFolder(f)}><Folder size={14} /><span>{f}</span></button>)}
         <button type="button" className={`chip ${folder === '-' ? 'on' : ''}`} aria-pressed={folder === '-'} onClick={() => setFolder('-')}>No folder</button></div>}
-      <div className="video-tiles">{shown.map((v) => <div key={v.id} className="video-tile"><button type="button" className="vt-open" onClick={() => setOpen(v)} title={v.title}>
+      <div className="select-row"><SelectButton sel={sel} disabled={!shown.length} /></div>
+      <BulkBar sel={sel} items={shown} onDone={() => void videos.reload()} />
+      <div className="video-tiles">{shown.map((v) => <div key={v.id} className={`video-tile ${sel.on && sel.has(v.id) ? 'picked' : ''}`}><button type="button" className="vt-open" onClick={() => (sel.on ? sel.toggle(v.id) : setOpen(v))} title={v.title} aria-pressed={sel.on ? sel.has(v.id) : undefined}>
         <div className="vt-thumb">{v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" /> : <Film size={26} />}<StatusPill video={v} />
           {v.durationSeconds ? <span className="vt-dur">{fmtDuration(v.durationSeconds)}</span> : null}{v.videoUrl !== null && ['ready', 'published', 'approved'].includes(v.status) && <span className="vt-play"><Play size={16} /></span>}</div>
         <div className="vt-body"><b>{v.title}</b><small>{new Date(v.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}{v.folder ? <> · <Folder size={12} className="vt-folder-icon" /> {v.folder}</> : null}</small></div></button>
-        <VideoActions video={v} onChange={() => void videos.reload()} /></div>)}</div>
+        {sel.on ? <span className="vt-pick"><PickBox checked={sel.has(v.id)} onToggle={() => sel.toggle(v.id)} label={v.title} /></span> : <VideoActions video={v} onChange={() => void videos.reload()} />}</div>)}</div>
       {!shown.length && <p className="hint">{filter === 'archived' ? 'Nothing archived. Use a video’s ⋯ menu to archive it.' : 'No videos in this group.'}</p>}</>}
     {open && <VideoModal video={open} onClose={() => setOpen(null)} />}</div>
 }

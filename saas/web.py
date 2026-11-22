@@ -618,6 +618,15 @@ def create_app(platform: Platform) -> FastAPI:
     def delete_video(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         return LIB.delete_video(s, platform, ctx, video_id)
 
+    class VideoBulkIn(BaseModel):
+        ids: list[str] = Field(min_length=1, max_length=LIB.BULK_MAX)
+        action: str = Field(max_length=16)
+
+    @r.post("/videos/bulk")
+    def bulk_videos(body: VideoBulkIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Archive, unarchive or delete several videos at once; videos that can't be changed are listed in `failed`."""
+        return LIB.bulk(s, platform, ctx, body.ids, body.action)
+
     @r.get("/video-folders")
     def video_folders(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[str]:
         return LIB.folders(s, ctx)

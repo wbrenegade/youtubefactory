@@ -51,6 +51,31 @@ def folders(s: Session, ctx: TenantContext) -> list[str]:
     return sorted({f for f in rows if f}, key=str.casefold)
 
 
+BULK_MAX = 100
+BULK_ACTIONS = ("archive", "unarchive", "delete")
+
+
+def bulk(s: Session, platform: Platform, ctx: TenantContext, ids: list[str], action: str) -> dict[str, Any]:
+    """Apply one action to many videos. Each video stands alone: one that can't be deleted right now (being made, uploading)
+    is reported and skipped, the rest go ahead."""
+    if action not in BULK_ACTIONS:
+        raise HTTPException(status_code=422, detail="Unknown action.")
+    ids = list(dict.fromkeys(i for i in ids if isinstance(i, str) and i))[:BULK_MAX]
+    done: list[str] = []
+    failed: list[dict[str, str]] = []
+    for vid in ids:
+        try:
+            with s.begin_nested():
+                if action == "delete":
+                    delete_video(s, platform, ctx, vid)
+                else:
+                    update_video(s, platform, ctx, vid, archived=action == "archive")
+            done.append(vid)
+        except HTTPException as e:
+            failed.append({"id": vid, "message": e.detail if isinstance(e.detail, str) else "Not possible right now."})
+    return {"action": action, "done": done, "failed": failed}
+
+
 def delete_video(s: Session, platform: Platform, ctx: TenantContext, video_id: str) -> dict[str, Any]:
     v = get_owned(s, Video, video_id, ctx)
     if v.status in BUSY_VIDEO:

@@ -488,3 +488,21 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .list-row .lr-link:hover .lr-title{color:var(--cyan)}
 .job-top-right{display:flex;align-items:center;gap:6px;flex:none}
 .hero-actions{margin-left:auto}
+
+/* select mode: pick several videos, then archive or delete them together */
+.panel-head-actions{display:flex;align-items:center;gap:12px}
+.select-row{display:flex;justify-content:flex-end;margin-bottom:-8px}
+.pick-box{width:20px;height:20px;flex:none;margin:0;accent-color:var(--cyan);cursor:pointer}
+.bulk-bar{position:sticky;top:12px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--line-2);box-shadow:0 10px 30px #05060F80}
+.bulk-count{font-weight:700;font-size:14px}
+.bulk-bar .text-link{font-size:13px}
+.bulk-actions{display:flex;gap:8px;margin-left:auto}
+.bulk-msg{flex-basis:100%;font-size:13px;color:var(--warn)}
+.list-row.picked{background:#123058;border-radius:10px}
+.list-row .pick-box{margin-left:6px}
+.job-top-main{flex:1;min-width:0}
+.job-top .pick-box{margin-top:2px}
+.job.picked{border-color:var(--cyan);background:#12204A}
+.video-tile.picked{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan) inset}
+.vt-pick{position:absolute;top:8px;right:8px;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#0E0F22CC;backdrop-filter:blur(6px)}
+@media (max-width:600px){.bulk-actions{margin-left:0;width:100%}.bulk-actions .button{flex:1}}

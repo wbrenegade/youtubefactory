@@ -135,5 +135,43 @@ class DeleteTests(LibraryBase):
         self.assertEqual(self.c.delete(f"/api/videos/{vid}").status_code, 409)
 
 
+class BulkTests(LibraryBase):
+    def test_bulk_archive_and_unarchive(self) -> None:
+        a = self.env.ready_video(self.c, None, title="Why is the sky blue at noon?", approve=False)
+        b = self.env.ready_video(self.c, None, title="Why do cats purr when happy?")
+        r = self.c.post("/api/videos/bulk", json={"ids": [a, b, a], "action": "archive"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(sorted(r.json()["done"]), sorted([a, b]))
+        self.assertTrue(all(v["archived"] for v in self.c.get("/api/videos").json()))
+        self.c.post("/api/videos/bulk", json={"ids": [a, b], "action": "unarchive"})
+        self.assertFalse(any(v["archived"] for v in self.c.get("/api/videos").json()))
+
+    def test_bulk_delete_skips_what_cannot_go_and_keeps_the_rest(self) -> None:
+        done = self.env.ready_video(self.c, None)
+        queued = self.queue()
+        making = self.queue()
+        with self.env.platform.db.session() as s:
+            s.get(GenerationJob, making["id"]).state = "RENDERING"
+        r = self.c.post("/api/videos/bulk", json={"ids": [done, queued["videoId"], making["videoId"], "nope"], "action": "delete"})
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertEqual(sorted(body["done"]), sorted([done, queued["videoId"]]))
+        self.assertEqual(sorted(f["id"] for f in body["failed"]), sorted([making["videoId"], "nope"]))
+        self.assertIn("Cancel it first", [f["message"] for f in body["failed"] if f["id"] == making["videoId"]][0])
+        self.assertEqual([v["id"] for v in self.c.get("/api/videos").json()], [making["videoId"]])
+        self.assertEqual(self.c.get(f"/api/jobs/{queued['id']}").json()["state"], "CANCELED")
+
+    def test_bulk_never_touches_another_workspace(self) -> None:
+        vid = self.env.ready_video(self.c, None)
+        other = self.env.signup("other@example.com", workspace="O")
+        r = other.post("/api/videos/bulk", json={"ids": [vid], "action": "delete"})
+        self.assertEqual(r.json()["done"], [])
+        self.assertEqual(self.c.get(f"/api/videos/{vid}").status_code, 200)
+
+    def test_bulk_rejects_unknown_action(self) -> None:
+        vid = self.env.ready_video(self.c, None)
+        self.assertEqual(self.c.post("/api/videos/bulk", json={"ids": [vid], "action": "publish"}).status_code, 422)
+
+
 if __name__ == "__main__":
     unittest.main()
