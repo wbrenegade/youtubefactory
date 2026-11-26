@@ -529,5 +529,42 @@ class VendoredRendererTests(unittest.TestCase):
             self.assertEqual(sorted(streams), ["audio", "video"])
 
 
+class DialogueAudioAlignmentTests(unittest.TestCase):
+    """Customer report 2026-11-26: cartoon voices were static. Odd-length silence shifted later lines by half a sample."""
+
+    def test_silence_is_always_whole_samples(self) -> None:
+        from scripts.cartoon_studio import engine
+
+        for secs in (0.0, 0.29, 0.33, 0.35, 0.41, 1.4, 2.0833333, 3.7166666, 1 / 12, 7 / 12):
+            self.assertEqual(len(engine.silence(secs)) % 2, 0, secs)
+        self.assertEqual(engine.silence(-1), b"")
+
+    def test_every_line_stays_sample_aligned(self) -> None:
+        from scripts.cartoon_studio import engine
+
+        captured: dict[str, bytes] = {}
+        real_open = engine.wave.open
+
+        def spy_open(path: Any, mode: str = "rb") -> Any:
+            wf = real_open(path, mode)
+            if "w" in mode and str(path).endswith("dialogue.wav"):
+                orig = wf.writeframes
+                wf.writeframes = lambda data: (captured.__setitem__("pcm", data), orig(data))[1]
+            return wf
+
+        project = {"characters": {"A": {"voice": "kokoro:am_adam"}}, "fps": 12, "music": "none", "resolution": "540p",
+                   "lines": [{"speaker": "A", "text": "one", "pause": 0.33}, {"speaker": "A", "text": "two", "pause": 0.41}]}
+        # An odd number of samples per line makes the frame-rounded pauses land on fractional sample counts.
+        voice = b"\x01\x00" * 7001
+        with tempfile.TemporaryDirectory() as tmp,                 patch.object(engine, "synthesize", return_value=True),                 patch.object(engine, "read_audio", return_value=voice),                 patch.object(engine.visemes, "rhubarb_cues", return_value=None),                 patch.object(engine.wave, "open", side_effect=spy_open),                 patch.object(engine, "create_frame", side_effect=RuntimeError("stop after audio")):
+            with self.assertRaises(RuntimeError):
+                engine.render(project, Path(tmp) / "x.mp4")
+        pcm = captured["pcm"]
+        self.assertEqual(len(pcm) % 2, 0)
+        second = pcm.find(voice, len(voice))
+        self.assertGreater(second, 0)
+        self.assertEqual(second % 2, 0, "the second line must start on a whole sample")
+
+
 if __name__ == "__main__":
     unittest.main()

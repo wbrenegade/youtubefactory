@@ -32,6 +32,10 @@ def synthesize(text, config, dst):
     done=subprocess.run(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=45)
     return done.returncode==0 and dst.exists() and dst.stat().st_size>44
 
+def silence(seconds):
+    """Whole 16-bit samples of silence. An odd byte count would shift every later line by half a sample and turn it into static."""
+    return b'\0\0'*max(0,int(round(seconds*RATE)))
+
 def read_audio(src,dst):
     subprocess.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-i',str(src),'-ac','1','-ar',str(RATE),'-c:a','pcm_s16le',str(dst)],check=True,timeout=90)
     with wave.open(str(dst),'rb') as wf:return wf.readframes(wf.getnframes())
@@ -69,8 +73,8 @@ def render(project,destination,progress=None,stop=None):
             fr_=int(project.get('fps',12))
             duration=math.ceil((voice_secs+pause)*fr_)/fr_
             pause=duration-voice_secs
-            if not pcm:pcm=b'\0'*int(voice_secs*RATE*2)
-            pcm+=b'\0'*int(pause*RATE*2)
+            if not pcm:pcm=silence(voice_secs)
+            pcm+=silence(pause)
             subtitles.append((elapsed,elapsed+voice_secs,line['speaker']+': '+line['text']))
             prev=project['lines'][i-1].get('setting') if i else None
             cur=line.get('setting') or project.get('setting','Garage')

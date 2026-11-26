@@ -169,7 +169,7 @@ def render(story, output, base_dir=None, allow_audio_paths=True):
             sec = len(pcm)/(RATE*2) if pcm else max(1.6, len(line['text'])/15)
             duration = sec + PAUSE_SEC
             if not pcm:
-                pcm = b'\0' * int(sec*RATE*2)
+                pcm = b'\0\0' * int(sec*RATE)
             pcm += b'\0' * (int(PAUSE_SEC*RATE)*2)
             items.append((line, duration, pcm))
             audio_chunks.append(pcm)
