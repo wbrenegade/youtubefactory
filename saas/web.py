@@ -377,7 +377,7 @@ def create_app(platform: Platform) -> FastAPI:
 
     @r.get("/topics")
     def topics(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
-        return [topic_json(t) for t in list_owned(s, Topic, ctx, order_by=Topic.created_at.desc())]
+        return [topic_json(t) for t in list_owned(s, Topic, ctx, order_by=Topic.created_at.desc()) if t.series_id is None]   # episodes show under their series
 
     @r.post("/topics", status_code=201)
     def create_topic(body: TopicIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
@@ -958,7 +958,7 @@ def create_app(platform: Platform) -> FastAPI:
 
     @r.get("/automation")
     def automation(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
-        return {"profiles": [automation_json(p, s) for p in list_owned(s, AutomationProfile, ctx)], "allowed": BL.can_create_automation(s, platform, ctx.workspace_id).__dict__,
+        return {"profiles": [automation_json(p, s) for p in list_owned(s, AutomationProfile, ctx) if not p.series], "allowed": BL.can_create_automation(s, platform, ctx.workspace_id).__dict__,
                 "autoPublishWarning": AUTO_PUBLISH_WARNING}
 
     @r.post("/automation", status_code=201)
@@ -1020,6 +1020,9 @@ def create_app(platform: Platform) -> FastAPI:
         ctx.require_role("admin")
         p = get_owned(s, AutomationProfile, profile_id, ctx)
         audit(s, "automation.deleted", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
+        if p.series:   # episodes not made yet go with the series; made ones stay with their videos
+            for t in s.scalars(select(Topic).where(Topic.workspace_id == p.workspace_id, Topic.series_id == p.id, Topic.status == "ready")):
+                s.delete(t)
         s.delete(p)
         return {"deleted": True}
 
@@ -1041,9 +1044,168 @@ def create_app(platform: Platform) -> FastAPI:
             warning = buffer_warning(p.ready_buffer)
             if warning and not body.acknowledgeBufferWarning:
                 raise HTTPException(status_code=409, detail={"code": "BUFFER_WARNING", "message": warning})
+            if p.series:
+                from . import series as SR
+
+                if SR.remaining(s, p) == 0:
+                    raise HTTPException(status_code=409, detail="This series already has all its videos. Raise the number of videos, or choose "
+                                                                "Keep going, to add more.")
+                if not p.enabled:
+                    p.series = {**p.series, "startedAt": platform.now().isoformat()}
+                    p.status_reason = None
         p.enabled = body.enabled
         audit(s, "automation.enabled" if body.enabled else "automation.disabled", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id)
         return automation_json(p, s)
+
+    # ---------------------------------------------------------------- series (saas/series.py): a run of videos on one theme
+    class SeriesSchedule(BaseModel):
+        frequency: str = Field(default="daily", max_length=16)
+        weekdays: list[str] = Field(default_factory=list, max_length=7)
+        everyNDays: int = Field(default=2, ge=1, le=30)
+        publishTimes: list[str] = Field(default_factory=lambda: ["09:00"], max_length=4)
+        timezone: str = Field(default="UTC", max_length=60)
+        productionLeadHours: int | None = Field(default=None, ge=1, le=168)
+
+    class SeriesIn(BaseModel):
+        channelId: str = Field(max_length=40)
+        name: str = Field(min_length=2, max_length=120)
+        theme: str = Field(min_length=3, max_length=500)
+        count: int | None = Field(default=10, ge=1, le=1000)      # None: keep going until the customer stops it
+        schedule: SeriesSchedule = Field(default_factory=SeriesSchedule)
+        autoTitle: bool = True
+        titleTemplate: str | None = Field(default=None, max_length=100)
+        autoDescription: bool = True
+        description: str | None = Field(default=None, max_length=4500)
+        autoThumbnail: bool = True
+        coverUploadId: str | None = Field(default=None, max_length=40)
+        autoPublish: bool = False
+        acknowledgeAutoPublish: bool = False
+        start: bool = False
+
+    class SeriesPatch(BaseModel):
+        name: str | None = Field(default=None, min_length=2, max_length=120)
+        theme: str | None = Field(default=None, min_length=3, max_length=500)
+        count: int | None = Field(default=None, ge=1, le=1000)
+        keepGoing: bool | None = None
+        schedule: SeriesSchedule | None = None
+        autoTitle: bool | None = None
+        titleTemplate: str | None = Field(default=None, max_length=100)
+        autoDescription: bool | None = None
+        description: str | None = Field(default=None, max_length=4500)
+        autoThumbnail: bool | None = None
+        coverUploadId: str | None = Field(default=None, max_length=40)
+        autoPublish: bool | None = None
+        acknowledgeAutoPublish: bool = False
+
+    def series_json(p: AutomationProfile, s: Session) -> dict[str, Any]:
+        from . import series as SR
+
+        cfg = dict(p.series or {})
+        cover = s.get(Asset, cfg.get("coverAssetId")) if cfg.get("coverAssetId") else None
+        out = automation_json(p, s)
+        rows = s.execute(select(Topic, GenerationJob, Video).outerjoin(GenerationJob, (GenerationJob.topic_id == Topic.id) & (GenerationJob.kind == "generate"))
+                         .outerjoin(Video, Video.id == GenerationJob.video_id)
+                         .where(Topic.workspace_id == p.workspace_id, Topic.series_id == p.id)
+                         .order_by(Topic.episode.desc(), GenerationJob.queued_at.desc()).limit(60)).all()
+        seen: set[str] = set()
+        episodes = []
+        for t, job, v in rows:
+            if t.id in seen:
+                continue   # a dropped episode made again: show its newest video
+            seen.add(t.id)
+            episodes.append({"episode": t.episode, "topic": t.title if t.source != SR.PENDING else None, "planned": t.source != SR.PENDING,
+                             "videoId": v.id if v else None, "videoTitle": v.title if v else None, "videoStatus": v.status if v else None,
+                             "accepted": bool(v and v.accepted_at), "jobState": job.state if job else None})
+        out.update({"theme": cfg.get("theme"), "count": cfg.get("targetCount"), "made": SR.episodes_made(s, p), "remaining": SR.remaining(s, p),
+                    "autoTitle": cfg.get("autoTitle", True), "titleTemplate": cfg.get("titleTemplate") or SR.DEFAULT_TITLE,
+                    "autoDescription": cfg.get("autoDescription", True), "description": cfg.get("description") or "",
+                    "autoThumbnail": cfg.get("autoThumbnail", True), "episodes": episodes,
+                    "coverUrl": signed_url(platform.settings, platform.storage, cover, now=platform.now().timestamp())
+                    if cover is not None and cover.workspace_id == p.workspace_id and cover.deleted_at is None else None})
+        return out
+
+    def _series_cover(s: Session, ctx: TenantContext, upload_id: str) -> str:
+        from . import series as SR
+
+        try:
+            return SR.store_cover(s, platform, ctx.workspace_id, upload_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @r.get("/series")
+    def series_list(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import series as SR
+
+        return {"series": [series_json(p, s) for p in list_owned(s, AutomationProfile, ctx) if p.series],
+                "allowed": BL.can_create_automation(s, platform, ctx.workspace_id).__dict__, "autoPublishWarning": AUTO_PUBLISH_WARNING,
+                "defaultTitleTemplate": SR.DEFAULT_TITLE, "maxTimesPerDay": SR.MAX_TIMES_PER_DAY}
+
+    @r.post("/series", status_code=201)
+    def create_series(body: SeriesIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import series as SR
+
+        ctx.require_role("admin")
+        BL.can_create_automation(s, platform, ctx.workspace_id).raise_if_denied()
+        ch = get_owned(s, Channel, body.channelId, ctx)
+        if body.autoPublish and not body.acknowledgeAutoPublish:
+            raise HTTPException(status_code=409, detail={"code": "AUTO_PUBLISH_WARNING", "message": AUTO_PUBLISH_WARNING})
+        try:
+            schedule = SR.normalize_schedule(body.schedule.model_dump(), today=platform.now().date().isoformat())
+            cfg = SR.normalize_settings({"theme": body.theme, "count": body.count, "autoTitle": body.autoTitle, "titleTemplate": body.titleTemplate,
+                                         "autoDescription": body.autoDescription, "description": body.description, "autoThumbnail": body.autoThumbnail})
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if not cfg["autoThumbnail"]:
+            if not body.coverUploadId:
+                raise HTTPException(status_code=422, detail="Upload the cover image to use, or let FaceFree make one for each video.")
+            cfg["coverAssetId"] = _series_cover(s, ctx, body.coverUploadId)
+        p = AutomationProfile(workspace_id=ctx.workspace_id, channel_id=ch.id, name=" ".join(body.name.split()), enabled=False, ready_buffer=0,
+                              schedule=schedule, topic_strategy="SERIES", series=cfg,
+                              publishing={"visibility": "public", "auto_publish": bool(body.autoPublish)})
+        s.add(p)
+        s.flush()
+        audit(s, "series.created", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id,
+              details={"count": cfg.get("targetCount"), "auto_publish": bool(body.autoPublish), "times": schedule["publish_times"]})
+        if body.start:
+            set_enabled(p.id, EnableIn(enabled=True), ctx, s)
+        return series_json(p, s)
+
+    @r.patch("/series/{series_id}")
+    def patch_series(series_id: str, body: SeriesPatch, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from . import series as SR
+
+        ctx.require_role("admin")
+        p = get_owned(s, AutomationProfile, series_id, ctx)
+        if not p.series:
+            raise HTTPException(status_code=404, detail="Not found.")
+        changes = body.model_dump(exclude_unset=True)
+        upd: dict[str, Any] = {k: changes[k] for k in ("theme", "autoTitle", "titleTemplate", "autoDescription", "description", "autoThumbnail") if k in changes}
+        if changes.get("keepGoing"):
+            upd["count"] = None
+        elif changes.get("count") is not None:
+            upd["count"] = changes["count"]
+        try:
+            cfg = SR.normalize_settings(upd, p.series)
+            if body.schedule is not None:
+                p.schedule = SR.normalize_schedule(body.schedule.model_dump(), today=platform.now().date().isoformat())
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if body.coverUploadId:
+            cfg["coverAssetId"] = _series_cover(s, ctx, body.coverUploadId)
+        if not cfg.get("autoThumbnail", True) and not cfg.get("coverAssetId"):
+            raise HTTPException(status_code=422, detail="Upload the cover image to use, or let FaceFree make one for each video.")
+        if body.name:
+            p.name = " ".join(body.name.split())
+        if body.autoPublish is not None:
+            if body.autoPublish and not body.acknowledgeAutoPublish:
+                raise HTTPException(status_code=409, detail={"code": "AUTO_PUBLISH_WARNING", "message": AUTO_PUBLISH_WARNING})
+            p.publishing = {**(p.publishing or {}), "visibility": "public", "auto_publish": bool(body.autoPublish)}
+        p.series = cfg
+        if p.status_reason and p.status_reason.startswith("Series finished") and SR.remaining(s, p) != 0:
+            p.status_reason = None
+        audit(s, "series.updated", actor=ctx.user_id, workspace_id=ctx.workspace_id, target_type="automation", target_id=p.id,
+              details={"fields": sorted(changes)})
+        return series_json(p, s)
 
     # ---------------------------------------------------------------- analytics (workspace + channel scoped)
     @r.get("/analytics")

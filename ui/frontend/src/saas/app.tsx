@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Layers, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { Brand, PlanCards, useConfig } from './root'
 
@@ -174,7 +174,7 @@ export function CustomerApp() {
       <nav className="nav-group">{link('/app', 'Studio', Wand2)}{link('/app/videos', 'Videos', Film, toReview ? <span className="nav-count" title={`${toReview} to review`}>{toReview}</span> : null)}
         {link('/app/topics', 'Topics', Lightbulb)}{link('/app/characters', 'Characters', Smile, usage && !usage.features?.ai_characters ? <span className="tag">Pro</span> : null)}
         {cartoonsOn && link('/app/cartoons', 'Cartoons', Clapperboard, usage && !(usage.addons || []).some((a: AnyRecord) => a.key === 'cartoons' && a.active) ? <span className="tag">Add-on</span> : null)}</nav>
-      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/automation', 'Schedules', CalendarClock)}{analyticsOn && link('/app/analytics', 'Analytics', BarChart3)}</nav>}
+      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/series', 'Series', Layers)}{link('/app/automation', 'Schedules', CalendarClock)}{analyticsOn && link('/app/analytics', 'Analytics', BarChart3)}</nav>}
       <div className="side-foot">
         {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left{usage.bonusVideos ? ` +${usage.bonusVideos}` : ''}</span></div>
           <div className="meter" role="meter" aria-label="Videos left this month" aria-valuemin={0} aria-valuemax={usage.videoCreditsTotal} aria-valuenow={usage.videoCreditsRemaining}><i style={{ width: `${usage.videoCreditsTotal ? (usage.videoCreditsRemaining / usage.videoCreditsTotal) * 100 : 0}%` }} /></div>
@@ -190,7 +190,7 @@ export function CustomerApp() {
         <Route index element={me.data.onboarded ? <HomePage usage={usage} onChange={() => { void ws.reload(); void videos.reload() }} /> : <Onboarding onDone={me.reload} />} />
         <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage onChange={() => void videos.reload()} />} /><Route path="characters" element={<CharactersPage />} />
         {cartoonsOn && <Route path="cartoons" element={<CartoonsPage />} />}
-        <Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
+        <Route path="series" element={<SeriesPage />} /><Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
         <Route path="settings/*" element={<SettingsPage me={me.data} />} />{me.data.isAdmin && <Route path="admin" element={<AdminPage />} />}
       </Routes></main></div>
 }
@@ -820,6 +820,166 @@ function NewSchedule({ channels, warning, onSaved }: { channels: AnyRecord[]; wa
       {form.readyBuffer > 0 && <div className="warn-box">With {form.readyBuffer} made ahead, switching this on starts making the next {form.readyBuffer} video(s) right away, each using a credit.</div>}</details>
     <span className="hint">Each scheduled video uses one video credit. If you run out of credits or topics, that post is skipped and you get an email.</span>
     <button className="button primary" disabled={busy || !form.weekdays.length}>{busy ? <LoaderCircle className="spin" size={15} /> : <CalendarClock size={15} />} Save schedule</button>{err && <div className="error-box">{err}</div>}</form>
+}
+
+// ---------------------------------------------------------------- series: a run of videos on one theme
+type Often = 'day1' | 'day2' | 'day3' | 'other' | 'week' | 'days'
+const OFTEN: [Often, string][] = [['day1', 'Once a day'], ['day2', 'Twice a day'], ['day3', 'Three times a day'], ['other', 'Every other day'], ['week', 'Once a week'], ['days', 'On days I choose']]
+const DEFAULT_TIMES = ['09:00', '17:00', '21:00']
+const dayName = (d: string) => d[0] + d.slice(1, 3).toLowerCase()
+
+function seriesSchedule(often: Often, times: string[], days: string[], timezone: string) {
+  const n = often === 'day2' ? 2 : often === 'day3' ? 3 : 1
+  const publishTimes = times.slice(0, n)
+  if (often === 'other') return { frequency: 'every_n_days', everyNDays: 2, publishTimes, timezone }
+  if (often === 'week' || often === 'days') return { frequency: 'weekdays', weekdays: often === 'week' ? days.slice(0, 1) : days, publishTimes, timezone }
+  return { frequency: 'daily', publishTimes, timezone }
+}
+
+/** "Twice a day at 09:00 and 17:00" from a stored schedule. */
+function describeSchedule(sc: AnyRecord): string {
+  const times: string[] = sc.publish_times || [sc.publish_time], at = ` at ${times.join(times.length > 2 ? ', ' : ' and ')}`
+  const per = times.length === 1 ? 'Once' : times.length === 2 ? 'Twice' : `${times.length} times`
+  if (sc.frequency_type === 'every_n_days') return `Every ${sc.every_n_days === 2 ? 'other' : sc.every_n_days} day${sc.every_n_days === 2 ? '' : 's'}${at}`
+  if (sc.frequency_type === 'weekdays') return `${sc.weekdays.length === 1 ? `${per} a week, ${dayName(sc.weekdays[0])}` : sc.weekdays.map(dayName).join(', ')}${at}`
+  return `${per} a day${at}`
+}
+
+async function uploadImage(file: File): Promise<string> {
+  const up = await api('/api/uploads?kind=image', { raw: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-file-name': file.name } })
+  return up.id
+}
+
+function SeriesPage() {
+  const d = useData<AnyRecord>('/api/series', 15000), channels = useData<AnyRecord[]>('/api/channels')
+  const [msg, setMsg] = useState('')
+  const names: Record<string, string> = Object.fromEntries((channels.data || []).map((c) => [c.id, c.title]))
+  const allowed = d.data?.allowed, list: AnyRecord[] = d.data?.series || []
+  return <div className="page-stack"><PageHead title="Series" sub="Pick a topic and FaceFree plans and makes a whole series of videos on it, then posts them to your channel on your schedule." />
+    {allowed && !allowed.ok && !list.length && <div className="upsell"><span className="empty-icon"><Layers size={24} /></span><div><h2>Series aren’t on your plan</h2><p>{allowed.reason}</p></div><Link to="/app/settings" className="button primary">See plans</Link></div>}
+    {msg && <div className="info-box">{msg}</div>}
+    {!d.data && <Loading error={d.error} />}
+    <div className="grid-side"><div className="page-stack">
+      {d.data && !list.length && <div className="panel"><Empty icon={<Layers size={22} />} title="No series yet"><p>Start one on the right. Each video uses one video credit.</p></Empty></div>}
+      {list.map((x) => <SeriesCard key={x.id} s={x} channel={names[x.channelId]} warning={d.data?.autoPublishWarning || ''} onChange={(m) => { setMsg(m || ''); void d.reload() }} />)}
+    </div>{allowed?.ok && <NewSeries channels={(channels.data || []).filter((c) => c.status === 'connected')} warning={d.data?.autoPublishWarning || ''}
+      defaultTitle={d.data?.defaultTitleTemplate || '{series} #{n}: {topic}'} onSaved={(m) => { setMsg(m); void d.reload() }} />}</div></div>
+}
+
+function SeriesCard({ s, channel, warning, onChange }: { s: AnyRecord; channel?: string; warning: string; onChange: (msg?: string) => void }) {
+  const [err, setErr] = useState(''), [edit, setEdit] = useState(false)
+  const call = async (path: string, init: Parameters<typeof api>[1], ok?: string) => { setErr(''); try { await api(path, init); onChange(ok) } catch (e) { setErr((e as Error).message) } }
+  const toggle = () => void call(`/api/automation/${s.id}/enabled`, { body: { enabled: !s.enabled } }, s.enabled ? `“${s.name}” is stopped. Videos already being made still finish.` : `“${s.name}” is running.`)
+  const setAuto = (on: boolean) => { if (on && !confirm(warning)) return; void call(`/api/series/${s.id}`, { method: 'PATCH', body: { autoPublish: on, acknowledgeAutoPublish: on } }) }
+  const remove = () => { if (confirm(`Delete the series “${s.name}”? Videos already made are kept.`)) void call(`/api/automation/${s.id}`, { method: 'DELETE' }, 'Series deleted.') }
+  const pct = s.count ? Math.min(100, Math.round((s.made / s.count) * 100)) : 0
+  return <div className="panel schedule-card">
+    <div className="schedule-head"><div><h2>{s.name}</h2><p className="hint">{channel || 'Channel'} · {describeSchedule(s.schedule)} ({s.schedule.timezone})</p></div>
+      <button type="button" className={`switch ${s.enabled ? 'on' : ''}`} role="switch" aria-checked={s.enabled} onClick={toggle}><span />{s.enabled ? 'Running' : 'Stopped'}</button></div>
+    <p className="series-theme">{s.theme}</p>
+    <div className="series-progress">{s.count ? <><div className="meter"><i style={{ width: `${pct}%` }} /></div><span>{s.made} of {s.count} videos</span></>
+      : <span><b>{s.made}</b> video{s.made === 1 ? '' : 's'} so far · keeps going until you stop it</span>}</div>
+    {s.statusReason && <div className={s.statusReason.startsWith('Series finished') ? 'info-box' : 'warn-box'}>{s.statusReason}</div>}
+    <div className="when-chips">{[s.autoTitle ? 'Titles by FaceFree' : 'Your title pattern', s.autoDescription ? 'Descriptions by FaceFree' : 'Your description', s.autoThumbnail ? 'Covers by FaceFree' : 'Your cover image',
+      s.autoPublish ? 'Posts automatically' : 'Waits for your approval'].map((t) => <span key={t} className="when-chip">{t}</span>)}</div>
+    {s.enabled && !!s.upcoming?.length && <div><div className="sub-label">Next posts</div><div className="when-chips">{s.upcoming.map((u: string) => <span key={u} className="when-chip">{fmtWhen(u, s.schedule.timezone)}</span>)}</div></div>}
+    {!!s.episodes?.length && <div><div className="sub-label">Episodes</div><div className="list">{s.episodes.slice(0, 12).map((e: AnyRecord) => <div key={e.episode} className="list-row">
+      <span className="lr-main"><span className="lr-sub">Episode {e.episode}</span>{e.videoId ? <Link to={`/app/videos/${e.videoId}`} className="lr-title">{e.videoTitle}</Link> : <span className="lr-title">{e.topic || 'Planning the topic…'}</span>}</span>
+      {e.videoId ? <StatusPill video={{ status: e.videoStatus, accepted: e.accepted }} /> : <span className="pill plain">Waiting</span>}</div>)}</div></div>}
+    {edit && <SeriesEdit s={s} onDone={(m) => { setEdit(false); onChange(m) }} />}
+    {err && <div className="error-box">{err}</div>}
+    <div className="job-actions"><select value={s.autoPublish ? 'auto' : 'wait'} aria-label="When a video is ready" onChange={(e) => setAuto(e.target.value === 'auto')}>
+      <option value="wait">Wait for my approval, then post</option><option value="auto">Post automatically on schedule</option></select>
+      <button type="button" className="button small" onClick={() => setEdit(!edit)}><Settings size={14} /> {edit ? 'Close' : 'Change settings'}</button>
+      <button type="button" className="button small danger-quiet" onClick={remove}><Trash2 size={14} /> Delete series</button></div></div>
+}
+
+function SeriesEdit({ s, onDone }: { s: AnyRecord; onDone: (msg?: string) => void }) {
+  const [f, setF] = useState({ theme: s.theme || '', keepGoing: !s.count, count: s.count || Math.max(10, s.made + 5), autoTitle: s.autoTitle, titleTemplate: s.titleTemplate,
+    autoDescription: s.autoDescription, description: s.description, autoThumbnail: s.autoThumbnail })
+  const [cover, setCover] = useState<File | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }))
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try {
+      const coverUploadId = cover ? await uploadImage(cover) : undefined
+      const { keepGoing, count, ...rest } = f
+      await api(`/api/series/${s.id}`, { method: 'PATCH', body: { ...rest, ...(keepGoing ? { keepGoing: true } : { count }), coverUploadId } })
+      onDone('Series settings saved. They apply to the videos made from now on.')
+    } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
+  }
+  return <form className="form-stack series-edit" onSubmit={save}>
+    <label>What the series is about<textarea rows={2} value={f.theme} minLength={3} maxLength={500} onChange={(e) => set('theme', e.target.value)} required /></label>
+    <SeriesLength keepGoing={f.keepGoing} count={f.count} min={Math.max(1, s.made)} onChange={(k, c) => setF((x) => ({ ...x, keepGoing: k, count: c }))} />
+    <SeriesMetaFields f={f} set={set} cover={cover} setCover={setCover} hasCover={!!s.coverUrl} coverUrl={s.coverUrl} />
+    {err && <div className="error-box">{err}</div>}
+    <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />} Save settings</button></form>
+}
+
+function SeriesLength({ keepGoing, count, min = 1, onChange }: { keepGoing: boolean; count: number; min?: number; onChange: (keepGoing: boolean, count: number) => void }) {
+  return <div className="field"><span>How many videos</span><div className="seg-choice">
+    <label className="check-line"><input type="radio" checked={!keepGoing} onChange={() => onChange(false, count)} /> A set number
+      <input type="number" className="count-input" min={min} max={1000} value={count} disabled={keepGoing} aria-label="Number of videos" onChange={(e) => onChange(false, Number(e.target.value))} /></label>
+    <label className="check-line"><input type="radio" checked={keepGoing} onChange={() => onChange(true, count)} /> Keep going until I stop it</label></div></div>
+}
+
+function SeriesMetaFields({ f, set, cover, setCover, hasCover, coverUrl }: { f: AnyRecord; set: (k: string, v: unknown) => void; cover: File | null; setCover: (f: File | null) => void; hasCover?: boolean; coverUrl?: string }) {
+  return <div className="field"><span>For each video</span>
+    <label className="check-line"><input type="checkbox" checked={f.autoTitle} onChange={(e) => set('autoTitle', e.target.checked)} /> Write the title for me</label>
+    {!f.autoTitle && <label className="sub-field">Title pattern<input value={f.titleTemplate} maxLength={100} onChange={(e) => set('titleTemplate', e.target.value)} required />
+      <span className="hint">{'{series}'} is the series name, {'{n}'} the episode number and {'{topic}'} the episode’s topic.</span></label>}
+    <label className="check-line"><input type="checkbox" checked={f.autoDescription} onChange={(e) => set('autoDescription', e.target.checked)} /> Write the description for me <span className="optional">with chapters and sources</span></label>
+    {!f.autoDescription && <label className="sub-field">Description<textarea rows={4} maxLength={4500} value={f.description} onChange={(e) => set('description', e.target.value)} required
+      placeholder={'Episode {n} of {series}: {topic}\n\nSubscribe for a new episode every week.'} /><span className="hint">Used for every video. {'{series}'}, {'{n}'} and {'{topic}'} work here too.</span></label>}
+    <label className="check-line"><input type="checkbox" checked={f.autoThumbnail} onChange={(e) => set('autoThumbnail', e.target.checked)} /> Make the cover photo for me</label>
+    {!f.autoThumbnail && <div className="sub-field">{coverUrl && !cover && <img src={coverUrl} alt="Current cover" className="series-cover" />}
+      <label>{hasCover ? 'Replace the cover image' : 'Cover image'} <span className="optional">16:9, used for every video</span>
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setCover(e.target.files?.[0] || null)} required={!hasCover} /></label>
+      {cover && <span className="hint">{cover.name}</span>}<span className="hint">You can still change the cover of any single video on its page.</span></div>}</div>
+}
+
+function NewSeries({ channels, warning, defaultTitle, onSaved }: { channels: AnyRecord[]; warning: string; defaultTitle: string; onSaved: (msg: string) => void }) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const blank = { channelId: '', name: '', theme: '', keepGoing: false, count: 10, often: 'day1' as Often, times: DEFAULT_TIMES, days: ['MON'], timezone: tz,
+    autoPublish: false, autoTitle: true, titleTemplate: defaultTitle, autoDescription: true, description: '', autoThumbnail: true, start: true }
+  const [f, setF] = useState(blank), [cover, setCover] = useState<File | null>(null)
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }))
+  const perDay = f.often === 'day2' ? 2 : f.often === 'day3' ? 3 : 1
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (f.autoPublish && !confirm(warning)) return
+    setBusy(true)
+    try {
+      const coverUploadId = !f.autoThumbnail && cover ? await uploadImage(cover) : undefined
+      await api('/api/series', { body: { channelId: f.channelId, name: f.name, theme: f.theme, count: f.keepGoing ? null : f.count,
+        schedule: seriesSchedule(f.often, f.times, f.days, f.timezone), autoPublish: f.autoPublish, acknowledgeAutoPublish: f.autoPublish,
+        autoTitle: f.autoTitle, titleTemplate: f.titleTemplate, autoDescription: f.autoDescription, description: f.description, autoThumbnail: f.autoThumbnail,
+        coverUploadId, start: f.start } })
+      setF({ ...blank, channelId: f.channelId }); setCover(null)
+      onSaved(f.start ? `“${f.name}” is running. The first video is made ahead of its first post.` : `“${f.name}” is saved. Switch it on when you are ready.`)
+    } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
+  }
+  if (!channels.length) return <div className="panel"><h2>New series</h2><Empty icon={<Youtube size={22} />} title="Connect a channel first"><p>A series posts to a connected YouTube channel.</p><Link to="/app/channels" className="button primary">Connect a channel</Link></Empty></div>
+  return <form className="panel form-stack" onSubmit={save}><h2>New series</h2>
+    <label>What is the series about?<textarea rows={3} value={f.theme} minLength={3} maxLength={500} placeholder="How ancient civilisations built their greatest wonders" onChange={(e) => set('theme', e.target.value)} required />
+      <span className="hint">FaceFree plans each episode from this, so every video is new and follows on from the last.</span></label>
+    <div className="form-two"><label>Series name<input value={f.name} minLength={2} maxLength={120} placeholder="Ancient engineering" onChange={(e) => set('name', e.target.value)} required /></label>
+      <label>Channel<select value={f.channelId} onChange={(e) => set('channelId', e.target.value)} required><option value="">Choose a channel</option>{channels.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label></div>
+    <SeriesLength keepGoing={f.keepGoing} count={f.count} onChange={(k, c) => setF((x) => ({ ...x, keepGoing: k, count: c }))} />
+    <label>How often to post<select value={f.often} onChange={(e) => set('often', e.target.value)}>{OFTEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    {(f.often === 'week' || f.often === 'days') && <div className="field"><span>{f.often === 'week' ? 'Day' : 'Days'}</span><div className="day-row">{DAYS.map((d) => <button type="button" key={d} className={f.days.includes(d) ? 'on' : ''} aria-pressed={f.days.includes(d)}
+      onClick={() => set('days', f.often === 'week' ? [d] : f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d])}>{dayName(d)}</button>)}</div></div>}
+    <div className="form-two"><div className="field"><span>{perDay === 1 ? 'Time' : 'Times'}</span><div className="time-row">{f.times.slice(0, perDay).map((t, i) => <input key={i} type="time" value={t} aria-label={`Posting time ${i + 1}`} required
+      onChange={(e) => set('times', f.times.map((x, j) => (j === i ? e.target.value : x)))} />)}</div></div>
+      <label>Timezone<input list="series-tz" value={f.timezone} onChange={(e) => set('timezone', e.target.value)} required /><datalist id="series-tz">{zones().map((z) => <option key={z} value={z} />)}</datalist></label></div>
+    <SeriesMetaFields f={f} set={set} cover={cover} setCover={setCover} />
+    <label>When a video is ready<select value={f.autoPublish ? 'auto' : 'wait'} onChange={(e) => set('autoPublish', e.target.value === 'auto')}>
+      <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select></label>
+    {f.autoPublish && <div className="warn-box">{warning}</div>}
+    <label className="check-line"><input type="checkbox" checked={f.start} onChange={(e) => set('start', e.target.checked)} /> Start right away</label>
+    <span className="hint">Each video uses one video credit. If you run out of credits a post is skipped and you get an email. You can stop the series at any time.</span>
+    <button className="button primary" disabled={busy || ((f.often === 'days' || f.often === 'week') && !f.days.length)}>{busy ? <LoaderCircle className="spin" size={15} /> : <Layers size={15} />} {f.start ? 'Start series' : 'Save series'}</button>{err && <div className="error-box">{err}</div>}</form>
 }
 
 // ---------------------------------------------------------------- analytics

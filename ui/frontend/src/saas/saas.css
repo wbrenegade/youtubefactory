@@ -364,6 +364,14 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .when-chip{font-size:13px;font-weight:600;background:var(--ink-2);border:1px solid var(--line);border-radius:99px;padding:5px 12px;color:var(--text-2)}
 .sub-label{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
 .day-row{display:flex;gap:6px;flex-wrap:wrap}
+.series-theme{margin:0;color:var(--text-2);font-size:14px;line-height:1.5}
+.series-progress{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--text-2)}.series-progress .meter{flex:1;max-width:260px}
+.seg-choice{display:flex;flex-direction:column;gap:10px}.seg-choice .check-line{align-items:center}
+.count-input{width:90px!important;margin-left:6px;padding:6px 10px!important}
+.time-row{display:flex;gap:8px;flex-wrap:wrap}.time-row input{flex:1;min-width:110px}
+.sub-field{display:flex;flex-direction:column;gap:6px;margin:0 0 6px 26px}
+.series-cover{width:220px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.series-edit{border-top:1px solid var(--line);padding-top:14px}
 .day-row button{height:38px;min-width:50px;border:1px solid var(--line-2);background:var(--ink-2);color:var(--text-2);border-radius:10px;cursor:pointer;font-weight:600}
 .day-row button.on{background:#123058;border-color:var(--cyan);color:#fff}
 .advanced summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--text-2)}

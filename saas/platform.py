@@ -38,6 +38,7 @@ class Platform:
     email_provider: Any = None          # None: built from settings (saas/email.py); tests inject a fake transport
     image_transport: Any = None         # None: real OpenAI image requests (characters); tests inject a fake transport
     cartoon_engine_factory: Callable[[], Any] | None = None   # None: the real Cartoon Studio engine (saas/cartoons.py); tests inject a fake
+    episode_planner: Any = None         # None: the metered model plans series episodes (saas/series.py); tests inject a fake
 
     def __post_init__(self) -> None:
         from .quota import MeteredGoogle
@@ -81,7 +82,8 @@ def audit(s: Session, action: str, *, actor: str | None = None, workspace_id: st
 
 NOTIFICATION_KINDS = {"video_ready": "Video ready", "needs_review": "Needs your review", "upload_complete": "Upload complete",
                       "scheduled_publish": "Scheduled publish", "automation_stopped": "Automation stopped", "billing_problem": "Billing problem",
-                      "youtube_disconnected": "YouTube disconnected", "bonus_videos": "Extra videos"}
+                      "youtube_disconnected": "YouTube disconnected", "bonus_videos": "Extra videos",
+                      "series_finished": "Series finished"}
 
 
 def notify(s: Session, workspace_id: str, kind: str, title: str, body: str = "", link: str | None = None, dedupe_key: str | None = None) -> bool:

@@ -195,6 +195,8 @@ class Topic(Base):
     created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
     character_id: Mapped[str | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"))   # revision 0004 (Pro)
     clip_model: Mapped[str | None] = mapped_column(String(16))   # revision 0005: AI video clips "kling" | "seedance" | "none"; NULL = the default model
+    series_id: Mapped[str | None] = mapped_column(String(36), index=True)   # revision 0012: the series (automation profile) this episode belongs to
+    episode: Mapped[int | None] = mapped_column(Integer)                    # revision 0012: episode number within its series
 
 
 class Character(Base):
@@ -308,6 +310,7 @@ class AutomationProfile(Base):
     publishing: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     status_reason: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    series: Mapped[dict[str, Any] | None] = mapped_column(JSON)   # revision 0012: series settings (saas/series.py); NULL = a plain schedule
 
 
 class AutomationSlot(Base):

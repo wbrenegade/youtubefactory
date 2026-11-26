@@ -29,10 +29,10 @@ def _parse(ts: str) -> datetime:
 
 def upcoming(p: AutomationProfile, now: datetime, n: int = 3) -> list[str]:
     """The next n publish times (UTC ISO) for display."""
-    from ui.backend.automation import compute_upcoming_slots
+    from .series import compute_slots
 
     try:
-        return [spec["scheduled_publish_utc"] for spec in compute_upcoming_slots(profile_dict(p), now_utc=now, max_slots=n)]
+        return [spec["scheduled_publish_utc"] for spec in compute_slots(profile_dict(p), now_utc=now, max_slots=n)]
     except Exception:  # noqa: BLE001 - display only
         return []
 
@@ -47,7 +47,11 @@ def _next_topic(s: Session, p: AutomationProfile, channel: Channel) -> Topic | N
     MIXED: the queue first, then discovery. AUTO_DISCOVERY: discovery first, then the queue."""
     from .discovery import discover_topic
 
-    q = select(Topic).where(Topic.workspace_id == p.workspace_id, Topic.status == "ready")
+    from . import series as SR
+
+    if SR.is_series(p):
+        return SR.next_topic(s, p, channel)
+    q = select(Topic).where(Topic.workspace_id == p.workspace_id, Topic.status == "ready", Topic.series_id.is_(None))   # episodes stay in their series
     if channel.domain_profile:
         q = q.where(Topic.domain == channel.domain_profile)
     queued = lambda: s.scalar(q.order_by(Topic.created_at).limit(1))  # noqa: E731
@@ -74,8 +78,7 @@ def paused(platform: Platform) -> bool:
 
 
 def tick(platform: Platform, *, scheduler_id: str | None = None) -> dict[str, int]:
-    from ui.backend.automation import compute_upcoming_slots
-
+    from . import series as SR
     from .jobs import enqueue_generation
 
     now = platform.now()
@@ -97,16 +100,26 @@ def tick(platform: Platform, *, scheduler_id: str | None = None) -> dict[str, in
                 continue
             buffer = max(0, min(int(p.ready_buffer or 0), 3))
             ahead = 0
-            for spec in compute_upcoming_slots(profile_dict(p), now_utc=now - timedelta(hours=int((p.schedule or {}).get("production_lead_hours", 24)) + 1),
-                                               max_slots=6 + buffer):
+            per_day = len((p.schedule or {}).get("publish_times") or [None])
+            left = SR.remaining(s, p) if SR.is_series(p) else None
+            begun = SR.started_at(p) if SR.is_series(p) else None
+            if left is not None and left <= 0:
+                SR.finish(s, platform, p)
+                continue
+            for spec in SR.compute_slots(profile_dict(p), now_utc=now - timedelta(hours=int((p.schedule or {}).get("production_lead_hours", 24)) + 1),
+                                         max_slots=6 * per_day + buffer):
                 prod_at, pub_at = _parse(spec["production_start_utc"]), _parse(spec["scheduled_publish_utc"])
                 if prod_at > now:
                     if ahead >= buffer:   # ready buffer: the next N future slots are produced early so they are ready in advance
                         continue
                     ahead += 1
+                if begun is not None and pub_at <= begun:
+                    continue   # a series never reports posts from before it was switched on as missed
                 key = f"{p.id}:{spec['scheduled_publish_utc']}"
                 if s.scalar(select(AutomationSlot.id).where(AutomationSlot.slot_key == key)):
                     continue
+                if left is not None and left <= 0:
+                    break   # the series has all its videos (the last ones may still be being made)
                 slot = AutomationSlot(workspace_id=p.workspace_id, profile_id=p.id, slot_key=key, publish_at=pub_at, production_at=prod_at)
                 reason = None
                 if pub_at <= now:
@@ -131,12 +144,13 @@ def tick(platform: Platform, *, scheduler_id: str | None = None) -> dict[str, in
                     except IntegrityError:
                         continue
                     p.status_reason = reason
-                    if notify(s, p.workspace_id, "automation_stopped", "Automation skipped a video", f"{p.name}: {reason}", link="/app/automation",
-                              dedupe_key=f"autoskip:{key}"):
+                    page = "/app/series" if SR.is_series(p) else "/app/automation"
+                    if notify(s, p.workspace_id, "automation_stopped", "A series skipped a video" if SR.is_series(p) else "Automation skipped a video",
+                              f"{p.name}: {reason}", link=page, dedupe_key=f"autoskip:{key}"):
                         from . import email as EM
 
                         EM.send_automation_failure(s, platform, p.workspace_id, name=p.name, reason=reason,
-                                                   link=f"{platform.settings.public_base_url}/app/automation")
+                                                   link=f"{platform.settings.public_base_url}{page}")
                     skipped += 1
                     continue
                 try:
@@ -152,6 +166,8 @@ def tick(platform: Platform, *, scheduler_id: str | None = None) -> dict[str, in
                                              source="automation", automation_profile_id=p.id)
                     slot.job_id = job.id
                     created += 1
+                    if left is not None:
+                        left -= 1
                     audit(s, "automation.slot_enqueued", workspace_id=p.workspace_id, target_type="job", target_id=job.id, details={"slot": key})
                 except Exception as exc:  # noqa: BLE001 - HTTPException from entitlement checks
                     slot.status, slot.reason = "skipped", str(getattr(exc, "detail", exc))[:300]

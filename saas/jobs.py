@@ -605,8 +605,14 @@ class Worker:
                 _finish(s, p, job, "CANCELED", why)
                 BL.release_credit(s, p, job, "pre-run check failed")
                 return
-        run = JobRun(p, job_id, attempt_id, self.worker_id)
+            kind = job.kind
         try:
+            from . import series as SR
+
+            plan_usd = SR.plan_episode(p, job_id) if kind == "generate" else None   # a series episode gets its topic first
+            run = JobRun(p, job_id, attempt_id, self.worker_id)
+            if plan_usd is not None:
+                run.record_cost("series_plan", plan_usd)
             out = (engine or p.engine_factory()).run(run)
             with p.db.session() as s:
                 job = run._job(s)
@@ -629,6 +635,10 @@ class Worker:
                 v.duration_seconds, v.status = out.duration_seconds, "ready"
                 if out.title:
                     v.title = out.title[:240]
+                if job.source == "automation":
+                    from . import series as SR
+
+                    SR.apply_overrides(s, p, job, v)   # the customer's own title pattern / description / cover for series episodes
                 costs = {**run.costs, **(out.costs or {})}
                 job.cost_estimate = {**(job.cost_estimate or {}), "meta": run.meta, "costs": costs,
                                      "total_usd": None if any(c is None for c in costs.values()) or not costs else round(sum(costs.values()), 4)}
