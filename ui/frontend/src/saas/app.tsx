@@ -174,7 +174,7 @@ export function CustomerApp() {
       <nav className="nav-group">{link('/app', 'Studio', Wand2)}{link('/app/videos', 'Videos', Film, toReview ? <span className="nav-count" title={`${toReview} to review`}>{toReview}</span> : null)}
         {link('/app/topics', 'Topics', Lightbulb)}{link('/app/characters', 'Characters', Smile, usage && !usage.features?.ai_characters ? <span className="tag">Pro</span> : null)}
         {cartoonsOn && link('/app/cartoons', 'Cartoons', Clapperboard, usage && !(usage.addons || []).some((a: AnyRecord) => a.key === 'cartoons' && a.active) ? <span className="tag">Add-on</span> : null)}</nav>
-      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/series', 'Series', Layers)}{link('/app/automation', 'Schedules', CalendarClock)}{analyticsOn && link('/app/analytics', 'Analytics', BarChart3)}</nav>}
+      {yt && <nav className="nav-group"><span className="nav-label">YouTube</span>{link('/app/channels', 'Channels', Youtube)}{link('/app/series', 'Series', Layers, usage && !usage.features?.automation_enabled ? <span className="tag">Creator</span> : null)}{link('/app/automation', 'Schedules', CalendarClock)}{analyticsOn && link('/app/analytics', 'Analytics', BarChart3)}</nav>}
       <div className="side-foot">
         {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left{usage.bonusVideos ? ` +${usage.bonusVideos}` : ''}</span></div>
           <div className="meter" role="meter" aria-label="Videos left this month" aria-valuemin={0} aria-valuemax={usage.videoCreditsTotal} aria-valuenow={usage.videoCreditsRemaining}><i style={{ width: `${usage.videoCreditsTotal ? (usage.videoCreditsRemaining / usage.videoCreditsTotal) * 100 : 0}%` }} /></div>
@@ -856,7 +856,7 @@ function SeriesPage() {
   const names: Record<string, string> = Object.fromEntries((channels.data || []).map((c) => [c.id, c.title]))
   const allowed = d.data?.allowed, list: AnyRecord[] = d.data?.series || []
   return <div className="page-stack"><PageHead title="Series" sub="Pick a topic and FaceFree plans and makes a whole series of videos on it, then posts them to your channel on your schedule." />
-    {allowed && !allowed.ok && !list.length && <div className="upsell"><span className="empty-icon"><Layers size={24} /></span><div><h2>Series aren’t on your plan</h2><p>{allowed.reason}</p></div><Link to="/app/settings" className="button primary">See plans</Link></div>}
+    {allowed && !allowed.ok && !list.length && <div className="upsell"><span className="empty-icon"><Layers size={24} /></span><div><h2>Series come with Creator and Pro</h2><p>{allowed.code === 'PLAN' ? 'Upgrade to Creator or Pro to have FaceFree plan, make and post a whole series of videos for you on a schedule.' : allowed.reason}</p></div><Link to="/app/settings" className="button primary">See plans</Link></div>}
     {msg && <div className="info-box">{msg}</div>}
     {!d.data && <Loading error={d.error} />}
     <div className="grid-side"><div className="page-stack">

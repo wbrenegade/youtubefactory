@@ -93,6 +93,15 @@ class SeriesTests(unittest.TestCase):
             body["name"] = "Series"
             self.assertEqual(self.c.post("/api/series", json=body).status_code, code, extra)
 
+    def test_only_creator_and_pro_can_make_a_series(self) -> None:
+        for plan, code in (("free_trial", 403), ("starter", 403), ("creator", 201), ("pro", 201)):
+            self.env.set_plan(self.ws, plan)
+            r = self.c.post("/api/series", json={"channelId": self.ch, "name": f"Series {plan}", "theme": "Volcanoes"})
+            self.assertEqual(r.status_code, code, plan)
+        self.env.set_plan(self.ws, "starter")
+        allowed = self.c.get("/api/series").json()["allowed"]
+        self.assertEqual((allowed["ok"], allowed["code"]), (False, "PLAN"))
+
     def test_series_is_listed_apart_from_schedules(self) -> None:
         s = self.create(start=False)
         self.assertFalse(s["enabled"])
