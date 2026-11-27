@@ -106,15 +106,27 @@ def develop(show: dict[str, Any], *, redesign: bool = False) -> tuple[dict[str, 
     return show, note
 
 
-def write_episode(show: dict[str, Any], episode: dict[str, Any], previous: tuple[str, ...] = ()) -> dict[str, Any]:
-    """dict(title, summary, music, lines, note). The episode dict needs id, description, optional title/scenes_text/length."""
+def _previous(items: Any) -> list[dict[str, str]]:
+    """Earlier episodes as dict(title, summary) for the showrunner; a bare summary string is accepted too."""
+    out = []
+    for p in items or ():
+        if isinstance(p, str):
+            p = {'summary': p}
+        if isinstance(p, dict) and _text(p.get('summary'), 600):
+            out.append({'title': _text(p.get('title'), 100) or 'Earlier episode', 'summary': _text(p.get('summary'), 600)})
+    return out
+
+
+def write_episode(show: dict[str, Any], episode: dict[str, Any], previous: tuple[Any, ...] = ()) -> dict[str, Any]:
+    """dict(title, summary, music, lines, note). The episode dict needs id, description, optional title/scenes_text/length.
+    previous: earlier episodes of the show as dict(title, summary) (or bare summary strings), oldest first."""
     ep = {'id': _text(episode.get('id'), 40) or 'episode', 'description': _text(episode.get('description'), 2000),
           'title': _text(episode.get('title'), 100), 'scenes_text': _text(episode.get('scenes_text'), 4000),
           'length': episode.get('length') if episode.get('length') in LENGTHS else 'standard'}
     ep['auto_title'] = not ep['title']
     if len(ep['description']) < 4:
         raise ValueError('Describe the episode in 4-2000 characters')
-    return showrunner.write_episode(show, ep, list(previous)[-6:], seed_extra=ep['id'])
+    return showrunner.write_episode(show, ep, _previous(previous)[-6:], seed_extra=ep['id'])
 
 
 def build_project(show: dict[str, Any], script: dict[str, Any]) -> dict[str, Any]:

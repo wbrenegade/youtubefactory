@@ -437,6 +437,23 @@ class CartoonEngineTests(CartoonEnv):
             self.assertEqual(row.cost_breakdown, {"cartoon_script": 0.07})
             self.assertEqual(BL.cartoon_spend(s, self.env.platform, self.ws, None), 0.07)
 
+    def test_second_episode_with_the_model_writer_sees_earlier_episodes(self) -> None:
+        # Production 2026-11-26: episode 2 of a show crashed ('str' object has no attribute 'get') because the earlier episodes
+        # reached the model writer as bare summary strings. The offline writer never reads them, so only a model backend shows it.
+        sid = self.show()
+        self.episode(sid, "ep-one", length="short")
+        self.assertEqual(self.run_job()["state"], "READY")
+        first = self.c.get(f"/api/cartoons/shows/{sid}").json()["episodes"][0]
+        prompts: list[str] = []
+
+        def backend(system: str, prompt: str, max_tokens: int) -> str:
+            prompts.append(prompt)
+            return "{}"
+        self.episode(sid, "ep-two", length="short")
+        done = self.run_job(backend)
+        self.assertEqual(done["state"], "READY", done)
+        self.assertTrue(any(first["summary"][:40] in p for p in prompts), "the model should be told what happened before")
+
     def test_a_retry_after_a_render_failure_does_not_write_the_script_again(self) -> None:
         from saas.jobs import InfrastructureError
 

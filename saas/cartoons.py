@@ -199,8 +199,9 @@ class CartoonEngine:
             show = s.get(CartoonShow, ep.show_id) if ep is not None else None
             if ep is None or show is None or ep.workspace_id != run.workspace_id or show.workspace_id != run.workspace_id:
                 raise PermissionError("cartoon episode not found for this workspace")
-            previous = [x for x in s.scalars(select(CartoonEpisode.summary).where(CartoonEpisode.show_id == show.id, CartoonEpisode.id != ep.id,
-                                                                                  CartoonEpisode.summary.is_not(None)).order_by(CartoonEpisode.created_at)) if x]
+            rows = s.execute(select(CartoonEpisode.title, CartoonEpisode.summary).where(
+                CartoonEpisode.show_id == show.id, CartoonEpisode.id != ep.id, CartoonEpisode.summary.is_not(None)).order_by(CartoonEpisode.created_at))
+            previous = [{"title": t or "Earlier episode", "summary": x} for t, x in rows if x]
             episode = {"id": ep.id, "description": ep.description, "title": ep.title or "", "scenes_text": ep.scenes_text or "", "length": ep.length}
             return dict(show.bible or {}), episode, previous
 
