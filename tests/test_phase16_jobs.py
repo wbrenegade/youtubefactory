@@ -4,6 +4,7 @@ factory adapter driven by a FAKE pipeline (no OpenAI, no FFmpeg, no network)."""
 from __future__ import annotations
 
 import json
+from typing import Any
 import unittest
 from datetime import timedelta
 from pathlib import Path
@@ -382,6 +383,64 @@ class FactoryEngineTests(unittest.TestCase):
         self.assertEqual((row.state, calls["repair"], calls["drop"]), ("READY", 1, 1), row.internal_error)
         row, calls = self._run_with_stops([("scripted", "1 blocking flag(s): fix them")] * 3, dropped=1)   # still blocked after both
         self.assertEqual((row.state, calls["drop"]), ("NEEDS_ATTENTION", 1))
+
+    def _run_hidden_fact(self, dropped: int) -> tuple[Any, dict[str, int]]:
+        """The script reaches review with one open possible_hidden_fact flag (job 78ae7c22, 2026-11-28)."""
+        from types import SimpleNamespace
+
+        from scripts.youtube_factory.phase3.project import ApprovalError, Project
+
+        env = SaasEnv()
+        self.addCleanup(env.close)
+        env.platform.engine_factory = lambda: FactoryPipelineEngine(env.platform)
+        c = env.signup("h@example.com", workspace="H")
+        env.set_plan(env.workspace_id(c), "creator")
+        from scripts.youtube_factory.core.pipeline import RunResult
+        from tests.test_phase13_automation import _create_ready_project, _mark_rendered
+
+        calls = {"drop": 0, "check": 0, "kinds": None}
+
+        def fake_run(settings, project, *, allow_paid, progress=print, stages=None, max_steps=20):
+            if not project.path("approval.json").exists():
+                if not project.path("script.json").exists():
+                    _create_ready_project(settings.root, project.slug, state="review")
+                return RunResult(project.slug, "review", "HUMAN GATE", ["script"])
+            _mark_rendered(project)
+            return RunResult(project.slug, "ready_to_upload", "HUMAN GATE: accept", ["render"])
+
+        from ui.backend.automation import evaluate_auto_script_approval as real_gate
+
+        real_allowed = Project.check_render_allowed
+
+        def allowed(project):
+            if not calls["check"]:
+                raise ApprovalError("1 unresolved flag")
+            return real_allowed(project)
+
+        def gate(root, slug, *a, **kw):
+            return real_gate(root, slug, *a, **kw) if calls["check"] else {"approved": False, "reason": "1 warning flag(s) require human review"}
+
+        def fake_drop(settings, project, **kw):
+            calls["drop"] += 1
+            calls["kinds"] = kw.get("kinds")
+            return {"dropped": dropped}
+
+        def fake_check(settings, project):
+            calls["check"] += 1
+
+        hidden = [SimpleNamespace(id="F2", kind="possible_hidden_fact", severity="review", message="m", where="s2")]
+        t = c.post("/api/topics", json={"title": "Why does my hybrid engine hesitate when cold?", "domain": "automotive"}).json()["id"]
+        job = c.post("/api/generate", json={"topicId": t, "requestId": "hidden-req"}).json()
+        with patch("scripts.youtube_factory.core.pipeline.run_pipeline", fake_run),                 patch.object(Project, "check_render_allowed", allowed), patch.object(Project, "unresolved", lambda self: [] if calls["check"] else hidden),                 patch("ui.backend.automation.evaluate_auto_script_approval", gate),                 patch("scripts.youtube_factory.phase3.workflow.drop_blocking_sentences", fake_drop),                 patch("scripts.youtube_factory.phase3.workflow.check_and_storyboard", fake_check):
+            Worker(env.platform, "w").run_once()
+        return job_row(env, job["id"]), calls
+
+    def test_a_possible_hidden_fact_sentence_is_cut_instead_of_stopping(self) -> None:
+        row, calls = self._run_hidden_fact(dropped=1)
+        self.assertEqual((row.state, calls["drop"], calls["check"]), ("READY", 1, 1), row.internal_error)
+        self.assertEqual(calls["kinds"], ("possible_hidden_fact",))
+        row, calls = self._run_hidden_fact(dropped=0)   # the cut was refused (too big): it still stops for review, once
+        self.assertEqual((row.state, calls["drop"], calls["check"]), ("NEEDS_ATTENTION", 1, 0))
 
     def test_research_conflicts_are_excluded_then_research_rechecked(self) -> None:
         stop = ("researching", "coverage gate not met: varies_by_context has 1 unresolved conflicting claim(s)")

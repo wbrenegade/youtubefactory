@@ -834,7 +834,7 @@ class FactoryPipelineEngine:
         from scripts.youtube_factory.phase3.config import load_settings
         from scripts.youtube_factory.phase3.llm import SpendLedger
         from scripts.youtube_factory.phase3.project import Project
-        from scripts.youtube_factory.phase3.workflow import drop_blocking_sentences, repair_blocking_flags
+        from scripts.youtube_factory.phase3.workflow import check_and_storyboard, drop_blocking_sentences, repair_blocking_flags
         from ui.backend.automation import evaluate_auto_script_approval, evaluate_auto_visual_approval
 
         root = self.workspace_root(run.workspace_id, ai_visuals=run.ai_visuals_allowed)
@@ -920,6 +920,16 @@ class FactoryPipelineEngine:
                 except Exception:  # noqa: BLE001
                     waive_advisory_flags(project)
                     gate = evaluate_auto_script_approval(root, slug, policy, events, reviewer="YouTubeFactory Standard Generation", approval_mode="saas_standard")
+                    if not gate.get("approved") and "hidden" not in repaired and any(f.kind in CUT_REVIEW_FLAG_KINDS for f in project.unresolved()):
+                        # 2026-11-28 (job 78ae7c22): customers can't clear review flags, so a sentence that may state an unsourced fact is
+                        # cut once (no model) and the script checked again, instead of the video stopping for a review nobody can do
+                        repaired.add("hidden")
+                        with run.stage("SCRIPTING", paid=False, repeatable=True):
+                            cut = drop_blocking_sentences(settings, project, progress=run.log, kinds=CUT_REVIEW_FLAG_KINDS)
+                            if cut["dropped"]:
+                                check_and_storyboard(settings, project)
+                        if cut["dropped"]:
+                            continue
                     if not gate.get("approved"):
                         raise NeedsAttention("Script needs your review", "The script did not pass every automatic check.", [gate.get("reason", "")])
         else:
@@ -1080,6 +1090,7 @@ def animate_clips(settings: Any, project: Any, clips: Callable[[dict[str, Any]],
 
 # Script notes that never stop Standard Generation: the customer still watches and approves the finished video before download.
 # Blocking flags cannot be waived (Project.resolve refuses), and every other kind (conflicts, safety, hidden facts...) still stops.
+CUT_REVIEW_FLAG_KINDS = ("possible_hidden_fact",)   # review flags whose sentence is cut rather than waived
 ADVISORY_FLAG_KINDS = ("coverage", "repetition", "missing_evidence", "length")   # length: word count outside the target range, a pacing note
 
 

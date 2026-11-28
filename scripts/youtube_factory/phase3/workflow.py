@@ -370,7 +370,7 @@ REPAIR_CORRECTION = ("rewrite this sentence so every fact and every number is st
                      "or remove it if the evidence does not support it")
 
 
-def blocking_findings(flags: list[Any], revised: dict[str, Any]) -> list[dict[str, Any]]:
+def blocking_findings(flags: list[Any], revised: dict[str, Any], kinds: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """Revision findings (multipass pass-4 format) for the sentences that blocking check flags point at. A flag that names no sentence
     of the draft (layout, citation ids...) is left for the checks; numbers in on-screen cards follow the narration."""
     import ast
@@ -378,7 +378,7 @@ def blocking_findings(flags: list[Any], revised: dict[str, Any]) -> list[dict[st
     sentences = [(sec["id"], st["text"]) for sec in revised.get("sections", []) for st in sec.get("sentences", [])]
     found: dict[str, list[str]] = {}
     for f in flags:
-        if f.severity != "block":
+        if f.severity != "block" and f.kind not in kinds:   # `kinds`: review flags the caller also wants cut (e.g. possible_hidden_fact)
             continue
         hits: list[str] = []
         m = FLAG_SENTENCE_RE.search(f.message)
@@ -457,7 +457,7 @@ DROP_MAX_SHARE = 0.25      # never cut more than a quarter of the sentences
 DROP_MIN_WORDS_SHARE = 0.6  # and keep at least 60% of the minimum word target
 
 
-def drop_blocking_sentences(settings: Settings, project: Project, *, progress: Any = print) -> dict[str, Any]:
+def drop_blocking_sentences(settings: Settings, project: Project, *, progress: Any = print, kinds: tuple[str, ...] = ()) -> dict[str, Any]:
     """Last resort for runs with no human (FaceFree), after the paid repair failed or left blockers (2026-11-15): remove every sentence
     a blocking flag points at, with no model, and rebuild script.json from the remaining draft. Removing a sentence can only take a
     statement out, never add an unsupported one. Generic projects only (their cards are deterministic). Refuses when the cut would be
@@ -471,7 +471,7 @@ def drop_blocking_sentences(settings: Settings, project: Project, *, progress: A
     plan, revised, topic_data = project.read("multipass/plan.json"), project.read("multipass/revised.json"), project.read("topic.json") or {}
     if not plan or not revised or not topic_data.get("domain"):
         return {"dropped": 0, "reason": "no generic multipass draft"}
-    findings = blocking_findings(project.flags(), revised)
+    findings = blocking_findings(project.flags(), revised, kinds)
     bad = {f["sentence"].strip() for f in findings}
     if not bad:
         return {"dropped": 0, "reason": "no blocking flag points at a sentence"}
