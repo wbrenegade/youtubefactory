@@ -18,6 +18,10 @@ def attribution_record(a: dict[str, Any]) -> dict[str, Any]:
 def write_manifest(project: Any, selection: dict[str, Any]) -> dict[str, Any]:
     vdir = visuals_dir(project)
     selected = [dict(s["selected"], scene_id=s["scene_id"]) for s in selection["scenes"] if s.get("selected")]
+    from .shots import load as load_shots
+
+    for sid, row in load_shots(project, selection).items():   # extra shots: every picture shown is credited
+        selected += [dict(a, scene_id=sid) for a in row.get("shots") or []]
     manifest = {"generated_at": now(), "slug": project.slug, "storyboard_sha256": selection.get("storyboard_sha256"),
                 "assets": selected, "attribution": [attribution_record(a) for a in selected if a.get("origin") != "local" or a.get("rights", {}).get("attribution_required")],
                 "ai_generated": [a for a in selected if a.get("origin") == "ai_generated"],

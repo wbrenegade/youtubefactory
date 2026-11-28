@@ -1,0 +1,171 @@
+{
+  "id": "crimson_noir",
+  "label": "Crimson noir (black-cherry, scarlet and peach, punchy full-screen pictures)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      22,
+      8,
+      12
+    ],
+    "BG_BOTTOM": [
+      58,
+      14,
+      22
+    ],
+    "CARD": [
+      62,
+      24,
+      31
+    ],
+    "CARD_EDGE": [
+      124,
+      52,
+      59
+    ],
+    "INK": [
+      248,
+      238,
+      236
+    ],
+    "MUTED": [
+      171,
+      160,
+      160
+    ],
+    "DIM": [
+      112,
+      100,
+      102
+    ],
+    "STEEL": [
+      140,
+      128,
+      128
+    ],
+    "BLUE": [
+      240,
+      66,
+      76
+    ],
+    "CYAN": [
+      255,
+      176,
+      128
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      128,
+      60
+    ],
+    "PANEL": [
+      44,
+      15,
+      21
+    ],
+    "PANEL_ALT": [
+      48,
+      19,
+      25
+    ],
+    "PANEL_ACTIVE": [
+      88,
+      30,
+      37
+    ],
+    "NODE_FILL": [
+      46,
+      17,
+      23
+    ],
+    "ICON_FILL": [
+      24,
+      10,
+      14
+    ],
+    "ICON_INK": [
+      26,
+      12,
+      16
+    ],
+    "ICON_DARK": [
+      19,
+      5,
+      9
+    ],
+    "ICON_BODY": [
+      69,
+      42,
+      47
+    ],
+    "BADGE_INK": [
+      16,
+      2,
+      6
+    ],
+    "HERO_EDGE": [
+      130,
+      52,
+      59
+    ],
+    "SUBHEAD_INK": [
+      210,
+      199,
+      198
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "cut",
+    "motion_scale": 1.35,
+    "stage": "full",
+    "glow": [
+      140,
+      37,
+      46
+    ],
+    "caption_fill": [
+      12,
+      4,
+      6,
+      214
+    ],
+    "grade": {
+      "contrast": 1.12,
+      "warmth": 0.05,
+      "tint": [
+        150,
+        20,
+        34
+      ],
+      "tint_amount": 0.1,
+      "saturation": 1.0
+    }
+  }
+}

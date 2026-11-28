@@ -58,8 +58,56 @@ def _patch(palette: dict[str, tuple[int, ...]]) -> list[tuple[Any, str, Any]]:
     return saved
 
 
+ENV_STYLE = "YTF_THEME_STYLE"   # the theme's picture style (shot transition, motion strength, colour grade), read by visuals/
+NEUTRAL_STYLE: dict[str, Any] = {"transition": "fade", "motion_scale": 1.0,
+                                 "grade": {"contrast": 1.0, "warmth": 0.0, "tint": [0, 0, 0], "tint_amount": 0.0, "saturation": 1.0}}
+_STYLE_CACHE: list[Any] = [None, NEUTRAL_STYLE]
+
+
+def active_style() -> dict[str, Any]:
+    """The active theme's style (NEUTRAL_STYLE when no theme or an older theme without one is active). Cheap: called per frame."""
+    raw = os.environ.get(ENV_STYLE)
+    if raw != _STYLE_CACHE[0]:
+        try:
+            parsed = json.loads(raw) if raw else NEUTRAL_STYLE
+        except ValueError:
+            parsed = NEUTRAL_STYLE
+        _STYLE_CACHE[:] = [raw, {**NEUTRAL_STYLE, **parsed, "grade": {**NEUTRAL_STYLE["grade"], **(parsed.get("grade") or {})}}]
+    return _STYLE_CACHE[1]
+
+
+RECENT_TO_AVOID = 5   # a new video's look differs from the workspace's last few
+
+
+def recent_themes(root: Path, limit: int = RECENT_TO_AVOID) -> list[str]:
+    """Themes of the most recently created projects under root/projects, newest first."""
+    rows = []
+    for p in (root / "projects").glob("*/topic.json"):
+        try:
+            t = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if t.get("theme") and not t.get("fixture"):
+            rows.append((str(t.get("created_at") or ""), p.stat().st_mtime, t["theme"]))
+    rows.sort(reverse=True)
+    return [r[2] for r in rows[:limit]]
+
+
+def rotate_theme(root: Path, seed: str, recent: list[str] | None = None) -> str:
+    """A theme for a new video when the customer did not pick one: never one of the recent looks (while others are left), varied by seed."""
+    import hashlib
+
+    themes = list_themes(root)
+    if not themes:
+        return DEFAULT_THEME
+    avoid = recent_themes(root) if recent is None else recent
+    pool = [t for t in themes if t not in avoid] or [t for t in themes if t != (avoid[0] if avoid else None)] or themes
+    return pool[int(hashlib.sha256(seed.encode()).hexdigest(), 16) % len(pool)]
+
+
 def activate_from_env() -> bool:
-    """Called in each spawned render worker: apply the theme the parent activated (no-op when none is active)."""
+    """Called in each spawned render worker: apply the theme the parent activated (no-op when none is active).
+    The style needs nothing here: active_style() reads the inherited environment directly."""
     raw = os.environ.get(ENV_PALETTE)
     if not raw:
         return False
@@ -69,13 +117,20 @@ def activate_from_env() -> bool:
 
 @contextmanager
 def apply_theme(root: Path, theme_id: str) -> Iterator[dict[str, Any]]:
-    palette = {k: tuple(v) for k, v in load_theme(root, theme_id)["palette"].items()}
+    theme = load_theme(root, theme_id)
+    palette = {k: tuple(v) for k, v in theme["palette"].items()}
     saved = _patch(palette)
     previous_env = os.environ.get(ENV_PALETTE)
+    previous_style = os.environ.get(ENV_STYLE)
     os.environ[ENV_PALETTE] = json.dumps(palette)
+    os.environ[ENV_STYLE] = json.dumps(theme.get("style") or NEUTRAL_STYLE)
     try:
         yield palette
     finally:
+        if previous_style is None:
+            os.environ.pop(ENV_STYLE, None)
+        else:
+            os.environ[ENV_STYLE] = previous_style
         if previous_env is None:
             os.environ.pop(ENV_PALETTE, None)
         else:

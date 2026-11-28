@@ -1,0 +1,171 @@
+{
+  "id": "slate_amber",
+  "label": "Slate amber (slate grey, amber and sand, steady documentary)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      18,
+      20,
+      26
+    ],
+    "BG_BOTTOM": [
+      44,
+      48,
+      58
+    ],
+    "CARD": [
+      54,
+      53,
+      53
+    ],
+    "CARD_EDGE": [
+      122,
+      101,
+      71
+    ],
+    "INK": [
+      240,
+      240,
+      236
+    ],
+    "MUTED": [
+      165,
+      165,
+      165
+    ],
+    "DIM": [
+      107,
+      108,
+      110
+    ],
+    "STEEL": [
+      133,
+      134,
+      135
+    ],
+    "BLUE": [
+      255,
+      178,
+      58
+    ],
+    "CYAN": [
+      218,
+      200,
+      162
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      35,
+      38,
+      46
+    ],
+    "PANEL_ALT": [
+      39,
+      42,
+      50
+    ],
+    "PANEL_ACTIVE": [
+      84,
+      71,
+      53
+    ],
+    "NODE_FILL": [
+      37,
+      40,
+      48
+    ],
+    "ICON_FILL": [
+      20,
+      22,
+      28
+    ],
+    "ICON_INK": [
+      22,
+      24,
+      30
+    ],
+    "ICON_DARK": [
+      15,
+      17,
+      23
+    ],
+    "ICON_BODY": [
+      60,
+      63,
+      69
+    ],
+    "BADGE_INK": [
+      12,
+      14,
+      20
+    ],
+    "HERO_EDGE": [
+      129,
+      105,
+      69
+    ],
+    "SUBHEAD_INK": [
+      202,
+      203,
+      200
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "fade",
+    "motion_scale": 0.95,
+    "stage": "framed",
+    "glow": [
+      139,
+      106,
+      58
+    ],
+    "caption_fill": [
+      9,
+      11,
+      14,
+      214
+    ],
+    "grade": {
+      "contrast": 1.06,
+      "warmth": 0.05,
+      "tint": [
+        80,
+        60,
+        20
+      ],
+      "tint_amount": 0.06,
+      "saturation": 0.92
+    }
+  }
+}

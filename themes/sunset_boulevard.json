@@ -1,0 +1,171 @@
+{
+  "id": "sunset_boulevard",
+  "label": "Sunset boulevard (plum night, orange and pink, warm and lively)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      30,
+      12,
+      40
+    ],
+    "BG_BOTTOM": [
+      78,
+      26,
+      48
+    ],
+    "CARD": [
+      76,
+      36,
+      55
+    ],
+    "CARD_EDGE": [
+      138,
+      78,
+      74
+    ],
+    "INK": [
+      254,
+      242,
+      236
+    ],
+    "MUTED": [
+      178,
+      164,
+      169
+    ],
+    "DIM": [
+      120,
+      104,
+      118
+    ],
+    "STEEL": [
+      146,
+      132,
+      142
+    ],
+    "BLUE": [
+      255,
+      136,
+      64
+    ],
+    "CYAN": [
+      255,
+      100,
+      170
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      58,
+      23,
+      48
+    ],
+    "PANEL_ALT": [
+      62,
+      27,
+      52
+    ],
+    "PANEL_ACTIVE": [
+      102,
+      50,
+      56
+    ],
+    "NODE_FILL": [
+      60,
+      25,
+      50
+    ],
+    "ICON_FILL": [
+      32,
+      14,
+      42
+    ],
+    "ICON_INK": [
+      34,
+      16,
+      44
+    ],
+    "ICON_DARK": [
+      27,
+      9,
+      37
+    ],
+    "ICON_BODY": [
+      82,
+      49,
+      71
+    ],
+    "BADGE_INK": [
+      24,
+      6,
+      34
+    ],
+    "HERO_EDGE": [
+      144,
+      81,
+      73
+    ],
+    "SUBHEAD_INK": [
+      216,
+      203,
+      203
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "cut",
+    "motion_scale": 1.45,
+    "stage": "full",
+    "glow": [
+      158,
+      76,
+      55
+    ],
+    "caption_fill": [
+      16,
+      6,
+      22,
+      214
+    ],
+    "grade": {
+      "contrast": 1.1,
+      "warmth": 0.1,
+      "tint": [
+        170,
+        70,
+        100
+      ],
+      "tint_amount": 0.12,
+      "saturation": 1.05
+    }
+  }
+}

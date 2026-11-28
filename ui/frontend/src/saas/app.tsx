@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Layers, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Layers, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Shuffle, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { Brand, PlanCards, useConfig } from './root'
 
@@ -258,7 +258,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
   const topics = useData<AnyRecord[]>('/api/topics'), channels = useData<AnyRecord[]>(yt ? '/api/channels' : ''), ws = useData<AnyRecord>('/api/workspace')
   const chars = useData<AnyRecord>('/api/characters'), clips = useData<AnyRecord>('/api/clips')
   const [text, setText] = useState(''), [topicId, setTopicId] = useState(params.get('topic') || ''), [domain, setDomain] = useState('general_education'), [channelId, setChannelId] = useState('')
-  const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState('')
+  const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState(''), [style, setStyle] = useState('')
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const ready = (topics.data || []).filter((t) => t.status === 'ready')
   const connected = (channels.data || []).filter((c) => c.status === 'connected')
@@ -273,7 +273,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
     setBusy(true); setMsg(''); setErr('')
     try {
       let id = topicId
-      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null } }); id = t.id; setTopicId(id) }
+      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null } }); id = t.id; setTopicId(id) }
       await api('/api/generate', { body: { topicId: id, channelId: channelId || null, requestId: requestId() } })
       setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes('')
       onStarted?.(); void topics.reload(); void ws.reload()
@@ -292,6 +292,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
       {readyChars.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{readyChars.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
         <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
+      <StylePicker value={style} onChange={setStyle} />
       <label>Notes for the writer <span className="optional">Optional</span><textarea rows={2} value={notes} placeholder="Angle, audience, things to cover or avoid" onChange={(e) => setNotes(e.target.value)} /></label></div></details>}
     {usage && !usage.access?.canGenerate && <div className="warn-box">{usage.access?.reason || 'You can’t make a new video right now.'} <Link className="text-link" to="/app/settings">See plans</Link></div>}
     {err && <div className="error-box" role="alert">{err}</div>}{msg && <div className="ok-box" role="status">{msg}</div>}
@@ -326,18 +327,34 @@ function Notifications() {
     {n.data && !n.data.length && <p className="hint">Nothing new. You’ll see finished videos and anything that needs you here.</p>}</div>
 }
 
+// ---------------------------------------------------------------- video look (themes/*.json)
+function StylePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const styles = useData<AnyRecord>('/api/styles')
+  const list: AnyRecord[] = styles.data?.styles || []
+  const swatch = (c: AnyRecord) => <span className="style-swatch" aria-hidden="true" style={{ background: `linear-gradient(160deg, ${c.background}, ${c.background2 || c.background})` }}><i style={{ background: c.accent }} /><i style={{ background: c.accent2 }} /><i style={{ background: c.text }} /></span>
+  return <fieldset className="style-picker"><legend>Look <span className="optional">Optional</span></legend>
+    <div className="style-grid" role="radiogroup" aria-label="Video look">
+      <button type="button" role="radio" aria-checked={!value} className={`style-option ${!value ? 'on' : ''}`} onClick={() => onChange('')}>
+        <span className="style-swatch auto" aria-hidden="true"><Shuffle size={16} /></span><span className="style-name">Switch it up</span></button>
+      {list.map((x) => <button type="button" role="radio" key={x.id} aria-checked={value === x.id} title={x.description} className={`style-option ${value === x.id ? 'on' : ''}`} onClick={() => onChange(x.id)}>
+        {swatch(x.colors)}<span className="style-name">{x.name}</span></button>)}
+    </div>
+    <span className="hint">{value ? (list.find((x) => x.id === value)?.description || '') : 'Each video gets a different colour scheme and editing style from your last few.'}</span></fieldset>
+}
+
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
-  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [style, setStyle] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const clips = useData<AnyRecord>('/api/clips')
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null } }); setTitle(''); setNotes(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null } }); setTitle(''); setNotes(''); setStyle(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic or question<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
     {ready.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{ready.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
       <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
+    <StylePicker value={style} onChange={setStyle} />
     <label>Notes for the writer <span className="optional">Optional</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save topic</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
 }
 
@@ -352,7 +369,7 @@ function TopicsPage() {
       <div className="panel"><div className="panel-head"><h2>Your topics</h2></div>
         {!topics.data ? <Loading error={topics.error} /> : !topics.data.length ? <Empty icon={<Lightbulb size={22} />} title="No topics yet"><p>Save questions your audience asks. Each one becomes a video.</p></Empty>
           : <div className="list">{topics.data.map((t) => { const [l, tone] = TOPIC_STATUS[t.status] || [t.status, '']
-            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : ''].filter(Boolean).join(', ')
+            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.style ? `${String(t.style).replace(/_/g, ' ')} look` : ''].filter(Boolean).join(', ')
             return <div key={t.id} className="list-row"><span className="lr-main"><span className="lr-title" title={t.title}>{t.title}</span><span className="lr-sub">{extras}</span></span><span className={`pill ${tone}`}>{l}</span>
               {t.status === 'ready' && <><Link className="button small" to={`/app?topic=${t.id}`}><Sparkles size={14} /> Make video</Link><button className="icon-button" aria-label={`Delete ${t.title}`} title="Delete" onClick={() => void del(t.id)}><Trash2 size={16} /></button></>}</div> })}</div>}</div></div></div>
 }

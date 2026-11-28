@@ -20,8 +20,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-MAX_CHECKS_PER_VIDEO = 60     # a video has ~25 scenes; at most 3 candidates are looked at per scene
-MAX_COST_USD = 0.25           # per video, on top of everything else (a low-detail check costs well under a cent)
+MAX_CHECKS_PER_VIDEO = 150    # ~25 scenes: up to 3 looks for the pick, then the extra shots (visuals/shots.py) need a positive look each
+MAX_COST_USD = 0.60           # per video, on top of everything else (a low-detail check costs well under a cent; owner OK 2026-11-27)
 THUMB_PX = 512
 MAX_ERRORS = 3                # consecutive failed calls before the check switches itself off for the rest of the video
 CACHE_NAME = "vision_checks.json"

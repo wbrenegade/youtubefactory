@@ -197,6 +197,7 @@ class Topic(Base):
     clip_model: Mapped[str | None] = mapped_column(String(16))   # revision 0005: AI video clips "kling" | "seedance" | "none"; NULL = the default model
     series_id: Mapped[str | None] = mapped_column(String(36), index=True)   # revision 0012: the series (automation profile) this episode belongs to
     episode: Mapped[int | None] = mapped_column(Integer)                    # revision 0012: episode number within its series
+    style: Mapped[str | None] = mapped_column(String(40))                   # revision 0013: themes/<id> picked by the customer; NULL = rotate looks
 
 
 class Character(Base):

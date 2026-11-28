@@ -1,0 +1,171 @@
+{
+  "id": "neon_magenta",
+  "label": "Neon magenta (ink purple, hot magenta and cyan, high energy)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      18,
+      8,
+      30
+    ],
+    "BG_BOTTOM": [
+      56,
+      12,
+      66
+    ],
+    "CARD": [
+      60,
+      24,
+      67
+    ],
+    "CARD_EDGE": [
+      126,
+      53,
+      119
+    ],
+    "INK": [
+      250,
+      240,
+      252
+    ],
+    "MUTED": [
+      171,
+      161,
+      177
+    ],
+    "DIM": [
+      111,
+      101,
+      119
+    ],
+    "STEEL": [
+      139,
+      129,
+      145
+    ],
+    "BLUE": [
+      255,
+      72,
+      206
+    ],
+    "CYAN": [
+      72,
+      242,
+      255
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      41,
+      14,
+      52
+    ],
+    "PANEL_ALT": [
+      45,
+      18,
+      56
+    ],
+    "PANEL_ACTIVE": [
+      89,
+      30,
+      88
+    ],
+    "NODE_FILL": [
+      43,
+      16,
+      54
+    ],
+    "ICON_FILL": [
+      20,
+      10,
+      32
+    ],
+    "ICON_INK": [
+      22,
+      12,
+      34
+    ],
+    "ICON_DARK": [
+      15,
+      5,
+      27
+    ],
+    "ICON_BODY": [
+      66,
+      41,
+      76
+    ],
+    "BADGE_INK": [
+      12,
+      2,
+      24
+    ],
+    "HERO_EDGE": [
+      133,
+      53,
+      124
+    ],
+    "SUBHEAD_INK": [
+      211,
+      201,
+      214
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "cut",
+    "motion_scale": 1.55,
+    "stage": "full",
+    "glow": [
+      146,
+      39,
+      129
+    ],
+    "caption_fill": [
+      9,
+      4,
+      16,
+      214
+    ],
+    "grade": {
+      "contrast": 1.12,
+      "warmth": -0.03,
+      "tint": [
+        120,
+        0,
+        150
+      ],
+      "tint_amount": 0.12,
+      "saturation": 1.12
+    }
+  }
+}

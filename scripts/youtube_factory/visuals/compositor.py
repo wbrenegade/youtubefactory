@@ -86,11 +86,120 @@ class MediaSource:
                 z, dx, dy = M.window(self.media["hold"], max(0.0, min(1.0, (t - played) / max(0.01, duration - played))))
                 return _cover(self.last, self.w, self.h, (0.5, 0.5), z, dx, dy)
             i = i % len(self.frames) if self.media.get("loop") else min(i, len(self.frames) - 1)
-            return Image.open(self.frames[i]).convert("RGB")
+            img = Image.open(self.frames[i]).convert("RGB")
+            return img if img.size == (self.w, self.h) else img.resize((self.w, self.h), Image.BICUBIC)
         z, dx, dy = M.window(self.move, max(0.0, min(1.0, t / max(0.01, duration))))
         if self.plan["mode"] == "letterbox":
             return _letterbox(self.base, self.bg, self.w, self.h, z)
         return _cover(self.base, self.w, self.h, self.plan["focus"], z, dx, dy)
+
+
+def shot_timeline(shots: list[dict[str, Any]], duration: float, min_shot: float = 3.5) -> list[tuple[float, float]]:
+    """(start, length) per shot across a scene of `duration` s. A clip shot is never longer than its footage (no frozen frame while
+    others wait); the time it leaves goes to the stills. Shots that would get less than `min_shot` are dropped from the end."""
+    n = len(shots)
+    while n > 1 and duration / n < min_shot:
+        n -= 1
+    shots = shots[:n]
+    lengths = [duration / n] * n
+    for _ in range(3):   # cap clips at their own length; spread the rest over the shots that can take it
+        caps = [float(s.get("clip_duration") or 0) if s.get("kind") == "video" and not s.get("loop") and not s.get("hold") else 0.0 for s in shots]
+        spare = sum(max(0.0, lengths[i] - caps[i]) for i in range(n) if caps[i] and lengths[i] > caps[i])
+        if spare <= 1e-6:
+            break
+        lengths = [min(lengths[i], caps[i]) if caps[i] else lengths[i] for i in range(n)]
+        free = [i for i in range(n) if not caps[i] or lengths[i] < caps[i] - 1e-6]
+        if not free:
+            lengths[-1] += spare
+            break
+        for i in free:
+            lengths[i] += spare / len(free)
+    out, t = [], 0.0
+    for length in lengths:
+        out.append((t, length))
+        t += length
+    return out
+
+
+FADE_SECONDS = 0.4
+
+
+class ShotSequence:
+    """Several MediaSources one after another in one scene, with a short crossfade (or a hard cut) between them."""
+
+    def __init__(self, shots: list[dict[str, Any]], duration: float, w: int, h: int, fps: int, frames_root: Path | None, scene_id: str,
+                 transition: str = "fade") -> None:
+        self.timeline = shot_timeline(shots, duration)
+        self.transition = transition
+        self.sources: list[MediaSource] = []
+        for k, ((_start, length), shot) in enumerate(zip(self.timeline, shots)):
+            m = dict(shot, duration=length)
+            if m.get("kind") == "video":
+                root = Path(m.get("frames_root") or frames_root or ".")
+                m["frames_dir"] = str(root / f"{scene_id}_s{k}_{str(m.get('sha256', ''))[:10]}_{length:.2f}_{w}x{h}")
+            self.sources.append(MediaSource(m, w, h, fps))
+
+    def _at(self, k: int, t: float) -> Image.Image:
+        start, length = self.timeline[k]
+        return self.sources[k].frame(max(0.0, min(length, t - start)), length)
+
+    def frame(self, t: float, duration: float) -> Image.Image:
+        k = 0
+        while k + 1 < len(self.timeline) and t >= self.timeline[k + 1][0]:
+            k += 1
+        img = self._at(k, t)
+        if self.transition == "fade" and k + 1 < len(self.timeline):
+            nxt = self.timeline[k + 1][0]
+            if t > nxt - FADE_SECONDS:
+                a = (t - (nxt - FADE_SECONDS)) / FADE_SECONDS
+                img = Image.blend(img.convert("RGB"), self._at(k + 1, nxt).convert("RGB"), max(0.0, min(1.0, a)))
+        return img
+
+
+_LUT: list[Any] = [None, None]
+_OVERLAYS: dict[tuple[int, int, int, int], Image.Image] = {}
+
+
+def full_overlay(w: int, h: int, top: int, bottom: int) -> Image.Image:
+    """Dark gradients behind the top bar/title (above `top`) and the captions (below `bottom`) of a full-frame picture."""
+    key = (w, h, top, bottom)
+    if key not in _OVERLAYS:
+        col = Image.new("L", (1, h), 0)
+        for y in range(h):
+            a = 0.0
+            if y < top + 40:
+                a = 0.78 * (1 - y / (top + 40)) ** 0.8 + 0.12
+            elif y > bottom - 80:
+                a = 0.82 * ((y - (bottom - 80)) / (h - (bottom - 80))) ** 0.9
+            col.putpixel((0, y), int(255 * min(1.0, a)))
+        _OVERLAYS[key] = Image.merge("RGBA", (*[Image.new("L", (w, h), 0)] * 3, col.resize((w, h))))
+    return _OVERLAYS[key]
+
+
+def grade(img: Image.Image) -> Image.Image:
+    """The active theme's colour grade on a picture: contrast, warmth, a colour tint and saturation. Neutral returns img unchanged."""
+    from ..core.themes import active_style
+
+    g = active_style().get("grade") or {}
+    contrast, warmth = float(g.get("contrast", 1.0)), float(g.get("warmth", 0.0))
+    tint, amount, sat = list(g.get("tint") or [0, 0, 0]), float(g.get("tint_amount", 0.0)), float(g.get("saturation", 1.0))
+    if contrast == 1.0 and warmth == 0.0 and amount == 0.0 and sat == 1.0:
+        return img
+    img = img.convert("RGB")
+    key = (contrast, warmth, tuple(tint), amount)
+    if _LUT[0] != key:
+        lut = []
+        for ch, shift in enumerate((1 + warmth * 0.5, 1.0, 1 - warmth * 0.5)):
+            for v in range(256):
+                x = ((v / 255.0 - 0.5) * contrast + 0.5) * shift
+                x = x * (1 - amount) + (tint[ch] / 255.0) * amount
+                lut.append(max(0, min(255, int(round(x * 255)))))
+        _LUT[:] = [key, lut]
+    img = img.point(_LUT[1]) if (contrast, warmth, amount) != (1.0, 0.0, 0.0) else img
+    if sat != 1.0:
+        gray = img.convert("L").convert("RGB")
+        img = Image.blend(gray, img, max(0.0, min(2.0, sat)))
+    return img
 
 
 def clip_frames(src: Path, out_dir: Path, start: float, duration: float, fps: int, w: int, h: int) -> list[Path]:
@@ -117,13 +226,40 @@ def media_runtime_class():
             self.report.stage_text = []  # the original card's stage text is not drawn in a media scene
             self.report.keepouts = []
             media = dict(scene["media"], duration=timing.duration)
+            w, h, fps = int(self.stage_rect.w), int(self.stage_rect.h), int(video_spec.get("fps", 30))
+            from ..core.themes import active_style
+
+            self.full = active_style().get("stage") == "full"   # the picture fills the whole frame behind the title and captions
+            if self.full:
+                from ..renderer_v2 import HEIGHT, WIDTH
+
+                w, h = WIDTH, HEIGHT
+                self._overlay = full_overlay(WIDTH, HEIGHT, int(self.stage_rect.y0), int(self.stage_rect.y1))
+                self._border = Image.new("RGBA", self._border.size, (0, 0, 0, 0))
+                self._clear = Image.new("RGBA", (int(self.stage_rect.w), int(self.stage_rect.h)), (0, 0, 0, 0))
+            if len(media.get("shots") or []) > 1:   # several pictures in this scene (shots.py)
+                from ..core.themes import active_style
+
+                self.media = ShotSequence(media["shots"], timing.duration, w, h, fps, None, str(scene["id"]),
+                                          transition=str(active_style().get("transition") or "fade"))
+                return
             if media.get("kind") == "video":
-                media["frames_dir"] = str(Path(media["frames_root"]) / f"{scene['id']}_{media.get('sha256', '')[:10]}_{timing.duration:.2f}")
-            self.media = MediaSource(media, int(self.stage_rect.w), int(self.stage_rect.h), int(video_spec.get("fps", 30)))
+                media["frames_dir"] = str(Path(media["frames_root"]) / (f"{scene['id']}_{media.get('sha256', '')[:10]}_{timing.duration:.2f}"
+                                                                     + (f"_{w}x{h}" if self.full else "")))   # frames are cut to the size drawn
+            self.media = MediaSource(media, w, h, fps)
 
         def stage_frame(self, t: float) -> Image.Image:
-            out = self.media.frame(max(0.0, min(self.timing.duration, t)), self.timing.duration).convert("RGBA")
+            if self.full:
+                return self._clear   # drawn as the background instead (render below)
+            out = grade(self.media.frame(max(0.0, min(self.timing.duration, t)), self.timing.duration)).convert("RGBA")
             out.putalpha(self._mask)
             return out
+
+        def render(self, t: float, background: Image.Image) -> Image.Image:
+            if not self.full:
+                return super().render(t, background)
+            pic = grade(self.media.frame(max(0.0, min(self.timing.duration, t)), self.timing.duration)).convert("RGBA")
+            pic.alpha_composite(self._overlay)
+            return super().render(t, pic)
 
     return MediaSceneRuntime

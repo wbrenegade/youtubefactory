@@ -1,0 +1,171 @@
+{
+  "id": "arctic_steel",
+  "label": "Arctic steel (blue-grey, ice blue and frost white, cool clean grade)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      14,
+      22,
+      32
+    ],
+    "BG_BOTTOM": [
+      36,
+      52,
+      70
+    ],
+    "CARD": [
+      43,
+      58,
+      73
+    ],
+    "CARD_EDGE": [
+      88,
+      115,
+      136
+    ],
+    "INK": [
+      242,
+      248,
+      252
+    ],
+    "MUTED": [
+      164,
+      171,
+      177
+    ],
+    "DIM": [
+      105,
+      112,
+      120
+    ],
+    "STEEL": [
+      133,
+      140,
+      146
+    ],
+    "BLUE": [
+      156,
+      216,
+      255
+    ],
+    "CYAN": [
+      220,
+      236,
+      246
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      29,
+      41,
+      55
+    ],
+    "PANEL_ALT": [
+      33,
+      45,
+      59
+    ],
+    "PANEL_ACTIVE": [
+      59,
+      81,
+      100
+    ],
+    "NODE_FILL": [
+      31,
+      43,
+      57
+    ],
+    "ICON_FILL": [
+      16,
+      24,
+      34
+    ],
+    "ICON_INK": [
+      18,
+      26,
+      36
+    ],
+    "ICON_DARK": [
+      11,
+      19,
+      29
+    ],
+    "ICON_BODY": [
+      55,
+      66,
+      79
+    ],
+    "BADGE_INK": [
+      8,
+      16,
+      26
+    ],
+    "HERO_EDGE": [
+      92,
+      120,
+      142
+    ],
+    "SUBHEAD_INK": [
+      203,
+      210,
+      215
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "fade",
+    "motion_scale": 1.0,
+    "stage": "framed",
+    "glow": [
+      90,
+      126,
+      153
+    ],
+    "caption_fill": [
+      7,
+      12,
+      17,
+      214
+    ],
+    "grade": {
+      "contrast": 1.08,
+      "warmth": -0.1,
+      "tint": [
+        50,
+        90,
+        140
+      ],
+      "tint_amount": 0.12,
+      "saturation": 0.85
+    }
+  }
+}

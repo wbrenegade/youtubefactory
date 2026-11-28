@@ -1,0 +1,171 @@
+{
+  "id": "monochrome_gold",
+  "label": "Monochrome gold (charcoal, gold and silver, black-and-white pictures, bold cuts)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      14,
+      14,
+      14
+    ],
+    "BG_BOTTOM": [
+      40,
+      38,
+      34
+    ],
+    "CARD": [
+      50,
+      46,
+      37
+    ],
+    "CARD_EDGE": [
+      116,
+      102,
+      61
+    ],
+    "INK": [
+      246,
+      244,
+      236
+    ],
+    "MUTED": [
+      167,
+      166,
+      161
+    ],
+    "DIM": [
+      107,
+      106,
+      103
+    ],
+    "STEEL": [
+      135,
+      134,
+      129
+    ],
+    "BLUE": [
+      244,
+      198,
+      66
+    ],
+    "CYAN": [
+      210,
+      210,
+      210
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      31,
+      30,
+      28
+    ],
+    "PANEL_ALT": [
+      35,
+      34,
+      32
+    ],
+    "PANEL_ACTIVE": [
+      78,
+      68,
+      40
+    ],
+    "NODE_FILL": [
+      33,
+      32,
+      30
+    ],
+    "ICON_FILL": [
+      16,
+      16,
+      16
+    ],
+    "ICON_INK": [
+      18,
+      18,
+      18
+    ],
+    "ICON_DARK": [
+      11,
+      11,
+      11
+    ],
+    "ICON_BODY": [
+      57,
+      56,
+      53
+    ],
+    "BADGE_INK": [
+      8,
+      8,
+      8
+    ],
+    "HERO_EDGE": [
+      123,
+      106,
+      60
+    ],
+    "SUBHEAD_INK": [
+      207,
+      205,
+      198
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "cut",
+    "motion_scale": 1.2,
+    "stage": "full",
+    "glow": [
+      132,
+      110,
+      48
+    ],
+    "caption_fill": [
+      7,
+      7,
+      7,
+      214
+    ],
+    "grade": {
+      "contrast": 1.18,
+      "warmth": 0.02,
+      "tint": [
+        0,
+        0,
+        0
+      ],
+      "tint_amount": 0.0,
+      "saturation": 0.15
+    }
+  }
+}

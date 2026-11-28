@@ -1,0 +1,171 @@
+{
+  "id": "forest_trail",
+  "label": "Forest trail (pine green, leaf green and straw, warm natural grade)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      10,
+      24,
+      14
+    ],
+    "BG_BOTTOM": [
+      24,
+      52,
+      28
+    ],
+    "CARD": [
+      34,
+      58,
+      36
+    ],
+    "CARD_EDGE": [
+      77,
+      114,
+      68
+    ],
+    "INK": [
+      242,
+      246,
+      232
+    ],
+    "MUTED": [
+      163,
+      171,
+      158
+    ],
+    "DIM": [
+      103,
+      113,
+      101
+    ],
+    "STEEL": [
+      131,
+      139,
+      127
+    ],
+    "BLUE": [
+      136,
+      210,
+      96
+    ],
+    "CYAN": [
+      232,
+      206,
+      120
+    ],
+    "GREEN": [
+      170,
+      226,
+      110
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      21,
+      42,
+      25
+    ],
+    "PANEL_ALT": [
+      25,
+      46,
+      29
+    ],
+    "PANEL_ACTIVE": [
+      49,
+      80,
+      44
+    ],
+    "NODE_FILL": [
+      23,
+      44,
+      27
+    ],
+    "ICON_FILL": [
+      12,
+      26,
+      16
+    ],
+    "ICON_INK": [
+      14,
+      28,
+      18
+    ],
+    "ICON_DARK": [
+      7,
+      21,
+      11
+    ],
+    "ICON_BODY": [
+      48,
+      67,
+      50
+    ],
+    "BADGE_INK": [
+      4,
+      18,
+      8
+    ],
+    "HERO_EDGE": [
+      79,
+      118,
+      68
+    ],
+    "SUBHEAD_INK": [
+      203,
+      208,
+      195
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "fade",
+    "motion_scale": 0.9,
+    "stage": "full",
+    "glow": [
+      74,
+      123,
+      59
+    ],
+    "caption_fill": [
+      5,
+      13,
+      7,
+      214
+    ],
+    "grade": {
+      "contrast": 1.03,
+      "warmth": 0.06,
+      "tint": [
+        70,
+        100,
+        30
+      ],
+      "tint_amount": 0.1,
+      "saturation": 1.0
+    }
+  }
+}

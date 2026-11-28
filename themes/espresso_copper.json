@@ -1,0 +1,171 @@
+{
+  "id": "espresso_copper",
+  "label": "Espresso copper (dark coffee, copper and latte, warm film grade)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      26,
+      16,
+      10
+    ],
+    "BG_BOTTOM": [
+      60,
+      36,
+      22
+    ],
+    "CARD": [
+      64,
+      43,
+      29
+    ],
+    "CARD_EDGE": [
+      121,
+      83,
+      57
+    ],
+    "INK": [
+      250,
+      240,
+      228
+    ],
+    "MUTED": [
+      174,
+      164,
+      154
+    ],
+    "DIM": [
+      116,
+      106,
+      97
+    ],
+    "STEEL": [
+      142,
+      132,
+      123
+    ],
+    "BLUE": [
+      222,
+      136,
+      74
+    ],
+    "CYAN": [
+      240,
+      202,
+      152
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      47,
+      30,
+      20
+    ],
+    "PANEL_ALT": [
+      51,
+      34,
+      24
+    ],
+    "PANEL_ACTIVE": [
+      87,
+      56,
+      36
+    ],
+    "NODE_FILL": [
+      49,
+      32,
+      22
+    ],
+    "ICON_FILL": [
+      28,
+      18,
+      12
+    ],
+    "ICON_INK": [
+      30,
+      20,
+      14
+    ],
+    "ICON_DARK": [
+      23,
+      13,
+      7
+    ],
+    "ICON_BODY": [
+      72,
+      55,
+      45
+    ],
+    "BADGE_INK": [
+      20,
+      10,
+      4
+    ],
+    "HERO_EDGE": [
+      126,
+      85,
+      58
+    ],
+    "SUBHEAD_INK": [
+      212,
+      202,
+      191
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "fade",
+    "motion_scale": 0.9,
+    "stage": "full",
+    "glow": [
+      133,
+      81,
+      45
+    ],
+    "caption_fill": [
+      14,
+      8,
+      5,
+      214
+    ],
+    "grade": {
+      "contrast": 1.06,
+      "warmth": 0.12,
+      "tint": [
+        130,
+        80,
+        30
+      ],
+      "tint_amount": 0.12,
+      "saturation": 0.88
+    }
+  }
+}

@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0012_series"   # Series (2026-11-26), after 0011_notifications_cleared
+HEAD = "0013_topic_style"   # Series (2026-11-26), after 0011_notifications_cleared
 
 
 class MigrationChecks:

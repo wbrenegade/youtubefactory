@@ -1,0 +1,171 @@
+{
+  "id": "midnight_lime",
+  "label": "Midnight lime (graphite, electric lime and sky blue, crisp and fast)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      12,
+      14,
+      18
+    ],
+    "BG_BOTTOM": [
+      28,
+      34,
+      30
+    ],
+    "CARD": [
+      40,
+      47,
+      36
+    ],
+    "CARD_EDGE": [
+      94,
+      114,
+      59
+    ],
+    "INK": [
+      242,
+      246,
+      240
+    ],
+    "MUTED": [
+      164,
+      167,
+      165
+    ],
+    "DIM": [
+      104,
+      107,
+      107
+    ],
+    "STEEL": [
+      132,
+      135,
+      133
+    ],
+    "BLUE": [
+      186,
+      244,
+      62
+    ],
+    "CYAN": [
+      96,
+      204,
+      255
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      24,
+      28,
+      28
+    ],
+    "PANEL_ALT": [
+      28,
+      32,
+      32
+    ],
+    "PANEL_ACTIVE": [
+      61,
+      76,
+      40
+    ],
+    "NODE_FILL": [
+      26,
+      30,
+      30
+    ],
+    "ICON_FILL": [
+      14,
+      16,
+      20
+    ],
+    "ICON_INK": [
+      16,
+      18,
+      22
+    ],
+    "ICON_DARK": [
+      9,
+      11,
+      15
+    ],
+    "ICON_BODY": [
+      50,
+      54,
+      54
+    ],
+    "BADGE_INK": [
+      6,
+      8,
+      12
+    ],
+    "HERO_EDGE": [
+      98,
+      121,
+      59
+    ],
+    "SUBHEAD_INK": [
+      203,
+      207,
+      202
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "cut",
+    "motion_scale": 1.5,
+    "stage": "framed",
+    "glow": [
+      99,
+      128,
+      44
+    ],
+    "caption_fill": [
+      6,
+      7,
+      9,
+      214
+    ],
+    "grade": {
+      "contrast": 1.15,
+      "warmth": -0.02,
+      "tint": [
+        40,
+        60,
+        20
+      ],
+      "tint_amount": 0.06,
+      "saturation": 1.08
+    }
+  }
+}

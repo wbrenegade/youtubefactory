@@ -218,6 +218,7 @@ class JobRun:
 
             self.character = character_for_job(platform, s, job.workspace_id, topic.character_id if topic else None) if self.ai_visuals_allowed else None
             self.clip_model = (topic.clip_model if topic else None) or None
+            self.style = (topic.style if topic else None) or None   # NULL: FaceFree picks a look the workspace has not used lately
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -851,7 +852,10 @@ class FactoryPipelineEngine:
                         f"{Project(root, slug).read('topic.json').get('domain')})")
                 slug = None   # e.g. a car-record topic first run with the repair profile: its research can never pass, so begin again
             if not slug:
-                project = new_idea(root, run.topic_title, domain=run.domain, allow_duplicate=f"saas job {run.job_id}")
+                from scripts.youtube_factory.core.themes import rotate_theme
+
+                look = run.style if run.style and (root / "themes" / f"{run.style}.json").is_file() else rotate_theme(root, seed=run.job_id)
+                project = new_idea(root, run.topic_title, domain=run.domain, theme=look, allow_duplicate=f"saas job {run.job_id}")
                 slug = project.slug
                 # customers can't clear script flags: every profile's writer must avoid narration about "the evidence"
                 project.write("topic.json", {**project.read("topic.json"), "no_meta_narration": True})
@@ -1011,6 +1015,7 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
         if gate.get("approved"):
             if clips is not None:
                 animate_clips(settings, project, clips, on_clips, progress, clip_client, on_alert)
+            add_extra_shots(settings, project, checker, progress)
             return {"approved": True, "dropped": dropped}
         selection = vread(vdir / "selection_report.json") or {"scenes": []}
         by_id = {s["scene_id"]: s for s in selection["scenes"]}
@@ -1024,6 +1029,30 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
         vwrite(vdir / "selection_report.json", selection)
         write_manifest(project, selection)
     return give_up(f"visuals not approved ({gate.get('reason', '')})")
+
+
+def add_extra_shots(settings: Any, project: Any, checker: Any, progress: Callable[[str], None]) -> dict[str, Any] | None:
+    """Several pictures per scene, and pictures for scenes that had none (visuals/shots.py). Free stock only; the vision checks it
+    makes share the checker's per-video cap and are recorded like the others. A problem here never stops the video."""
+    from scripts.youtube_factory.visuals.shots import pick
+
+    if checker is None or getattr(checker, "disabled", ""):
+        progress("extra shots skipped: they need the vision check, which is not available for this video")
+        return None
+    before = checker.summary()
+    try:
+        res = pick(settings, project, verify=checker, progress=progress)
+    except Exception as exc:  # noqa: BLE001 - the approved one-picture-per-scene package still renders
+        progress(f"extra shots skipped: {type(exc).__name__}: {exc}")
+        return None
+    if checker is not None and before is not None:
+        after = checker.summary()
+        usd = after["usd_this_run"] - before["usd_this_run"]
+        if usd > 0:
+            from scripts.youtube_factory.core import budget as B
+
+            B.record(project, "visual_vision_check", round(usd, 6), f"{after['calls_this_run'] - before['calls_this_run']} extra-shot check(s)")
+    return res
 
 
 def animate_clips(settings: Any, project: Any, clips: Callable[[dict[str, Any]], dict[str, Any]], on_clips: Callable[[str, int, float], None] | None,

@@ -23,7 +23,8 @@ from .providers import ProviderUnavailable, providers_for
 from .selector import relevance, score
 from .visual_qc import compute
 
-PRESCREEN_PER_SCENE = 3
+PRESCREEN_PER_SCENE = 8   # downloaded and fully scored per scene: the best is the pick, the next good ones become extra shots (shots.py)
+PRESCREEN_ANY_MEDIA = 3   # beyond the first 3, only stills are downloaded (stock clips are large)
 
 
 class CallCapReached(RuntimeError):
@@ -148,7 +149,7 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
         for rank, (_pre_score, key, c, r, pre) in enumerate(rows):  # candidate #1, then #2, then #3 ...
             entry = {"key": key, "provider": c.provider, "title": c.title, "media_type": c.media_type, "source_page_url": c.source_page_url,
                      "license_name": c.license_name, "creator": c.creator, "rights": r, "query": c.query, "prescore": pre}
-            if not pre["rejected"] and rank < PRESCREEN_PER_SCENE:
+            if not pre["rejected"] and rank < PRESCREEN_PER_SCENE and (rank < PRESCREEN_ANY_MEDIA or c.media_type == "image"):
                 prov = next((p for p in provs if p.name == c.provider), None)
                 try:
                     from .downloader import safe_name
@@ -157,7 +158,7 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
                         raise FileNotFoundError("offline: not downloaded yet")
                     info = fetch(prov, c, vdir / "candidates" / sid, max_bytes)
                     final = score(c, r, info, s, policy=policy, trust=_trust(c, policy), used=used, prev_hashes=recent[-2:], history=history)
-                    entry.update(download=info, final=final)
+                    entry.update(download=info, final=final, asset=c.to_json())
                     floor = min_sel
                     if set(final.get("flags", [])) & set(cur_cfg.get("flagged_min_score_flags", [])):
                         floor = max(min_sel, float(cur_cfg.get("flagged_min_score", min_sel)))

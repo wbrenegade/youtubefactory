@@ -1,0 +1,171 @@
+{
+  "id": "ocean_depths",
+  "label": "Ocean depths (deep teal, cyan and aqua, cool picture grade)",
+  "note": "Dark backgrounds only: several scene classes draw dark card fills directly.",
+  "palette": {
+    "BG_TOP": [
+      4,
+      22,
+      34
+    ],
+    "BG_BOTTOM": [
+      6,
+      52,
+      70
+    ],
+    "CARD": [
+      15,
+      57,
+      72
+    ],
+    "CARD_EDGE": [
+      28,
+      109,
+      128
+    ],
+    "INK": [
+      232,
+      248,
+      252
+    ],
+    "MUTED": [
+      154,
+      171,
+      178
+    ],
+    "DIM": [
+      95,
+      112,
+      121
+    ],
+    "STEEL": [
+      123,
+      140,
+      147
+    ],
+    "BLUE": [
+      0,
+      196,
+      226
+    ],
+    "CYAN": [
+      130,
+      236,
+      214
+    ],
+    "GREEN": [
+      72,
+      206,
+      140
+    ],
+    "AMBER": [
+      255,
+      186,
+      72
+    ],
+    "RED": [
+      255,
+      90,
+      100
+    ],
+    "PANEL": [
+      9,
+      41,
+      56
+    ],
+    "PANEL_ALT": [
+      13,
+      45,
+      60
+    ],
+    "PANEL_ACTIVE": [
+      12,
+      77,
+      95
+    ],
+    "NODE_FILL": [
+      11,
+      43,
+      58
+    ],
+    "ICON_FILL": [
+      6,
+      24,
+      36
+    ],
+    "ICON_INK": [
+      8,
+      26,
+      38
+    ],
+    "ICON_DARK": [
+      1,
+      19,
+      31
+    ],
+    "ICON_BODY": [
+      36,
+      66,
+      80
+    ],
+    "BADGE_INK": [
+      0,
+      16,
+      28
+    ],
+    "HERO_EDGE": [
+      25,
+      113,
+      133
+    ],
+    "SUBHEAD_INK": [
+      193,
+      210,
+      215
+    ]
+  },
+  "tokens": {
+    "background": "BG_TOP",
+    "background_alt": "BG_BOTTOM",
+    "panel": "PANEL",
+    "panel_alt": "PANEL_ALT",
+    "card": "CARD",
+    "card_edge": "CARD_EDGE",
+    "text_primary": "INK",
+    "text_secondary": "SUBHEAD_INK",
+    "muted": "MUTED",
+    "accent": "BLUE",
+    "accent_secondary": "CYAN",
+    "warning": "AMBER",
+    "danger": "RED",
+    "positive": "GREEN",
+    "line": "STEEL"
+  },
+  "style": {
+    "transition": "fade",
+    "motion_scale": 1.0,
+    "stage": "framed",
+    "glow": [
+      3,
+      117,
+      140
+    ],
+    "caption_fill": [
+      2,
+      12,
+      18,
+      214
+    ],
+    "grade": {
+      "contrast": 1.05,
+      "warmth": -0.08,
+      "tint": [
+        0,
+        80,
+        120
+      ],
+      "tint_amount": 0.12,
+      "saturation": 1.0
+    }
+  }
+}

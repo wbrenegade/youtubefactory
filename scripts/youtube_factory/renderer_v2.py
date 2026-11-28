@@ -86,7 +86,9 @@ def build_background() -> Image.Image:
     glow_layer = Image.new("L", (WIDTH // 4, HEIGHT // 4), 0)
     ImageDraw.Draw(glow_layer).ellipse((WIDTH // 8 - 260, -120, WIDTH // 8 + 200, 160), fill=60)
     glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(40)).resize((WIDTH, HEIGHT), Image.BICUBIC)
-    tint = Image.new("RGBA", (WIDTH, HEIGHT), (30, 90, 150, 255))
+    from .core.themes import active_style
+
+    tint = Image.new("RGBA", (WIDTH, HEIGHT), tuple(active_style().get("glow") or (30, 90, 150)) + (255,))   # a theme may colour the glow
     img = Image.composite(tint, img, glow_layer.point(lambda v: v // 3))
     vignette = Image.new("L", (WIDTH // 4, HEIGHT // 4), 0)
     ImageDraw.Draw(vignette).rectangle((0, 0, WIDTH // 4, HEIGHT // 4), outline=255, width=60)
@@ -287,6 +289,9 @@ class SceneRuntime:
         self._register_screen("headline", headline, r.offset(x, y), zone, head.fits, 0.2)
 
     def _build_captions(self) -> None:
+        from .core.themes import active_style
+
+        caption_fill = tuple(active_style().get("caption_fill") or (5, 8, 11, 200))   # a theme may tint the caption box
         captions = [c.strip() for c in self.scene["captions"] if c.strip()]
         sentences = self.timing.sentences
         n, m = len(captions), len(sentences)
@@ -306,7 +311,7 @@ class SceneRuntime:
             box_h = int(fitted.height + 36)
             img = Image.new("RGBA", (box_w * 2, box_h * 2), (0, 0, 0, 0))
             d = ImageDraw.Draw(img)
-            d.rounded_rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), radius=28, fill=(5, 8, 11, 200))
+            d.rounded_rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), radius=28, fill=caption_fill)
             d.rounded_rectangle((20, 26, 28, box_h * 2 - 26), radius=4, fill=self.stage.accent + (255,))
             img = img.resize((box_w, box_h), Image.LANCZOS)
             draw_text_lines(ImageDraw.Draw(img), fitted, (50, 16), WHITE, align="center", box_width=fitted.width)

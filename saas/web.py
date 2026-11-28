@@ -347,10 +347,38 @@ def create_app(platform: Platform) -> FastAPI:
         notes: str = Field(default="", max_length=2000)
         characterId: str | None = Field(default=None, max_length=40)
         clipModel: str | None = Field(default=None, max_length=16)
+        style: str | None = Field(default=None, max_length=40)
 
     def topic_json(t: Topic) -> dict[str, Any]:
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
-                "characterId": t.character_id, "clipModel": t.clip_model}
+                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style}
+
+    def video_styles() -> list[dict[str, Any]]:
+        """The looks a customer can pick (themes/*.json): id, name and the colours to preview it with."""
+        out = []
+        for p in sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.json")):
+            d = json.loads(p.read_text(encoding="utf-8"))
+            pal = d.get("palette") or {}
+
+            def hexc(k: str) -> str:
+                return "#%02x%02x%02x" % tuple(pal.get(k) or (0, 0, 0))
+            label = str(d.get("label") or p.stem)
+            out.append({"id": d.get("id") or p.stem, "name": label.split(" (")[0],
+                        "description": label.split(" (", 1)[1].rstrip(")") if " (" in label else "",
+                        "colors": {"background": hexc("BG_TOP"), "background2": hexc("BG_BOTTOM"), "panel": hexc("PANEL"), "accent": hexc("BLUE"), "accent2": hexc("CYAN"), "text": hexc("INK")}})
+        return out
+
+    def checked_style(style: str | None) -> str | None:
+        """None or "" = FaceFree switches looks automatically; otherwise one of video_styles()."""
+        if not style:
+            return None
+        if style not in {x["id"] for x in video_styles()}:
+            raise HTTPException(status_code=422, detail="Choose one of the listed styles.")
+        return style
+
+    @r.get("/styles")
+    def styles(ctx: TenantContext = Depends(ctx_dep)) -> dict[str, Any]:
+        return {"styles": video_styles()}
 
     def clip_models() -> dict[str, Any]:
         from scripts.youtube_factory.visuals.ai_clips import clip_cfg
@@ -386,13 +414,14 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=422, detail="Choose a supported topic profile.")
         title, character_id = " ".join(body.title.split()), owned_character_id(s, ctx, body.characterId)
         clip_model = checked_clip_model(s, ctx, body.clipModel)
+        style = checked_style(body.style)
         same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
-            same.character_id, same.clip_model, same.notes = character_id, clip_model, body.notes.strip() or same.notes
+            same.character_id, same.clip_model, same.notes, same.style = character_id, clip_model, body.notes.strip() or same.notes, style
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id, clip_model=clip_model)
+                  character_id=character_id, clip_model=clip_model, style=style)
         s.add(t)
         s.flush()
         return topic_json(t)
@@ -417,6 +446,17 @@ def create_app(platform: Platform) -> FastAPI:
         if t.status != "ready":
             raise HTTPException(status_code=409, detail="This topic is already in production.")
         t.clip_model = checked_clip_model(s, ctx, body.clipModel)
+        return topic_json(t)
+
+    class TopicStyleIn(BaseModel):
+        style: str | None = Field(default=None, max_length=40)
+
+    @r.put("/topics/{topic_id}/style")
+    def set_topic_style(topic_id: str, body: TopicStyleIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.style = checked_style(body.style)
         return topic_json(t)
 
     # ---------------------------------------------------------------- Cartoon Studio add-on (saas/cartoons.py)
