@@ -1,0 +1,570 @@
+{
+  "id": "gaming",
+  "label": "Video games and gaming",
+  "description": "Video games, consoles, studios, releases, updates, rankings, lore and gameplay.",
+  "channel": "",
+  "default_theme": "neon_magenta",
+  "classifier": {
+    "keywords": {
+      "video game": 4,
+      "video games": 4,
+      "game": 2,
+      "games": 2,
+      "gaming": 4,
+      "gamer": 3,
+      "gamers": 3,
+      "gameplay": 5,
+      "playthrough": 5,
+      "walkthrough": 4,
+      "speedrun": 5,
+      "esports": 5,
+      "console": 3,
+      "consoles": 3,
+      "playstation": 4,
+      "ps5": 5,
+      "ps4": 4,
+      "xbox": 4,
+      "nintendo": 5,
+      "switch 2": 5,
+      "steam": 3,
+      "steam deck": 5,
+      "dlc": 5,
+      "patch notes": 4,
+      "multiplayer": 4,
+      "open world": 4,
+      "boss": 2,
+      "boss fight": 5,
+      "lore": 3,
+      "easter egg": 3,
+      "easter eggs": 3,
+      "gta": 6,
+      "gta 6": 6,
+      "gta6": 6,
+      "gta vi": 6,
+      "grand theft auto": 6,
+      "rockstar": 4,
+      "minecraft": 6,
+      "fortnite": 6,
+      "roblox": 6,
+      "call of duty": 6,
+      "warzone": 5,
+      "elden ring": 6,
+      "zelda": 6,
+      "mario": 5,
+      "pokemon": 6,
+      "pokémon": 6,
+      "league of legends": 6,
+      "valorant": 6,
+      "apex legends": 6,
+      "overwatch": 6,
+      "counter-strike": 6,
+      "cs2": 5,
+      "halo": 4,
+      "god of war": 6,
+      "the witcher": 6,
+      "cyberpunk 2077": 6,
+      "red dead redemption": 6,
+      "skyrim": 6,
+      "fallout": 4,
+      "resident evil": 6,
+      "silent hill": 6,
+      "hollow knight": 6,
+      "baldurs gate": 6,
+      "starfield": 6,
+      "animal crossing": 6,
+      "sims": 3,
+      "the sims": 6,
+      "fifa": 5,
+      "ea sports fc": 6,
+      "madden": 5,
+      "nba 2k": 6,
+      "rocket league": 6,
+      "among us": 6,
+      "genshin impact": 6,
+      "dark souls": 6,
+      "metroid": 6
+    },
+    "patterns": [
+      "\\b(gta|grand theft auto)\\s?(6|vi|v|5|iv)\\b",
+      "\\b(season|chapter)\\s?\\d+\\b.*\\b(fortnite|warzone|apex)\\b"
+    ]
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "official publisher and studio sites, official game news posts and patch notes, platform holders",
+        "domain_suffixes": [
+          ".gov"
+        ],
+        "domains": [
+          "rockstargames.com",
+          "playstation.com",
+          "blog.playstation.com",
+          "xbox.com",
+          "news.xbox.com",
+          "nintendo.com",
+          "store.steampowered.com",
+          "steamcommunity.com",
+          "epicgames.com",
+          "fortnite.com",
+          "minecraft.net",
+          "roblox.com",
+          "ea.com",
+          "ubisoft.com",
+          "activision.com",
+          "callofduty.com",
+          "blizzard.com",
+          "riotgames.com",
+          "bandainamcoent.com",
+          "capcom.com",
+          "square-enix.com",
+          "bethesda.net",
+          "cdprojektred.com",
+          "take2games.com",
+          "esrb.org",
+          "pegi.info"
+        ]
+      },
+      "B": {
+        "description": "established games journalism",
+        "domains": [
+          "ign.com",
+          "gamespot.com",
+          "polygon.com",
+          "eurogamer.net",
+          "pcgamer.com",
+          "gamesindustry.biz",
+          "kotaku.com",
+          "rockpapershotgun.com",
+          "videogameschronicle.com",
+          "theverge.com",
+          "gamesradar.com",
+          "digitalfoundry.net"
+        ]
+      },
+      "C": {
+        "description": "secondary references and wikis",
+        "domains": [
+          "fandom.com",
+          "gamerant.com",
+          "thegamer.com",
+          "dexerto.com",
+          "pushsquare.com",
+          "nintendolife.com",
+          "purexbox.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only: forums, Reddit, Q&A, SEO blogs, videos, social posts",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "stackexchange.com",
+          "stackoverflow.com",
+          "superuser.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "amazon.com",
+          "bestbuy.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "rockstargames.com",
+      "blog.playstation.com",
+      "news.xbox.com",
+      "nintendo.com",
+      "store.steampowered.com",
+      "ign.com",
+      "gamespot.com",
+      "polygon.com",
+      "eurogamer.net",
+      "pcgamer.com",
+      "gamesindustry.biz",
+      "videogameschronicle.com"
+    ]
+  },
+  "preferred_source_types": [
+    "official publisher and studio announcements",
+    "official patch notes and store pages",
+    "established games journalism"
+  ],
+  "disallowed_source_types": [
+    "leak accounts presented as fact",
+    "forums",
+    "Reddit",
+    "social posts",
+    "content farms"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "No safety section; mention photosensitivity or age ratings only when evidence-backed.",
+    "consequence_terms": {
+      "account ban": "ban(?:s|ned)?"
+    }
+  },
+  "specific_context": {
+    "label": "platform/version-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": true,
+    "claim_patterns": [
+      "\\b(patch|update|version)\\s?v?\\d",
+      "\\bseason\\s?\\d+\\b"
+    ],
+    "source_hosts": [],
+    "scope_patterns": {
+      "platform-specific": [
+        "\\b(?:on|for) (?:ps5|ps4|playstation|xbox|switch|pc|steam deck|mobile)\\b(?! and)"
+      ],
+      "version-specific": [
+        "\\b(?:patch|update|version|season|chapter)\\s?v?\\d+(?:\\.\\d+)*\\b"
+      ]
+    },
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer for a gaming channel that covers games, releases, rankings and lore",
+    "reviewer": "skeptical senior games journalist",
+    "tone": "energetic, fan-friendly, precise; excited without hype",
+    "writer_rules": "Separate what the studio or publisher has officially confirmed from rumours, leaks and fan theories, and say which is which. Tie features, prices and dates to the platform, version or announcement they come from.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 1,
+    "extra_review_categories": [
+      "rumour or leak presented as confirmed",
+      "one platform's or patch's behaviour presented as universal"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "comparison",
+      "icon_grid",
+      "checklist",
+      "simple_chart",
+      "process_flow",
+      "cause_effect"
+    ],
+    "avoid_types": [
+      "safety_warning"
+    ]
+  },
+  "prohibited_generalizations": [
+    "a rumour or leak presented as confirmed",
+    "one platform's or patch's behaviour presented as universal"
+  ],
+  "question_importance": {
+    "not_conclude": "important"
+  },
+  "questions": [
+    {
+      "id": "official_word",
+      "importance": "important",
+      "section": "how_it_works",
+      "intent": "What have the developer, publisher or platform officially said about {topic}?"
+    },
+    {
+      "id": "rumour_vs_confirmed",
+      "importance": "important",
+      "section": "it_depends",
+      "intent": "Which parts of {topic} are confirmed, and which are only rumours, leaks or fan theories?"
+    }
+  ],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "LEVEL UP (test branding)",
+    "brand_label": "LEVEL UP",
+    "visual_theme": "neon_magenta",
+    "thumbnail_style": "subject_headline",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "20",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: Everything You Need to Know",
+      "{idea_short}? Here's What We Know"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "20",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "release date",
+      "price",
+      "launch",
+      "delayed",
+      "confirmed",
+      "trailer",
+      "map",
+      "multiplayer",
+      "frame rate",
+      "fps",
+      "resolution",
+      "sales",
+      "copies",
+      "players",
+      "rating",
+      "dlc",
+      "patch",
+      "update",
+      "season"
+    ],
+    "patterns": [
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:fps|million|copies|players|gb|hz)\\b",
+      "\\b(?:19|20)\\d\\d\\b"
+    ]
+  },
+  "narration": {
+    "voice": "am_puck",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "Gaming default: the lively narrator."
+  },
+  "relevance": {
+    "note": "Gaming vocabulary for source relevance.",
+    "concept_groups": [
+      [
+        "release",
+        "release date",
+        "launch",
+        "launches",
+        "coming out",
+        "delay",
+        "delayed",
+        "window"
+      ],
+      [
+        "trailer",
+        "reveal",
+        "announcement",
+        "announced",
+        "showcase"
+      ],
+      [
+        "leak",
+        "leaks",
+        "leaked",
+        "rumour",
+        "rumor",
+        "rumours",
+        "rumors",
+        "insider",
+        "report",
+        "reportedly"
+      ],
+      [
+        "map",
+        "world",
+        "city",
+        "open world",
+        "setting",
+        "location"
+      ],
+      [
+        "gameplay",
+        "mechanics",
+        "combat",
+        "missions",
+        "story",
+        "campaign",
+        "multiplayer",
+        "online"
+      ],
+      [
+        "price",
+        "cost",
+        "edition",
+        "preorder",
+        "pre-order"
+      ],
+      [
+        "ps5",
+        "playstation",
+        "xbox",
+        "series x",
+        "pc",
+        "switch",
+        "platform",
+        "platforms",
+        "console"
+      ],
+      [
+        "characters",
+        "protagonist",
+        "protagonists",
+        "cast",
+        "lore"
+      ],
+      [
+        "update",
+        "patch",
+        "season",
+        "dlc",
+        "expansion"
+      ],
+      [
+        "sales",
+        "copies",
+        "players",
+        "record"
+      ]
+    ],
+    "thresholds": {
+      "min_score": 6.0,
+      "min_topic_concepts": 2,
+      "body_mentions": 2,
+      "short_text_chars": 3000
+    }
+  },
+  "visual_media": {
+    "note": "Gaming search subjects. Licensed sources only (Pixabay, Wikimedia Commons free-licence clips and pictures, AI pictures); never footage taken from other channels, streams or trailers. Real gameplay comes from the customer's own uploads (commentary format).",
+    "context_word": "gaming",
+    "style": "moody gaming setup photography, RGB light, controller and screen glow, no logos or game characters",
+    "kind_purpose": {
+      "explanation": "environment",
+      "context": "environment",
+      "hook": "environment",
+      "confirmed": "environment",
+      "reported": "environment",
+      "entry": "physical_component"
+    },
+    "vocabulary": [
+      {
+        "term": "game controller",
+        "aliases": [
+          "controller",
+          "gamepad",
+          "joystick"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "gaming console",
+        "aliases": [
+          "console",
+          "consoles",
+          "ps5",
+          "playstation",
+          "xbox",
+          "switch"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "gaming pc",
+        "aliases": [
+          "pc",
+          "gaming computer",
+          "graphics card",
+          "gpu"
+        ],
+        "kind": "part"
+      },
+      {
+        "term": "gamer",
+        "aliases": [
+          "gamers",
+          "player",
+          "players",
+          "streamer"
+        ],
+        "kind": "activity",
+        "query": "person playing video game"
+      },
+      {
+        "term": "esports arena",
+        "aliases": [
+          "esports",
+          "tournament",
+          "arena"
+        ],
+        "kind": "place"
+      },
+      {
+        "term": "city at night",
+        "aliases": [
+          "city",
+          "vice city",
+          "miami",
+          "open world"
+        ],
+        "kind": "place",
+        "query": "neon city night"
+      },
+      {
+        "term": "game trailer",
+        "aliases": [
+          "trailer",
+          "reveal"
+        ],
+        "kind": "activity",
+        "query": "gaming screen glow"
+      }
+    ]
+  }
+}

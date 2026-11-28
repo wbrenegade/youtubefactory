@@ -22,8 +22,8 @@ from sqlalchemy.orm import Session
 from .models import Asset
 from .security import sign_url_params
 
-KEY_RE = re.compile(r"^ws/[0-9a-f-]{36}/(video|thumbnail|narration|image|upload|working|metadata|character|captions|short|voice)/[0-9a-f-]{36}\.(mp4|png|jpg|webp|wav|json|srt|mp3)$")
-KINDS = ("video", "thumbnail", "narration", "image", "upload", "working", "metadata", "character", "captions", "short", "voice")
+KEY_RE = re.compile(r"^ws/[0-9a-f-]{36}/(video|thumbnail|narration|image|upload|working|metadata|character|captions|short|voice|footage)/[0-9a-f-]{36}\.(mp4|png|jpg|webp|wav|json|srt|mp3|mov|webm|mkv)$")
+KINDS = ("video", "thumbnail", "narration", "image", "upload", "working", "metadata", "character", "captions", "short", "voice", "footage")
 
 
 def make_key(workspace_id: str, kind: str, ext: str) -> str:
@@ -71,6 +71,38 @@ class LocalStorageBackend:
 
     def open(self, key: str) -> BinaryIO:
         return self._path(key).open("rb")
+
+    # multipart (2026-11-28, footage uploads): parts are kept beside the object until complete() joins them
+    def _parts_dir(self, key: str, upload_id: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{32}", upload_id or ""):
+            raise PermissionError("invalid upload id")
+        return self._path(key).with_name(self._path(key).name + f".{upload_id}.parts")
+
+    def begin_multipart(self, key: str, content_type: str) -> str:
+        upload_id = uuid.uuid4().hex
+        self._parts_dir(key, upload_id).mkdir(parents=True, exist_ok=True)
+        return upload_id
+
+    def put_part(self, key: str, upload_id: str, n: int, data: bytes) -> str:
+        d = self._parts_dir(key, upload_id)
+        if not d.is_dir():
+            raise PermissionError("unknown upload")
+        (d / f"{int(n):05d}").write_bytes(data)
+        return hashlib.md5(data).hexdigest()  # noqa: S324 - an etag, not security
+
+    def complete_multipart(self, key: str, upload_id: str, parts: list[dict[str, Any]]) -> None:
+        d = self._parts_dir(key, upload_id)
+        p = self._path(key)
+        tmp = p.with_suffix(p.suffix + ".part")
+        with tmp.open("wb") as out:
+            for part in sorted(parts, key=lambda x: int(x["n"])):
+                with (d / f"{int(part['n']):05d}").open("rb") as fh:
+                    shutil.copyfileobj(fh, out)
+        tmp.replace(p)
+        shutil.rmtree(d, ignore_errors=True)
+
+    def abort_multipart(self, key: str, upload_id: str) -> None:
+        shutil.rmtree(self._parts_dir(key, upload_id), ignore_errors=True)
 
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
@@ -126,6 +158,26 @@ class S3CompatibleStorageBackend:
     def open(self, key: str) -> BinaryIO:
         check_key(key)
         return self.client.get_object(Bucket=self.bucket, Key=key)["Body"]
+
+    def begin_multipart(self, key: str, content_type: str) -> str:
+        check_key(key)
+        return str(self.client.create_multipart_upload(Bucket=self.bucket, Key=key, **self._extra(content_type))["UploadId"])
+
+    def put_part(self, key: str, upload_id: str, n: int, data: bytes) -> str:
+        check_key(key)
+        return str(self.client.upload_part(Bucket=self.bucket, Key=key, UploadId=upload_id, PartNumber=int(n), Body=data)["ETag"])
+
+    def complete_multipart(self, key: str, upload_id: str, parts: list[dict[str, Any]]) -> None:
+        check_key(key)
+        self.client.complete_multipart_upload(Bucket=self.bucket, Key=key, UploadId=upload_id, MultipartUpload={
+            "Parts": [{"PartNumber": int(p["n"]), "ETag": p["etag"]} for p in sorted(parts, key=lambda x: int(x["n"]))]})
+
+    def abort_multipart(self, key: str, upload_id: str) -> None:
+        check_key(key)
+        try:
+            self.client.abort_multipart_upload(Bucket=self.bucket, Key=key, UploadId=upload_id)
+        except Exception:  # noqa: BLE001 - already completed or aborted
+            pass
 
     def exists(self, key: str) -> bool:
         check_key(key)

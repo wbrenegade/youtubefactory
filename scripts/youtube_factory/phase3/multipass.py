@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from ..core.formats import ATTRIBUTION_RE
 from .checks import META
 from .evidence import EvidencePack
 
@@ -75,6 +76,12 @@ class WritingContext:
     plan_context: str = ""  # extra plan-prompt block (e.g. research questions); empty = the original prompt, byte for byte
     no_meta: bool = False  # generic writer: forbid narration about "the evidence" in prompts and validation (automotive prompts stay frozen)
     dedupe: bool = False  # generic writer: after revision, one extra pass rewrites sentences that restate a point made earlier (2026-11-15)
+    fmt: str = "explainer"  # 2026-11-28 video format (core/formats.py): list / news / story reshape the generic writer
+    fiction: bool = False  # story format: no evidence, every sentence nontechnical
+    min_sections: int = 6
+    max_sections: int = 11
+    list_count: int = 0
+    minutes: tuple[float, float] | None = None  # video length for this format (None: the standard 7-9 minutes)
 
     @property
     def procedure_values(self) -> str:
@@ -226,6 +233,13 @@ def repetition_findings(script: dict[str, Any], kinds: dict[str, str] | None = N
     return out
 
 
+FICTION_EVIDENCE = "(none: this video is not based on research (original fiction, or commentary on the creator's own footage); cite no claim ids.)"
+FICTION_PLAN_RULE = ("This video is not based on research: plan beats, not facts. Leave every claim_ids, safety_warnings, must_include and "
+                     "excluded_claims list empty; use missing_evidence only if the idea cannot be made into a suitable video.")
+FICTION_REVIEW_RULE = ("This video has no evidence (original fiction, or commentary on the creator's own footage): judge it as a story or commentary "
+                       "(clarity, pacing, tension, payoff, suitability), not against sources.")
+
+
 def _evidence_block(pack: EvidencePack, ids: set[str] | None = None) -> str:
     lines = []
     for c in pack.verified_claims():
@@ -235,7 +249,7 @@ def _evidence_block(pack: EvidencePack, ids: set[str] | None = None) -> str:
         tier = src.tier if src else "?"
         domain = src.domain if src else "?"
         lines.append(f'{c.id} [{c.source_id} {domain} tier {tier}] {c.text}\n    quote: "{c.quote}"')
-    return "\n".join(lines)
+    return "\n".join(lines) or (FICTION_EVIDENCE if ids is None and not pack.claims else "")
 
 
 def _sentences(script: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
@@ -264,14 +278,18 @@ def validate_plan(plan: Any, verified: set[str], targets: dict[str, Any], ctx: W
         return ['plan must be {"sections": [...], "safety_warnings": [...], "uncertainties": [...], "must_include": [...], "excluded_claims": [...], "missing_evidence": [...]}']
     errors: list[str] = []
     secs = plan["sections"]
-    if not 6 <= len(secs) <= 11:
-        errors.append(f"plan needs 6-11 sections, got {len(secs)}")
+    if not ctx.min_sections <= len(secs) <= ctx.max_sections:
+        errors.append(f"plan needs {ctx.min_sections}-{ctx.max_sections} sections, got {len(secs)}")
     kinds = [s.get("kind") for s in secs if isinstance(s, dict)]
     for req in ctx.required_kinds:
         if req not in kinds:
             errors.append(f"plan is missing a '{req}' section")
     if sum(kinds.count(k) for k in ctx.cause_kinds) < ctx.min_cause:
         errors.append(ctx.cause_message)
+    if ctx.fmt == "list" and kinds.count("entry") != ctx.list_count:
+        errors.append(ctx.cause_message + f", got {kinds.count('entry')}")
+    if ctx.fmt == "commentary" and kinds.count("highlight") != ctx.list_count:
+        errors.append(ctx.cause_message + f", got {kinds.count('highlight')}")
     if kinds and (kinds[0] != "hook" or kinds[-1] != "ending"):
         errors.append("first section must be 'hook' and last must be 'ending'")
     assigned: set[str] = set()
@@ -336,6 +354,7 @@ def validate_script(script: Any, plan: dict[str, Any], verified: set[str], targe
         promote_cited_sentences(script)
     errors: list[str] = []
     plan_ids = [s["id"] for s in plan["sections"]]
+    reported = {s["id"]: s.get("kind") == "reported" for s in plan["sections"]}
     got_ids = [s.get("id") for s in script["sections"] if isinstance(s, dict)]
     if got_ids != plan_ids:
         errors.append(f"section ids must be exactly {plan_ids} in order, got {got_ids}")
@@ -348,8 +367,13 @@ def validate_script(script: Any, plan: dict[str, Any], verified: set[str], targe
             if not isinstance(s, dict) or not str(s.get("text", "")).strip():
                 errors.append(f"{where} needs text")
                 continue
+            if ctx.fiction and s.get("type") == "technical":
+                s["type"] = "nontechnical"   # fiction has no evidence: nothing in it is "technical"
             if s.get("type") not in ("technical", "nontechnical"):
                 errors.append(f"{where}.type must be 'technical' or 'nontechnical'")
+            if ctx.fmt == "news" and reported.get(sec.get("id")) and s.get("type") == "technical" and not ATTRIBUTION_RE.search(s["text"]):
+                errors.append(f"{where} is in a 'reported' section but states it as fact: {s['text'][:70]!r}; say it is unconfirmed and who "
+                              "reported it (e.g. \"according to...\", \"reportedly\"), or move it to a 'confirmed' section if an official source says it")
             ids = s.get("claim_ids", [])
             if not isinstance(ids, list):
                 errors.append(f"{where}.claim_ids must be a list")
@@ -439,7 +463,7 @@ Build an evidence plan. Return JSON:
  "excluded_claims": [{{"claim_id": "C..", "reason": "{ctx.excluded_example}"}}],
  "missing_evidence": [{{"needed_for": "section or step", "description": "what fact is needed but not in the evidence"}}]}}
 Rules: {rules}
-Order tests correctly where the evidence states an order. Do not plan any fact that is not in the evidence. Sum of target_words must be {targets['min']}-{targets['max']}."""
+{FICTION_PLAN_RULE if ctx.fiction else "Order tests correctly where the evidence states an order. Do not plan any fact that is not in the evidence."} Sum of target_words must be {targets['min']}-{targets['max']}."""
 
 
 def pass1_plan(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, Any], ctx: WritingContext | None = None) -> dict[str, Any]:
@@ -493,7 +517,7 @@ VERIFIED EVIDENCE NOT USED BY THE SCRIPT (check for omitted major causes or step
 
 Inspect specifically for:
 {cats}
-Also check: every number, waiting time and threshold appears in a cited quote; each technical sentence is actually supported by the claims it cites; nontechnical sentences contain no facts.
+{FICTION_REVIEW_RULE if ctx.fiction else "Also check: every number, waiting time and threshold appears in a cited quote; each technical sentence is actually supported by the claims it cites; nontechnical sentences contain no facts."}
 Return JSON: {{"findings": [{{"id": "R1", "severity": "blocking|major|minor", "category": 1, "sentence": "exact sentence copied from the script, or (omission)",
   "explanation": "why it is wrong or unsupported", "claim_ids": ["supporting or contradicting ids"], "correction": "specific recommended correction, or 'remove' / 'missing evidence: ...'"}}],
  "summary": "overall assessment"}}
@@ -536,7 +560,7 @@ Return JSON: {{"sections": [{{"id": "s1", "sentences": [{{"text": "...", "type":
 
 def run_multipass(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, Any], progress: Any = print, ctx: WritingContext | None = None) -> dict[str, Any]:
     ctx = ctx or AUTOMOTIVE
-    if len(pack.verified_claims()) < 5:
+    if len(pack.verified_claims()) < 5 and not ctx.fiction:
         raise ValueError("Fewer than 5 verified claims: collect and verify evidence before writing a script.")
     progress("  PASS 1 evidence plan")
     plan = pass1_plan(llm, topic, pack, targets, ctx)

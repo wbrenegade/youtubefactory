@@ -111,9 +111,18 @@ CAR_TOPIC_RE = re.compile(
     r"chevrolet|chevy|ford|dodge|jeep|bmw|mercedes|audi|volkswagen|vw|hyundai|kia|mazda|rimac|pagani|yangwang)\b", re.I)
 
 
+GAME_TOPIC_RE = re.compile(
+    r"\b(video ?games?|gaming|gameplay|playthrough|walkthrough|let'?s play|speedrun\w*|esports|ps5|ps4|playstation|xbox|nintendo|steam deck|"
+    r"gta ?(vi|v|6|5)?|grand theft auto|minecraft|fortnite|roblox|call of duty|warzone|elden ring|zelda|pok[eé]mon|league of legends|valorant|"
+    r"apex legends|overwatch|counter-strike|cs2|god of war|cyberpunk 2077|red dead redemption|skyrim|resident evil|baldur'?s gate|starfield|"
+    r"animal crossing|genshin impact|dark souls|hollow knight|rocket league|among us)\b", re.I)
+
+
 def refine_domain(domain: str, idea: str) -> str:
     """The profile a video is actually made with. "automotive" stays only for repair topics; other car topics use "cars".
     A clearly car-related topic left on the "general_education" default is treated as if Automotive had been picked."""
+    if domain == FALLBACK and GAME_TOPIC_RE.search(idea.replace("’", "'")):   # 2026-11-28: "Make a GTA6 gameplay video" left on the default
+        return "gaming"
     if domain == FALLBACK and CAR_TOPIC_RE.search(idea.replace("’", "'")):
         domain = "automotive"
     if domain == "automotive" and not is_repair_topic(idea):

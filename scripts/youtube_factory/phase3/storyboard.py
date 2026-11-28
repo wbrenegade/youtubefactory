@@ -13,6 +13,10 @@ from .schemas import LIMITS
 
 MAX_SCENE_WORDS = 55
 KIND_LABEL = {"hook": "THE QUESTION", "symptoms": "SYMPTOMS", "cause": "CAUSE", "diagnosis": "DIAGNOSIS", "safety": "SAFETY FIRST", "mistakes": "AVOID THIS", "ending": "THE ANSWER"}
+# 2026-11-28 format kinds (core/formats.py): countdown entries, confirmed vs reported news, story chapters
+FORMAT_KIND_LABEL = {"entry": "COUNTDOWN", "confirmed": "CONFIRMED", "reported": "UNCONFIRMED", "setup": "CHAPTER", "scene": "CHAPTER",
+                     "twist": "CHAPTER", "climax": "CHAPTER", "highlight": "HIGHLIGHT"}
+RANK_RE = re.compile(r"^\s*#?\s*(\d{1,2})\b")
 
 
 def _sentences(text: str) -> list[str]:
@@ -89,8 +93,13 @@ def build_storyboard(script: dict[str, Any], wpm: float) -> dict[str, Any]:
         for scene, w in zip(chapter_scenes, words):
             scene["chapter"] = {"index": ci, "count": chapter_count, "title": section.get("title", ""), "kind": section.get("kind", ""), "start": round(cursor / total, 4), "end": round((cursor + w) / total, 4)}
             cursor += w
-            label = KIND_LABEL.get(section.get("kind", ""), "")
+            label = KIND_LABEL.get(section.get("kind", ""), "") or FORMAT_KIND_LABEL.get(section.get("kind", ""), "")
             scene["kicker"] = f"{label} · {ci + 1}/{chapter_count}" if label else f"PART {ci + 1}"
+            if section.get("kind") == "entry" and RANK_RE.match(str(section.get("title", ""))):
+                scene["rank"] = int(RANK_RE.match(str(section["title"])).group(1))   # the renderer draws a big "#7" badge
+                scene["kicker"] = f"NUMBER {scene['rank']}"
+            elif section.get("kind") in ("confirmed", "reported"):
+                scene["tag"] = section["kind"]   # the renderer colours the chip: confirmed green, reported amber
             scenes.append(scene)
 
     for i, scene in enumerate(scenes, start=1):
@@ -161,7 +170,8 @@ def to_render_content(storyboard: dict[str, Any], *, video_id: str, title: str, 
                       audio_settings: dict[str, Any] | None = None) -> dict[str, Any]:
     """audio_settings (Phase 8.1, from core.narration_config.render_audio_settings): profile voice/pauses/loudness.
     Without it (legacy/automotive) the narration block comes from content/video_001_v2.json exactly as before."""
-    keep = ("id", "kicker", "headline", "subhead", "visual_type", "visual_instructions", "narration", "captions", "key_points", "visual", "chapter")
+    keep = ("id", "kicker", "headline", "subhead", "visual_type", "visual_instructions", "narration", "captions", "key_points", "visual", "chapter",
+            "rank", "tag")
     if audio_settings is not None:
         scenes, last = [], None
         for s in storyboard["scenes"]:

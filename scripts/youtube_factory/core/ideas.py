@@ -64,7 +64,7 @@ def unique_slug(root: Path, idea: str) -> str:
 
 
 def new_idea(root: Path, idea: str, *, domain: str | None = None, theme: str | None = None, allow_duplicate: str = "", slug: str | None = None,
-             exclude: set[str] | None = None) -> Project:
+             exclude: set[str] | None = None, fmt: str | None = None) -> Project:
     idea = " ".join(idea.split())
     if len(idea) < 8:
         raise ApprovalError("Idea is too short; describe the video question in a sentence.")
@@ -81,10 +81,17 @@ def new_idea(root: Path, idea: str, *, domain: str | None = None, theme: str | N
         raise ApprovalError(f"Project '{slug}' already exists.")
     theme_id = select_theme(root, {"theme": theme}, profile)
     questions = build_questions(idea, profile)
+    from .formats import DEFAULT_FORMAT, research_questions
+
+    fmt = fmt or DEFAULT_FORMAT   # the format is chosen by the caller (SaaS: the customer, or detected from the title); CLI ideas stay explainers
+    if fmt == "story":
+        questions = []   # fiction: nothing to research
+    else:
+        questions += [q for q in (dict(q, required=q["importance"] == "critical", origin=f"format:{fmt}") for q in research_questions(fmt, idea))]
     from .branding import branding as profile_branding
 
     topic = {"question": idea, "idea": idea, "slug": slug, "channel": profile_branding(profile)["channel_name"], "created_at": _now(), "fixture": False,
-             "domain": chosen, "theme": theme_id, "origin": "idea", "related_to": dups, "allow_related_reason": allow_duplicate or None}
+             "domain": chosen, "theme": theme_id, **({"format": fmt} if fmt != DEFAULT_FORMAT else {}), "origin": "idea", "related_to": dups, "allow_related_reason": allow_duplicate or None}
     project.write("topic.json", topic)
     project.write("idea.json", {"idea": idea, "created_at": _now(), "classification": cls.to_json(), "domain_override": domain})
     project.write("research_plan.json", {"idea": idea, "domain": chosen, "profile_label": profile["label"], "theme": theme_id,

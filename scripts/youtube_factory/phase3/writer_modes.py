@@ -141,6 +141,12 @@ def writer_setup(root: Path, project: Any, topic_data: dict[str, Any] | None = N
         ctx = automotive_diagnostic_context(profile, research_questions_block(project))
     else:
         ctx = context_for_profile(profile)
+        fmt = topic_data.get("format") or "explainer"
+        if fmt != "explainer":   # 2026-11-28: list / news / story (core/formats.py); automotive repair and legacy writers never change
+            from ..core.formats import apply_to_context
+
+            ctx = apply_to_context(ctx, fmt, str(topic_data.get("question") or topic_data.get("idea") or ""),
+                                   footage=project.read("footage/highlights.json", None) if fmt == "commentary" else None)
     if topic_data.get("no_meta_narration") and not ctx.no_meta:   # set by FaceFree (SaaS) projects; local automotive runs stay frozen
         ctx = dataclasses.replace(ctx, no_meta=True)
     guidance = script_guidance(project.dir)

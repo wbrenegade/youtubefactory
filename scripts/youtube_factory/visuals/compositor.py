@@ -229,7 +229,8 @@ def media_runtime_class():
             w, h, fps = int(self.stage_rect.w), int(self.stage_rect.h), int(video_spec.get("fps", 30))
             from ..core.themes import active_style
 
-            self.full = active_style().get("stage") == "full"   # the picture fills the whole frame behind the title and captions
+            # the picture fills the whole frame behind the title and captions (always for the customer's own footage)
+            self.full = active_style().get("stage") == "full" or bool(media.get("fullscreen"))
             if self.full:
                 from ..renderer_v2 import HEIGHT, WIDTH
 

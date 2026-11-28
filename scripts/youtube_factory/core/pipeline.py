@@ -150,6 +150,11 @@ def run_pipeline(settings: Settings, project: Project, *, allow_paid: bool, prog
                 continue
             if cur in ("classified", "researching"):
                 stage = "research"
+                fmt = (project.read("topic.json") or {}).get("format")
+                if fmt in ("story", "commentary"):   # fiction, or commentary on the customer's own footage: nothing to research
+                    S.advance(project, "evidence_ready", skip_ok=True, note=f"{fmt}: no research")
+                    actions.append(f"{fmt}: research skipped")
+                    continue
                 if cur == "researching" or project.path("coverage_matrix.json").exists():
                     ready, blockers = st.coverage_ready(project)
                     if ready:

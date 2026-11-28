@@ -169,6 +169,7 @@ class SceneRuntime:
         self._mask = rounded_mask((int(self.stage_rect.w), int(self.stage_rect.h)), self._radius)
         self._border = self._build_border()
         self._build_text_column()
+        self._build_rank_badge()
         self._build_captions()
         self._build_topbar()
         self._probe_stage_text()
@@ -194,9 +195,31 @@ class SceneRuntime:
     def _register_screen(self, owner: str, text: str, rect: Rect, zone: Rect, fits: bool, appear: float = 0.0, vanish: float = math.inf) -> None:
         self.report.screen_text.append(TextRecord(owner, text, rect, zone, fits and zone.contains(rect) and SAFE.contains(rect), "screen", appear, vanish))
 
+    def _build_rank_badge(self) -> None:
+        """List videos (2026-11-28): a big "#7" badge in the stage's top-left corner of every scene of a countdown entry."""
+        rank = self.scene.get("rank")
+        if not isinstance(rank, int) or rank <= 0:
+            return
+        text = f"#{rank}"
+        size = 96 if self.layout != "hero" else 120
+        fnt = font("display", size, "Bold")
+        tw = measure(text, fnt)[2]
+        w, h = int(tw + 56), int(size * 1.18 + 24)
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((0, 0, w - 1, h - 1), radius=max(6, min(28, int(self.look.get("radius", 22)))), fill=rgba(self.stage.accent))
+        d.text((w / 2, h / 2), text, font=fnt, fill=(12, 14, 18, 255), anchor="mm")
+        x, y = int(self.stage_rect.x0 + 28), int(self.stage_rect.y0 + 28)
+        self.sprites.append(Sprite(img, x, y, 0.0))
+        self._register_screen("rank", text, Rect(x, y, x + w, y + h), self.stage_rect, True)
+
     def _build_text_column(self) -> None:
         scene, zone = self.scene, self.text_zone
         accent = self.stage.accent
+        if scene.get("tag") == "reported":
+            accent = (255, 176, 32)    # news: unconfirmed reports in amber
+        elif scene.get("tag") == "confirmed":
+            accent = (64, 214, 120)    # news: officially confirmed in green
         kicker = str(scene.get("kicker", "")).upper()
         points = [p for p in scene.get("key_points", []) if str(p.get("text", "")).strip()]
         headline = str(scene["headline"]).upper() if self.look.get("uppercase_titles") else scene["headline"]
@@ -679,6 +702,15 @@ def encode_video(*, job: dict[str, Any], ffmpeg: str, audio_path: Path, output_p
     frame_count = renderer.frame_count
     fps = renderer.fps
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    if any((sc.get("media") or {}).get("game_audio") for sc in renderer.spec.get("scenes", [])):   # 2026-11-28: footage keeps its own sound
+        from .footage import mix_footage_audio
+
+        mixed = mix_footage_audio(renderer.spec["scenes"], renderer.starts, [i["duration"] for i in renderer.scenes_info], audio_path,
+                                  output_path.with_name(output_path.stem + "_with_footage_audio.wav"), ffmpeg=ffmpeg)
+        if mixed is not None:
+            audio_path = mixed
+        else:
+            progress("  footage sound could not be mixed in; using the narration only")
     log_path.parent.mkdir(parents=True, exist_ok=True)
     args = [
         ffmpeg, "-hide_banner", "-loglevel", "warning", "-y",

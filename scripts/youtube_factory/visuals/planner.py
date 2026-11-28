@@ -23,6 +23,9 @@ KIND_PURPOSE = {  # generic defaults; profiles override with visual_media.kind_p
     "mechanism": "mechanical_explanation", "cause": "process", "distinguish": "comparison", "evidence": "data/statistic",
     "misconception": "misconception", "mistakes": "misconception", "caveat": "comparison", "diagnosis": "diagnostic_action",
     "professional": "diagnostic_action", "steps": "process", "safety": "warning", "ending": "summary",
+    # 2026-11-28 format kinds (core/formats.py): a countdown entry shows the item; news, story and commentary beats prefer moving pictures
+    "entry": "physical_component", "confirmed": "environment", "reported": "environment", "setup": "environment", "scene": "environment",
+    "twist": "environment", "climax": "environment", "highlight": "environment",
 }
 PREFERRED = {
     "symptom_example": ["video", "image", "ai_image", "motion_graphic", "text_fallback"],

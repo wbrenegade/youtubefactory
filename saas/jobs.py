@@ -222,6 +222,17 @@ class JobRun:
             ws = s.get(Workspace, job.workspace_id)
             self.voice = (topic.voice if topic else None) or (ws.voice if ws else None) or None   # NULL: the default narrator
             self.pace = (topic.pace if topic else None) or (ws.pace if ws else None) or None
+            from scripts.youtube_factory.core.formats import effective_format, normalize
+
+            from .footage import footage_for_topic
+
+            # 2026-11-28: the video type the customer picked, or the one the title asks for; commentary needs their footage
+            self.footage_ids = [f.id for f in footage_for_topic(s, job.workspace_id, topic.id)] if topic else []
+            self.requested_format = normalize(topic.format if topic else None, self.topic_title)
+            self.format = effective_format(self.requested_format, has_footage=bool(self.footage_ids))
+            if self.format == "story" and not (topic and topic.voice):   # a story sounds best told slowly by the storyteller narrator
+                self.voice = self.voice if (ws and ws.voice) else "kokoro:bm_fable"
+                self.pace = (topic.pace if topic else None) or "relaxed"
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -245,6 +256,39 @@ class JobRun:
         if sample:
             out["spend_file"] = str(project.dir / VOICE_SPEND_FILE)
         return out
+
+    def prepare_footage(self, settings: Any, project: Any) -> dict[str, Any]:
+        """Commentary videos: the topic's uploaded footage copied to the work dir, its highlights found and described (footage.py)."""
+        from scripts.youtube_factory.footage import prepare_commentary
+
+        from .footage import fetch_for_job
+
+        root = Path(settings.root)
+        with self.platform.db.session() as s:
+            files = fetch_for_job(s, self.platform, self.workspace_id, self.footage_ids, root / "footage" / project.slug)
+        if not files:
+            raise NeedsAttention("Footage missing", "The footage for this topic was deleted before the video was made. Upload it again, "
+                                 "then try again.", ["no footage files"], return_credit=True)
+        llm = None
+        try:
+            from dataclasses import replace
+
+            from scripts.youtube_factory.phase3.llm import LLMClient, RunBudget
+
+            st = settings
+            if st.llm_provider in ("", "none") and st.script_provider == "openai_compatible":
+                st = replace(st, llm_provider="openai_compatible", llm_model=st.research_model)
+            if st.llm_provider == "openai_compatible":
+                llm = LLMClient(st, audit_dir=project.dir / "logs", allow_paid=True, run_budget=RunBudget(cap_usd=0.25))
+        except Exception as exc:  # noqa: BLE001 - without descriptions the writer comments on timings only
+            self.log(f"footage descriptions unavailable ({type(exc).__name__})")
+        try:
+            data = prepare_commentary(project, files, llm=llm, progress=self.log)
+        except ValueError as exc:
+            raise NeedsAttention("Footage can't be used", "FaceFree couldn't read usable video from your upload. Try an MP4 recording.",
+                                 [str(exc)], return_credit=True) from exc
+        self.log(f"Watching your footage: {len(data['highlights'])} highlight(s) picked")
+        return data
 
     def character_for(self, root: Path) -> dict[str, Any] | None:
         """The topic's recurring character with its reference image copied into the tenant work dir (Pro), or None."""
@@ -873,7 +917,10 @@ class FactoryPipelineEngine:
                 from scripts.youtube_factory.core.themes import rotate_theme
 
                 look = run.style if run.style and (root / "themes" / f"{run.style}.json").is_file() else rotate_theme(root, seed=run.job_id)
-                project = new_idea(root, run.topic_title, domain=run.domain, theme=look, allow_duplicate=f"saas job {run.job_id}")
+                if run.requested_format == "commentary" and run.format != "commentary":
+                    run.log("No footage was uploaded for this topic, so it is made as an \"everything we know\" video. Upload your own "
+                            "gameplay or recording to the topic to get a commentary video over it.")
+                project = new_idea(root, run.topic_title, domain=run.domain, theme=look, allow_duplicate=f"saas job {run.job_id}", fmt=run.format)
                 slug = project.slug
                 # customers can't clear script flags: every profile's writer must avoid narration about "the evidence"
                 project.write("topic.json", {**project.read("topic.json"), "no_meta_narration": True})
@@ -882,6 +929,9 @@ class FactoryPipelineEngine:
         project = Project(root, slug)
         # the narrator is chosen when the video is made, so a retried video uses the current voice settings
         project.write("topic.json", {**project.read("topic.json"), "narration": run.narration_for(root, project)})
+        if run.format == "commentary" and not project.path("script.json").exists():
+            with run.stage("RESEARCHING", paid=True, repeatable=True):   # the "research" of a commentary video: watch the footage
+                run.prepare_footage(settings, project)
         events = _EventSink(run.log)
         policy = {"id": "saas-standard", "mode": "FULL_AUTOMATION", "domain": run.domain,
                   "gates": {"auto_script_approval": True, "stop_on_warning": True, "auto_visual_approval": True, "auto_ai_visual_approval": run.ai_visuals_allowed,
@@ -892,6 +942,8 @@ class FactoryPipelineEngine:
 
         def render_with_visuals(settings_: Any, project_: Any, progress: Callable[[str], None]) -> dict[str, Any]:
             vdir = project_.dir / "visuals"
+            if run.format == "commentary":   # every scene plays the customer's own footage (footage.attach_footage at render time)
+                return Stages().render(settings_, project_, progress)
             if not (vdir / "visual_approval.json").is_file() and not vdir.with_name("visuals_unused").exists():
                 with run.stage("VISUALS", paid=run.ai_visuals_allowed, repeatable=True):
                     produce_visuals(settings_, project_, policy, events, ai_budget=SAAS_AI_VISUAL_BUDGET if run.ai_visuals_allowed else 0.0,
@@ -1028,7 +1080,11 @@ def produce_visuals(settings: Any, project: Any, policy: dict[str, Any], events:
     except Exception as exc:  # noqa: BLE001
         progress(f"vision check unavailable ({type(exc).__name__}: {exc})")
     try:
-        gather(settings, project, images=True, videos=True, web=True, local=False, pixabay=True, transport=transport, progress=progress, verify=checker)
+        # 2026-11-28: a story (fiction) is illustrated with AI pictures when the plan has them; stock photos of real places don't fit it
+        stock = not ((project.read("topic.json") or {}).get("format") == "story" and ai_budget > 0)
+        if not stock:
+            progress("story: illustrating every scene with AI pictures instead of stock photos")
+        gather(settings, project, images=True, videos=True, web=stock, local=False, pixabay=stock, transport=transport, progress=progress, verify=checker)
     except Exception as exc:  # noqa: BLE001 - a stock search outage never stops the video
         return give_up(f"stock visuals unavailable ({type(exc).__name__}: {exc})")
     if checker is not None:

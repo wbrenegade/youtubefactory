@@ -547,3 +547,10 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .file-button { position: relative; overflow: hidden; cursor: pointer; }
 .file-button input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .voice-recorder audio { width: 100%; max-width: 460px; }
+
+/* 2026-11-28: the customer's own footage for commentary videos */
+.footage-picker { border: 1px solid var(--line, #e3e5ea); border-radius: 12px; padding: 12px 14px; margin: 10px 0; display: grid; gap: 8px; }
+.footage-picker legend { font-weight: 600; padding: 0 4px; }
+.footage-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.footage-row .lr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.footage-row progress { width: 120px; height: 8px; }

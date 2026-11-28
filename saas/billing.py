@@ -385,6 +385,16 @@ def can_clone_voice(s: Session, platform: Platform, workspace_id: str) -> Decisi
     return Decision(True)
 
 
+def can_upload_footage(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """Commentary videos over the customer's own uploaded footage, e.g. gameplay (Creator/Pro, 2026-11-28)."""
+    sub = subscription_for(s, workspace_id)
+    if not platform.flag(s, "footage"):
+        return Decision(False, "Uploading your own footage isn't available yet.", "FEATURE_OFF")
+    if not entitlements(platform, sub).features.get("footage"):
+        return Decision(False, "Commentary videos over your own footage are included in the Creator and Pro plans.", "PLAN")
+    return Decision(True)
+
+
 def clip_units_used(s: Session, platform: Platform, workspace_id: str) -> int:
     """AI clip allowance units used in the current billing period (AI_CLIP_UNITS rows; a clip counts once it was submitted)."""
     since = _period_start(subscription_for(s, workspace_id), platform.now())

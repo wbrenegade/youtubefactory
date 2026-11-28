@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, MetaData, String, Text, UniqueConstraint, false
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, MetaData, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 NAMING = {"ix": "ix_%(column_0_label)s", "uq": "uq_%(table_name)s_%(column_0_name)s", "ck": "ck_%(table_name)s_%(constraint_name)s",
@@ -203,6 +203,33 @@ class Topic(Base):
     style: Mapped[str | None] = mapped_column(String(40))                   # revision 0013: themes/<id> picked by the customer; NULL = rotate looks
     voice: Mapped[str | None] = mapped_column(String(60))                   # revision 0014: narrator for this topic; NULL = the workspace default
     pace: Mapped[str | None] = mapped_column(String(12))                    # revision 0014: relaxed | natural | brisk; NULL = workspace default
+    format: Mapped[str | None] = mapped_column(String(16))                  # revision 0015: explainer|list|news|story|commentary; NULL = detect from title
+
+
+class FootageClip(Base):
+    """A video file the customer uploaded for a commentary video (revision 0015, Creator/Pro), e.g. their own gameplay recording.
+    The file is an Asset (kind "footage"); FaceFree cuts highlights from it and narrates over them. consent_at: the customer confirmed
+    they recorded it themselves or have the rights to use it."""
+    __tablename__ = "footage_clips"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    topic_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    asset_id: Mapped[str | None] = mapped_column(String(36))                # the Asset row, once the upload is complete
+    seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    has_audio: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="uploading")   # uploading | ready
+    storage_key: Mapped[str] = mapped_column(String(400), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    upload_id: Mapped[str | None] = mapped_column(String(400))              # the storage backend's multipart upload id while uploading
+    parts: Mapped[list[Any] | None] = mapped_column(JSON)                   # [{"n": 1, "etag": "...", "size": 16777216}, ...]
+    consent_at: Mapped[datetime] = mapped_column(TS, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 class VoiceClone(Base):

@@ -156,7 +156,7 @@ def write_script_multipass(settings: Settings, project: Project, *, allow_paid: 
     ctx, writer_mode = setup["ctx"], setup["mode"]
     log.info("writer mode %s; editorial rules from conflict_resolutions.json: %s", writer_mode, setup["guidance"])
     pack = project.evidence()
-    targets = word_targets(settings.root)
+    targets = word_targets(settings.root, ctx.minutes) if ctx.minutes else word_targets(settings.root)
     budget = RunBudget(cap_usd=run_cap)
     audit = project.dir / "logs"
     if offline_draft:
@@ -216,6 +216,7 @@ def _save_multipass_script(settings: Settings, project: Project, *, topic_data: 
     script = {
         "topic": topic,
         "engine": "multipass-3.1",
+        **({"format": topic_data["format"]} if topic_data.get("format") not in (None, "explainer") else {}),
         "generated_by": writer.label + (" (OFFLINE DRAFT - not for production)" if offline_draft else ""),
         "offline_draft": offline_draft,
         "design_by": designer_label,
@@ -681,10 +682,16 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
     else:
         thumb = (meta.get("thumbnail_headlines") or [{"line_1": "BEFORE YOU", "line_2": "REPLACE IT", "tagline": topic["question"][:32].upper()}])[meta.get("selected", {}).get("thumbnail", 0)]
     content = to_render_content(board, video_id=video_id, title=title, thumbnail=thumb, series=series, root=settings.root, audio_settings=audio_settings)
-    if topic.get("domain") and (project.dir / "visuals" / "selection_report.json").exists():  # Phase 10: render-only media attachment
+    footage = topic.get("format") == "commentary" and (project.dir / "footage" / "highlights.json").exists()
+    if footage:   # 2026-11-28: commentary on the customer's own footage: every scene plays its highlight (no stock search)
+        from ..footage import attach_footage
+
+        content["media_report"] = {"attached": attach_footage(project, content), "skipped": [], "qc": None, "source": "customer footage"}
+    elif topic.get("domain") and (project.dir / "visuals" / "selection_report.json").exists():  # Phase 10: render-only media attachment
         from ..visuals.attach import attach_media
 
         content["media_report"] = attach_media(settings.root, project, content)
+    if footage or (topic.get("domain") and (project.dir / "visuals" / "selection_report.json").exists()):
         if (content.get("thumbnail") or {}).get("engine") == "generic":
             from ..visuals.attach import cover_photo
 

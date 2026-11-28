@@ -15,7 +15,7 @@ function useData<T = AnyRecord>(path: string, pollMs = 0) {
 const useYouTubeConnect = () => useConfig()?.flags?.youtube_connect !== false
 
 const DOMAINS: [string, string][] = [['general_education', 'General education'], ['automotive', 'Automotive'], ['technology', 'Technology'], ['science', 'Science'],
-  ['history', 'History'], ['home_repair', 'Home repair'], ['personal_finance', 'Personal finance']]
+  ['history', 'History'], ['home_repair', 'Home repair'], ['personal_finance', 'Personal finance'], ['gaming', 'Gaming']]
 const DOMAIN_LABEL: Record<string, string> = Object.fromEntries(DOMAINS)
 
 // ---------------------------------------------------------------- small shared pieces
@@ -260,8 +260,10 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
   const [text, setText] = useState(''), [topicId, setTopicId] = useState(params.get('topic') || ''), [domain, setDomain] = useState('general_education'), [channelId, setChannelId] = useState('')
   const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState(''), [style, setStyle] = useState('')
   const [voice, setVoice] = useState(''), [pace, setPace] = useState('')
+  const [fmt, setFmt] = useState(''), [footage, setFootage] = useState<File[]>([]), [upProgress, setUpProgress] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const ready = (topics.data || []).filter((t) => t.status === 'ready')
+  const wantsFootage = topicId ? ready.find((x) => x.id === topicId)?.detectedFormat === 'commentary' : (fmt === 'commentary' || (!fmt && GAMEPLAY_RE.test(text)))
   const connected = (channels.data || []).filter((c) => c.status === 'connected')
   const readyChars = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const usage = ws.data?.usage
@@ -274,9 +276,13 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
     setBusy(true); setMsg(''); setErr('')
     try {
       let id = topicId
-      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null } }); id = t.id; setTopicId(id) }
+      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null } }); id = t.id; setTopicId(id) }
+      if (wantsFootage) for (const file of footage) {
+        setMsg(`Uploading ${file.name}…`)
+        await uploadFootage(id, file, (share) => setUpProgress((p) => ({ ...p, [file.name]: share })))
+      }
       await api('/api/generate', { body: { topicId: id, channelId: channelId || null, requestId: requestId() } })
-      setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes('')
+      setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes(''); setFootage([]); setUpProgress({})
       onStarted?.(); void topics.reload(); void ws.reload()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -289,7 +295,9 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
       {!topicId && <label className="field">Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
       {yt && <label className="field">Post to<select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel: I’ll download it</option>{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
     </div>
+    {wantsFootage && <FootagePicker files={footage} onFiles={setFootage} progress={upProgress} />}
     {!topicId && (readyChars.length > 0 || clips.data?.allowed || true) && <details className="more-options"><summary><ChevronRight size={16} /> More options</summary><div className="form-stack">
+      <FormatPicker value={fmt} onChange={setFmt} />
       {readyChars.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{readyChars.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
         <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
@@ -327,6 +335,76 @@ function Notifications() {
   const clear = async () => { setClearing(true); try { await api('/api/notifications/clear', { body: {} }); await n.reload() } catch { /* the box simply stays as it was */ } finally { setClearing(false) } }
   return <div className="panel"><div className="panel-head"><h2><Bell size={17} /> Updates</h2>{!!n.data?.length && <button type="button" className="text-link" disabled={clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear'}</button>}</div>{(n.data || []).slice(0, 8).map((x) => <div key={x.id} className={`notif ${x.read ? 'read' : ''}`}><b>{x.title}</b><small>{x.body}</small></div>)}
     {n.data && !n.data.length && <p className="hint">Nothing new. You’ll see finished videos and anything that needs you here.</p>}</div>
+}
+
+// ---------------------------------------------------------------- video type (core/formats.py) + the customer's own footage (saas/footage.py)
+const FORMAT_HINT: Record<string, string> = {
+  '': 'FaceFree reads your title: “Top 10…” makes a countdown, “everything we know” a news video, “a story about…” a story, and “gameplay” a commentary video over your footage.',
+  explainer: 'A researched explainer that answers the question.',
+  list: 'A researched countdown, #10 down to #1. Put the number in the title (“Top 5…”); 10 if you don’t.',
+  news: 'Everything we know: what’s officially confirmed, kept apart from leaks and rumours (always labelled).',
+  story: 'An original short story, told by a storyteller voice, illustrated with AI pictures. Nothing is researched.',
+  commentary: 'Upload your own recording (gameplay, a match, a run). FaceFree picks the best moments, talks over them and keeps the game sound.',
+}
+
+function FormatPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const f = useData<AnyRecord>('/api/formats')
+  const list: AnyRecord[] = f.data?.formats || []
+  return <label>Video type<select value={value} onChange={(e) => onChange(e.target.value)}><option value="">Auto (from the title)</option>
+    {list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><span className="hint">{FORMAT_HINT[value] || ''}</span></label>
+}
+
+const GAMEPLAY_RE = /\b(gameplay|playthrough|walkthrough|let'?s play|commentary|highlights|montage|my footage|my clips?)\b/i
+
+function fmtBytes(n: number) { return n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB` }
+
+function videoMeta(file: File): Promise<{ seconds: number; width?: number; height?: number }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file), v = document.createElement('video')
+    const done = (r: { seconds: number; width?: number; height?: number }) => { URL.revokeObjectURL(url); resolve(r) }
+    v.preload = 'metadata'
+    v.onloadedmetadata = () => done({ seconds: Number.isFinite(v.duration) ? v.duration : 0, width: v.videoWidth || undefined, height: v.videoHeight || undefined })
+    v.onerror = () => done({ seconds: 0 })
+    v.src = url
+  })
+}
+
+/** Chunked upload: each piece goes straight to private storage, so big recordings never have to fit in one request. */
+async function uploadFootage(topicId: string, file: File, onProgress: (share: number) => void): Promise<AnyRecord> {
+  const start = await api('/api/uploads/footage', { body: { topicId, name: file.name, sizeBytes: file.size, consent: true } })
+  for (let n = 1; n <= start.parts; n++) {
+    const piece = file.slice((n - 1) * start.partSize, n * start.partSize)
+    let tries = 0
+    for (;;) {
+      try { await api(`/api/uploads/footage/${start.id}/parts/${n}`, { method: 'PUT', raw: piece, headers: { 'Content-Type': 'application/octet-stream' } }); break }
+      catch (e) { if (++tries >= 3 || (e instanceof ApiError && e.status < 500 && e.status !== 429)) throw e; await new Promise((r) => setTimeout(r, 1500 * tries)) }
+    }
+    onProgress(n / start.parts)
+  }
+  return api(`/api/uploads/footage/${start.id}/complete`, { body: await videoMeta(file) })
+}
+
+function FootagePicker({ files, onFiles, progress }: { files: File[]; onFiles: (f: File[]) => void; progress: Record<string, number> }) {
+  const f = useData<AnyRecord>('/api/formats')
+  const info = f.data?.footage
+  const [err, setErr] = useState(''), [consent, setConsent] = useState(false)
+  if (!info) return null
+  if (!info.allowed) return <div className="warn-box">{info.reason} Without footage this is made as an “everything we know” video. <Link className="text-link" to="/app/settings">See plans</Link></div>
+  const add = (list: FileList | null) => {
+    setErr('')
+    const picked = Array.from(list || [])
+    const big = picked.find((x) => x.size > info.maxBytes)
+    if (big) { setErr(`${big.name} is ${fmtBytes(big.size)}. Each video can be up to ${fmtBytes(info.maxBytes)}.`); return }
+    onFiles([...files, ...picked].slice(0, info.maxPerTopic))
+  }
+  return <fieldset className="footage-picker"><legend>Your footage</legend>
+    <p className="hint">Upload up to {info.maxPerTopic} recordings (MP4, MOV, WebM or MKV, up to {fmtBytes(info.maxBytes)} and {Math.round(info.maxSeconds / 60)} minutes each). FaceFree picks the best moments and narrates over them. Only upload footage you recorded yourself: clips copied from other creators or streams can get your channel a copyright strike.</p>
+    {files.map((x) => <div key={x.name + x.size} className="footage-row"><Film size={16} /><span className="lr-title">{x.name}</span><span className="hint">{fmtBytes(x.size)}</span>
+      {progress[x.name] !== undefined ? <progress max={1} value={progress[x.name]} aria-label={`Uploading ${x.name}`} /> : <button type="button" className="icon-button" aria-label={`Remove ${x.name}`} onClick={() => onFiles(files.filter((y) => y !== x))}><X size={14} /></button>}</div>)}
+    {files.length < info.maxPerTopic && <label className="file-button"><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv" multiple disabled={!consent} onChange={(e) => { add(e.target.files); e.target.value = '' }} /><Film size={16} /> Add footage</label>}
+    <label className="check-line"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> <span>{info.consentText}</span></label>
+    {!files.length && <span className="hint">No footage yet: without it, this is made as an “everything we know” video.</span>}
+    {err && <div className="error-box" role="alert">{err}</div>}</fieldset>
 }
 
 // ---------------------------------------------------------------- video look (themes/*.json)
@@ -438,13 +516,15 @@ function VoiceSettings() {
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
   const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [style, setStyle] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
-  const [voice, setVoice] = useState(''), [pace, setPace] = useState('')
+  const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [fmt, setFmt] = useState('')
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const clips = useData<AnyRecord>('/api/clips')
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null } }); setTitle(''); setNotes(''); setStyle(''); setVoice(''); setPace(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null } }); setTitle(''); setNotes(''); setStyle(''); setVoice(''); setPace(''); setFmt(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic or question<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+    <FormatPicker value={fmt} onChange={setFmt} />
+    {fmt === 'commentary' && <p className="hint">Add your footage when you make the video in the Studio.</p>}
     {ready.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{ready.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
       <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
@@ -453,6 +533,7 @@ function NewTopic({ onCreated }: { onCreated?: () => void }) {
     <label>Notes for the writer <span className="optional">Optional</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save topic</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
 }
 
+const FORMAT_NAME: Record<string, string> = { list: 'top list', news: 'news', story: 'story', commentary: 'commentary' }
 const TOPIC_STATUS: Record<string, [string, string]> = { ready: ['Not made yet', 'info'], in_production: ['Being made', 'live'], used: ['Made', 'ok'] }
 
 function TopicsPage() {
@@ -464,7 +545,7 @@ function TopicsPage() {
       <div className="panel"><div className="panel-head"><h2>Your topics</h2></div>
         {!topics.data ? <Loading error={topics.error} /> : !topics.data.length ? <Empty icon={<Lightbulb size={22} />} title="No topics yet"><p>Save questions your audience asks. Each one becomes a video.</p></Empty>
           : <div className="list">{topics.data.map((t) => { const [l, tone] = TOPIC_STATUS[t.status] || [t.status, '']
-            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.style ? `${String(t.style).replace(/_/g, ' ')} look` : '', t.voice ? (String(t.voice).startsWith('clone:') ? 'your voice' : `${(String(t.voice).split(':')[1] || '').split('_')[1] || 'chosen'} voice`) : '', t.pace ? `${t.pace} pace` : ''].filter(Boolean).join(', ')
+            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.detectedFormat && t.detectedFormat !== 'explainer' ? (FORMAT_NAME[t.detectedFormat] || t.detectedFormat) : '', t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.style ? `${String(t.style).replace(/_/g, ' ')} look` : '', t.voice ? (String(t.voice).startsWith('clone:') ? 'your voice' : `${(String(t.voice).split(':')[1] || '').split('_')[1] || 'chosen'} voice`) : '', t.pace ? `${t.pace} pace` : ''].filter(Boolean).join(', ')
             return <div key={t.id} className="list-row"><span className="lr-main"><span className="lr-title" title={t.title}>{t.title}</span><span className="lr-sub">{extras}</span></span><span className={`pill ${tone}`}>{l}</span>
               {t.status === 'ready' && <><Link className="button small" to={`/app?topic=${t.id}`}><Sparkles size={14} /> Make video</Link><button className="icon-button" aria-label={`Delete ${t.title}`} title="Delete" onClick={() => void del(t.id)}><Trash2 size={16} /></button></>}</div> })}</div>}</div></div></div>
 }

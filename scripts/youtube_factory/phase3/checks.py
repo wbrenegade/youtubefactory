@@ -168,6 +168,8 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
     flags: list[Flag] = []
     domain_rules = _domain_rules(script, root)
     writer_mode = script.get("writer_mode")
+    fiction = script.get("format") in ("story", "commentary")   # 2026-11-28: written without research (fiction / commentary on own footage):
+    # no citations, numbers or coverage to check; unsafe instructions, repetition and length still are
     legacy_writer = writer_mode in LEGACY_WRITER_MODES
 
     def add(sev: str, kind: str, where: str, msg: str) -> None:
@@ -190,6 +192,12 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
                 add("block", "citation", where, f"cites {cid}, whose supporting quote was not found in the source")
             elif c.status in ("needs_review", "disputed"):
                 add("review", "citation", where, f"cites {cid} ({c.status}): {'; '.join(c.notes) or 'human review required'}")
+        if fiction:
+            for rule in rules["block"]:
+                if re.search(rule["pattern"], text, re.I) and not PROHIBITION.search(text):
+                    add("block", "unsafe", where, f"unsafe instruction: {rule['reason']}")
+                    break
+            continue
         cited_numbers = set()
         for cid in ids:
             if cid in claims:
@@ -223,7 +231,7 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
 
     cited = {cid for _w, _s, sc in _scene_refs(script) for cid in sc.get("claim_ids", [])}
     unused = [c.id for c in pack.verified_claims() if c.id not in cited]
-    if unused and len(unused) >= max(3, len(pack.verified_claims()) // 3):
+    if unused and not fiction and len(unused) >= max(3, len(pack.verified_claims()) // 3):
         add("review", "coverage", "script", f"{len(unused)} verified claims are never used ({', '.join(unused[:12])}); check that no supported cause is missing")
 
     kinds = [s.get("kind") for s in script.get("sections", [])]
@@ -233,7 +241,7 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
         safety_ev = [c.id for c in pack.verified_claims() if SAFETY_CUE.search(c.text)]
         if safety_ev and not set(safety_ev) & cited:
             add("review", "safety_evidence", "script", f"verified safety evidence is not addressed anywhere in the script ({', '.join(safety_ev[:8])})")
-    elif "safety" not in kinds and domain_rules["safety_section_required"]:
+    elif "safety" not in kinds and domain_rules["safety_section_required"] and not fiction:
         add("review", "structure", "script", "no dedicated safety section")
 
     # repetition: identical 7-word sequences across different scenes
@@ -251,10 +259,11 @@ def run_checks(script: dict[str, Any], pack: EvidencePack, root: Path, word_rang
         if headline and n > 2:
             add("review", "repetition", "script", f"headline '{headline}' used {n} times")
 
-    sentence_checks(script, pack, add, automotive=domain_rules["automotive"], lexicon=domain_rules["lexicon"],
-                    strict_safety=domain_rules["automotive"] or domain_rules["safety_section_required"],
-                    battery_causes=script.get("writer_mode", "legacy_battery") in ("legacy_battery", "legacy_automotive"))
-    onscreen_grounding(script, pack, add)
+    if not fiction:
+        sentence_checks(script, pack, add, automotive=domain_rules["automotive"], lexicon=domain_rules["lexicon"],
+                        strict_safety=domain_rules["automotive"] or domain_rules["safety_section_required"],
+                        battery_causes=script.get("writer_mode", "legacy_battery") in ("legacy_battery", "legacy_automotive"))
+        onscreen_grounding(script, pack, add)
     if script.get("offline_draft"):
         add("block", "offline_draft", "script", "written by the offline fallback model; regenerate with the production model before approval")
     for item in script.get("missing_evidence", []):

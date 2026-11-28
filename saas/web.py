@@ -29,6 +29,7 @@ from . import jobs as JB
 from . import library as LIB
 from . import observability as OB
 from . import publishing as PB
+from . import footage as FT
 from . import voices as VO
 from . import quota as Q
 from . import thumbnails as TH
@@ -351,10 +352,24 @@ def create_app(platform: Platform) -> FastAPI:
         style: str | None = Field(default=None, max_length=40)
         voice: str | None = Field(default=None, max_length=60)
         pace: str | None = Field(default=None, max_length=12)
+        format: str | None = Field(default=None, max_length=16)
 
     def topic_json(t: Topic) -> dict[str, Any]:
+        from scripts.youtube_factory.core.formats import normalize
+
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
-                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "voice": t.voice, "pace": t.pace}
+                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "voice": t.voice, "pace": t.pace,
+                "format": t.format, "detectedFormat": normalize(t.format, t.title)}
+
+    def checked_format(fmt: str | None) -> str | None:
+        """None/"" or "auto" = detect from the title; otherwise one of core/formats.FORMATS."""
+        from scripts.youtube_factory.core.formats import FORMATS
+
+        if not fmt or fmt == "auto":
+            return None
+        if fmt not in FORMATS:
+            raise HTTPException(status_code=422, detail="Choose one of the listed video types.")
+        return fmt
 
     def video_styles() -> list[dict[str, Any]]:
         """The looks a customer can pick (themes/*.json): id, name and the colours to preview it with."""
@@ -419,14 +434,15 @@ def create_app(platform: Platform) -> FastAPI:
         clip_model = checked_clip_model(s, ctx, body.clipModel)
         style = checked_style(body.style)
         voice, pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
+        fmt = checked_format(body.format)
         same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
             same.character_id, same.clip_model, same.notes, same.style = character_id, clip_model, body.notes.strip() or same.notes, style
-            same.voice, same.pace = voice, pace
+            same.voice, same.pace, same.format = voice, pace, fmt
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace)
+                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace, format=fmt)
         s.add(t)
         s.flush()
         return topic_json(t)
@@ -506,6 +522,69 @@ def create_app(platform: Platform) -> FastAPI:
     @r.delete("/voices/{voice_id}", status_code=204)
     def delete_voice(voice_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> None:
         VO.delete_voice(s, platform, ctx, voice_id.removeprefix("clone:"))
+
+    # ---------------------------------------------------------------- video type + the customer's own footage (saas/footage.py)
+    class FormatIn(BaseModel):
+        format: str | None = Field(default=None, max_length=16)
+
+    @r.get("/formats")
+    def formats(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from scripts.youtube_factory.core.formats import FORMATS, LABELS
+
+        allowed = BL.can_upload_footage(s, platform, ctx.workspace_id)
+        return {"formats": [{"id": f, "name": LABELS[f]} for f in FORMATS], "footage": {"allowed": allowed.ok, "reason": allowed.reason,
+                "maxBytes": FT.MAX_BYTES, "maxSeconds": FT.MAX_SECONDS, "maxPerTopic": FT.MAX_PER_TOPIC, "partSize": FT.PART_SIZE,
+                "consentText": FT.CONSENT_TEXT}}
+
+    @r.put("/topics/{topic_id}/format")
+    def set_topic_format(topic_id: str, body: FormatIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.format = checked_format(body.format)
+        return topic_json(t)
+
+    @r.get("/topics/{topic_id}/footage")
+    def topic_footage(topic_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> list[dict[str, Any]]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        return [FT.public_footage(f) for f in FT.footage_for_topic(s, ctx.workspace_id, t.id)]
+
+    class FootageStartIn(BaseModel):
+        topicId: str = Field(min_length=1, max_length=40)
+        name: str = Field(default="footage.mp4", max_length=200)
+        sizeBytes: int = Field(gt=0)
+        consent: bool = False
+
+    class FootageDoneIn(BaseModel):
+        seconds: float = Field(default=0.0, ge=0)
+        width: int | None = Field(default=None, ge=0, le=10000)
+        height: int | None = Field(default=None, ge=0, le=10000)
+
+    @r.post("/uploads/footage", status_code=201)
+    def footage_start(body: FootageStartIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        rate("upload", ctx.workspace_id)
+        f = FT.start_upload(s, platform, ctx, topic_id=body.topicId, name=body.name, size_bytes=body.sizeBytes, consent=body.consent)
+        return {**FT.public_footage(f), "partSize": FT.PART_SIZE, "parts": FT.part_count(f.size_bytes)}
+
+    @r.put("/uploads/footage/{footage_id}/parts/{n}")
+    async def footage_part(footage_id: str, n: int, request: Request, ctx: TenantContext = Depends(ctx_dep)) -> dict[str, Any]:
+        chunks, total = [], 0
+        async for chunk in request.stream():   # never more than one piece in memory
+            total += len(chunk)
+            if total > FT.PART_SIZE:
+                raise HTTPException(status_code=413, detail="Upload piece too large.")
+            chunks.append(chunk)
+        with platform.db.session() as s:
+            f = FT.put_part(s, platform, ctx, footage_id, n, b"".join(chunks))
+            return {"id": f.id, "received": len(f.parts or []), "parts": FT.part_count(f.size_bytes)}
+
+    @r.post("/uploads/footage/{footage_id}/complete")
+    def footage_complete(footage_id: str, body: FootageDoneIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return FT.public_footage(FT.complete_upload(s, platform, ctx, footage_id, seconds=body.seconds, width=body.width, height=body.height))
+
+    @r.delete("/footage/{footage_id}", status_code=204)
+    def footage_delete(footage_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> None:
+        FT.delete_footage(s, platform, ctx, footage_id)
 
     # ---------------------------------------------------------------- Cartoon Studio add-on (saas/cartoons.py)
     class CartoonShowIn(BaseModel):
