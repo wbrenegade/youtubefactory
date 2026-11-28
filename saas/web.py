@@ -29,6 +29,7 @@ from . import jobs as JB
 from . import library as LIB
 from . import observability as OB
 from . import publishing as PB
+from . import voices as VO
 from . import quota as Q
 from . import thumbnails as TH
 from . import youtube as YT
@@ -76,7 +77,7 @@ def create_app(platform: Platform) -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
         response.headers.setdefault("Content-Security-Policy", f"default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com{img_files}; media-src 'self' blob: https:; "
                                     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; "
                                     "base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://accounts.google.com")
@@ -348,10 +349,12 @@ def create_app(platform: Platform) -> FastAPI:
         characterId: str | None = Field(default=None, max_length=40)
         clipModel: str | None = Field(default=None, max_length=16)
         style: str | None = Field(default=None, max_length=40)
+        voice: str | None = Field(default=None, max_length=60)
+        pace: str | None = Field(default=None, max_length=12)
 
     def topic_json(t: Topic) -> dict[str, Any]:
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
-                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style}
+                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "voice": t.voice, "pace": t.pace}
 
     def video_styles() -> list[dict[str, Any]]:
         """The looks a customer can pick (themes/*.json): id, name and the colours to preview it with."""
@@ -415,13 +418,15 @@ def create_app(platform: Platform) -> FastAPI:
         title, character_id = " ".join(body.title.split()), owned_character_id(s, ctx, body.characterId)
         clip_model = checked_clip_model(s, ctx, body.clipModel)
         style = checked_style(body.style)
+        voice, pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
         same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
             same.character_id, same.clip_model, same.notes, same.style = character_id, clip_model, body.notes.strip() or same.notes, style
+            same.voice, same.pace = voice, pace
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id, clip_model=clip_model, style=style)
+                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace)
         s.add(t)
         s.flush()
         return topic_json(t)
@@ -458,6 +463,49 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=409, detail="This topic is already in production.")
         t.style = checked_style(body.style)
         return topic_json(t)
+
+    # ---------------------------------------------------------------- voices (saas/voices.py): narrator, pace, the customer's own voice
+    class VoiceChoiceIn(BaseModel):
+        voice: str | None = Field(default=None, max_length=60)
+        pace: str | None = Field(default=None, max_length=12)
+
+    @r.get("/voices")
+    def voices(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        from scripts.youtube_factory.core.voices import DEFAULT_PACE, DEFAULT_VOICE, public_narrators, public_paces
+
+        ws = s.get(Workspace, ctx.workspace_id)
+        allowed = BL.can_clone_voice(s, platform, ctx.workspace_id)
+        return {"narrators": public_narrators(), "paces": public_paces(), "own": [VO.public_voice(v) for v in VO.list_voices(s, ctx.workspace_id)],
+                "canClone": {"allowed": allowed.ok, "reason": allowed.reason}, "max": VO.MAX_VOICES, "consentText": VO.CONSENT_TEXT,
+                "default": {"voice": (ws.voice if ws else None) or DEFAULT_VOICE, "pace": (ws.pace if ws else None) or DEFAULT_PACE}}
+
+    @r.put("/voices/default")
+    def set_default_voice(body: VoiceChoiceIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ws = s.get(Workspace, ctx.workspace_id)
+        ws.voice, ws.pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
+        return {"voice": ws.voice, "pace": ws.pace}
+
+    @r.put("/topics/{topic_id}/voice")
+    def set_topic_voice(topic_id: str, body: VoiceChoiceIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.voice, t.pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
+        return topic_json(t)
+
+    @r.post("/uploads/voice", status_code=201)
+    async def upload_voice(request: Request, name: str = "", consent: bool = False, ctx: TenantContext = Depends(ctx_dep),
+                           s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """The raw recording is the request body (audio/webm from the browser recorder, or an uploaded MP3/WAV/M4A)."""
+        ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if ctype not in VO.AUDIO_TYPES:
+            raise HTTPException(status_code=415, detail="Upload an audio file (MP3, WAV, M4A or WebM).")
+        data = await request.body()
+        return VO.public_voice(VO.create_voice(s, platform, ctx, name=name, data=data, consent=consent))
+
+    @r.delete("/voices/{voice_id}", status_code=204)
+    def delete_voice(voice_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> None:
+        VO.delete_voice(s, platform, ctx, voice_id.removeprefix("clone:"))
 
     # ---------------------------------------------------------------- Cartoon Studio add-on (saas/cartoons.py)
     class CartoonShowIn(BaseModel):

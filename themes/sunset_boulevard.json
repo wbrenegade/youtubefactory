@@ -166,6 +166,19 @@
       ],
       "tint_amount": 0.12,
       "saturation": 1.05
-    }
+    },
+    "side": "left",
+    "radius": 36,
+    "border": "accent",
+    "caption": "box",
+    "topbar": "line",
+    "kicker": "tag",
+    "fonts": {
+      "display": "LeagueSpartan-ExtraBold.otf",
+      "body": "Cabin-Regular.otf",
+      "body_semibold": "Cabin-SemiBold.otf",
+      "body_bold": "Cabin-Bold.otf"
+    },
+    "cover": "photo_band"
   }
 }

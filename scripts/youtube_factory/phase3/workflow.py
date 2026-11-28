@@ -685,6 +685,12 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
         from ..visuals.attach import attach_media
 
         content["media_report"] = attach_media(settings.root, project, content)
+        if (content.get("thumbnail") or {}).get("engine") == "generic":
+            from ..visuals.attach import cover_photo
+
+            photo = cover_photo(content, project.dir / "visuals")
+            if photo:
+                content["thumbnail"] = {**content["thumbnail"], "photo": photo}
     return content
 
 

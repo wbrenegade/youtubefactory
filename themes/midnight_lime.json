@@ -166,6 +166,20 @@
       ],
       "tint_amount": 0.06,
       "saturation": 1.08
-    }
+    },
+    "side": "right",
+    "radius": 4,
+    "border": "accent",
+    "caption": "bar",
+    "topbar": "dots",
+    "kicker": "tag",
+    "uppercase_titles": true,
+    "fonts": {
+      "display": "InterDisplay-ExtraBold.otf",
+      "body": "Inter-Regular.otf",
+      "body_semibold": "Inter-SemiBold.otf",
+      "body_bold": "Inter-Bold.otf"
+    },
+    "cover": "photo_full"
   }
 }

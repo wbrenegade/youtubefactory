@@ -60,7 +60,12 @@ def _patch(palette: dict[str, tuple[int, ...]]) -> list[tuple[Any, str, Any]]:
 
 ENV_STYLE = "YTF_THEME_STYLE"   # the theme's picture style (shot transition, motion strength, colour grade), read by visuals/
 NEUTRAL_STYLE: dict[str, Any] = {"transition": "fade", "motion_scale": 1.0,
-                                 "grade": {"contrast": 1.0, "warmth": 0.0, "tint": [0, 0, 0], "tint_amount": 0.0, "saturation": 1.0}}
+                                 "grade": {"contrast": 1.0, "warmth": 0.0, "tint": [0, 0, 0], "tint_amount": 0.0, "saturation": 1.0},
+                                 # 2026-11-28 frame: where the title sits, card corners/border, captions, the progress bar, the
+                                 # section tag, fonts (file names found under /usr/share/fonts or YTF_FONT_DIRS) and the cover layout.
+                                 # These defaults draw exactly what FaceFree drew before.
+                                 "side": "left", "radius": 22, "border": "line", "caption": "box", "topbar": "segments", "kicker": "pill",
+                                 "fonts": {}, "uppercase_titles": False, "cover": "classic"}
 _STYLE_CACHE: list[Any] = [None, NEUTRAL_STYLE]
 
 

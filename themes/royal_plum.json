@@ -166,6 +166,19 @@
       ],
       "tint_amount": 0.12,
       "saturation": 0.96
-    }
+    },
+    "side": "left",
+    "radius": 40,
+    "border": "line",
+    "caption": "clean",
+    "topbar": "segments",
+    "kicker": "text",
+    "fonts": {
+      "display": "Comfortaa-Bold.ttf",
+      "body": "Manrope-Regular.ttf",
+      "body_semibold": "Manrope-SemiBold.ttf",
+      "body_bold": "Manrope-Bold.ttf"
+    },
+    "cover": "photo_right"
   }
 }

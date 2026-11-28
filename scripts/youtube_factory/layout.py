@@ -80,16 +80,54 @@ LINUX_FILES = {
     "body_semibold": [Path(_LIB + "LiberationSans-Bold.ttf"), Path(_DJV + "DejaVuSans-Bold.ttf")],
     "mono": [Path(_LIB + "LiberationMono-Bold.ttf"), Path(_DJV + "DejaVuSansMono-Bold.ttf")],
 }
-_FONT_CACHE: dict[tuple[str, int, str], ImageFont.FreeTypeFont] = {}
+_FONT_CACHE: dict[tuple[str, int, str, str], ImageFont.FreeTypeFont] = {}
+_FONT_INDEX: dict[str, Path] = {}
+STYLE_FONT_FALLBACK = {"body_bold": "body_semibold", "body_semibold": "body"}   # a look may give only some families
+
+
+def _font_index() -> dict[str, Path]:
+    """File name -> path for the open-licence fonts the looks use (SaaS image: fonts-* Debian packages; locally YTF_FONT_DIRS)."""
+    if not _FONT_INDEX:
+        import os
+
+        dirs = [d for d in os.environ.get("YTF_FONT_DIRS", "").split(os.pathsep) if d] + ["/usr/share/fonts"]
+        for d in dirs:
+            root = Path(d)
+            if root.is_dir():
+                for f in root.rglob("*"):
+                    if f.suffix.lower() in (".ttf", ".otf"):
+                        _FONT_INDEX.setdefault(f.name, f)
+        _FONT_INDEX.setdefault("", Path())   # scanned (even when nothing was found)
+    return _FONT_INDEX
+
+
+def style_font(family: str) -> Path | None:
+    """The active look's font file for this family, or None (the built-in fonts; also when the file isn't installed)."""
+    from .core.themes import active_style
+
+    fonts = active_style().get("fonts") or {}
+    name, fam = fonts.get(family), family
+    while not name and fam in STYLE_FONT_FALLBACK:
+        fam = STYLE_FONT_FALLBACK[fam]
+        name = fonts.get(fam)
+    if not name:
+        return None
+    path = _font_index().get(str(name))
+    return path if path and path.is_file() else None
 
 
 def font(family: str, size: int, variation: str = "Bold") -> ImageFont.FreeTypeFont:
-    """family: display (Bahnschrift, variable), body, body_bold, body_semibold, mono."""
+    """family: display (Bahnschrift, variable), body, body_bold, body_semibold, mono. A look (theme style "fonts") may swap the file."""
     size = max(6, int(round(size)))
-    key = (family, size, variation)
+    styled = style_font(family) if family != "mono" else None
+    key = (family, size, variation, str(styled or ""))
     cached = _FONT_CACHE.get(key)
     if cached is not None:
         return cached
+    if styled is not None:
+        loaded = ImageFont.truetype(str(styled), size=size)
+        _FONT_CACHE[key] = loaded
+        return loaded
     path = next((p for p in (FONT_FILES[family], FALLBACK_FILES[family], *LINUX_FILES[family]) if p.exists()), FALLBACK_FILES[family])
     loaded = ImageFont.truetype(str(path), size=size)
     if family == "display" and path == FONT_FILES["display"]:
@@ -245,7 +283,7 @@ def draw_text_lines(
 
 
 def font_like(fnt: ImageFont.FreeTypeFont, size: float) -> ImageFont.FreeTypeFont:
-    for (family, _size, variation), cached in list(_FONT_CACHE.items()):
+    for (family, _size, variation, _file), cached in list(_FONT_CACHE.items()):
         if cached is fnt:
             return font(family, int(round(size)), variation)
     return fnt.font_variant(size=int(round(size)))

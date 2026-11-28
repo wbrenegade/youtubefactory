@@ -166,6 +166,19 @@
       ],
       "tint_amount": 0.08,
       "saturation": 1.06
-    }
+    },
+    "side": "right",
+    "radius": 32,
+    "border": "none",
+    "caption": "box",
+    "topbar": "segments",
+    "kicker": "pill",
+    "fonts": {
+      "display": "Manrope-ExtraBold.ttf",
+      "body": "Lato-Regular.ttf",
+      "body_semibold": "Lato-Semibold.ttf",
+      "body_bold": "Lato-Bold.ttf"
+    },
+    "cover": "photo_right"
   }
 }

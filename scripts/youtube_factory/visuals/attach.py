@@ -82,3 +82,24 @@ def attach_media(root: Path, project: Any, content: dict[str, Any]) -> dict[str,
         sc["media"] = media
         report["attached"].append(sid)
     return report
+
+
+def cover_photo(content: dict[str, Any], out_dir: Path) -> str | None:
+    """A picture for the video's cover (2026-11-28): the first attached still that needs no credit line (rights "approved": AI images
+    and free-licence stock), preferring the opening scenes; a clip gives its frame at 1 s. None when the video has no such picture."""
+    import subprocess
+
+    for scene in content.get("scenes", []):
+        m = scene.get("media") or {}
+        if m.get("rights") != "approved" or not m.get("path") or not Path(m["path"]).is_file():
+            continue
+        if m.get("kind") == "image":
+            return str(m["path"])
+        if m.get("kind") == "video":
+            dest = Path(out_dir) / "cover_frame.jpg"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1", "-i", str(m["path"]), "-frames:v", "1", "-q:v", "3", str(dest)],
+                               capture_output=True, timeout=60)
+            if r.returncode == 0 and dest.is_file():
+                return str(dest)
+    return None

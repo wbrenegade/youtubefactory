@@ -280,7 +280,11 @@ GENERIC_SAFETY_CUE = re.compile(r"^\W*(never|do not|don't)\b|\b(wear (a |an |the
                                 r"avoid (injur\w*|sparks?|burns?|shocks?|contact|explosion\w*|fires?))\b", re.I)
 PROHIBITION = re.compile(r"\b(never|do not|don't|must not|should not|avoid)\b", re.I)
 CONTRAST = re.compile(r"\b(do not confuse|don't confuse|not as an?|rather than|instead of|separate from|separately from|not the same as|different from)\b", re.I)
-META = re.compile(r"\b(supplied|provided|available) (evidence|threshold|sources?|claims?|data)\b|\bthe evidence\b|\bevidence (here|does|doesn't|did)\b|\bsupported possibilities\b|\bsupported (checks?|inspection|steps?|causes?|tests?|areas?|procedures?)\b|\bclaim ids?\b", re.I)
+META = re.compile(r"\b(supplied|provided|available) (evidence|threshold|sources?|claims?|data)\b|\bthe evidence\b|\bevidence (here|does|doesn't|did)\b|\bsupported possibilities\b|\bsupported (checks?|inspection|steps?|causes?|tests?|areas?|procedures?)\b|\bclaim ids?\b"
+                  # 2026-11-28 (FaceFree MX-5 video): gaps in the research read out loud ("... test conditions are not specified here")
+                  r"|\b(?:not|n't) (?:specified|stated|given|provided|listed|reported|included|documented|disclosed) here\b"
+                  r"|\b(?:in|from) (?:the|these|our) sources\b|\bthe sources (?:do|did|don't|didn't|does|doesn't)\b"
+                  r"|\b(?:test|testing) (?:conditions|details) (?:are|were|aren't|weren't) (?:not )?(?:specified|stated|given|provided|known|available)\b", re.I)
 RATIONALE_CUE = re.compile(r"\b(because|or you|otherwise|can cause|could cause|may cause|will cause|to prevent|to avoid|which can|that can|risk\w*|or it|so you don't|can damage|could damage)\b", re.I)
 
 

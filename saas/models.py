@@ -65,6 +65,9 @@ class Workspace(Base):
     # rev 0007: referrals (code shared by this workspace; the workspace whose code was used at signup)
     referral_code: Mapped[str | None] = mapped_column(String(16), unique=True)
     referred_by: Mapped[str | None] = mapped_column(String(36), index=True)
+    # rev 0014: the narrator new videos use unless a topic picks one ("kokoro:<id>" | "clone:<voice_clones.id>") and the pace
+    voice: Mapped[str | None] = mapped_column(String(60))
+    pace: Mapped[str | None] = mapped_column(String(12))
 
 
 class WorkspaceMembership(Base):
@@ -198,6 +201,24 @@ class Topic(Base):
     series_id: Mapped[str | None] = mapped_column(String(36), index=True)   # revision 0012: the series (automation profile) this episode belongs to
     episode: Mapped[int | None] = mapped_column(Integer)                    # revision 0012: episode number within its series
     style: Mapped[str | None] = mapped_column(String(40))                   # revision 0013: themes/<id> picked by the customer; NULL = rotate looks
+    voice: Mapped[str | None] = mapped_column(String(60))                   # revision 0014: narrator for this topic; NULL = the workspace default
+    pace: Mapped[str | None] = mapped_column(String(12))                    # revision 0014: relaxed | natural | brisk; NULL = workspace default
+
+
+class VoiceClone(Base):
+    """A customer's own voice (revision 0014, Creator/Pro): a short recorded sample (an Asset, mono MP3) that fal.ai Chatterbox
+    imitates when narrating. Recorded consent: the customer confirmed it is their voice or they have the speaker's permission."""
+    __tablename__ = "voice_clones"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    sample_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    consent_text: Mapped[str] = mapped_column(Text, nullable=False)
+    consent_at: Mapped[datetime] = mapped_column(TS, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(TS, nullable=False, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(TS)
 
 
 class Character(Base):

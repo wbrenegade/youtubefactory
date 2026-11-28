@@ -219,6 +219,9 @@ class JobRun:
             self.character = character_for_job(platform, s, job.workspace_id, topic.character_id if topic else None) if self.ai_visuals_allowed else None
             self.clip_model = (topic.clip_model if topic else None) or None
             self.style = (topic.style if topic else None) or None   # NULL: FaceFree picks a look the workspace has not used lately
+            ws = s.get(Workspace, job.workspace_id)
+            self.voice = (topic.voice if topic else None) or (ws.voice if ws else None) or None   # NULL: the default narrator
+            self.pace = (topic.pace if topic else None) or (ws.pace if ws else None) or None
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -227,6 +230,21 @@ class JobRun:
         if job is None or job.attempt_id != self.attempt_id or job.lease_owner != self.worker_id:
             raise LostLease("this worker no longer owns the job")
         return job
+
+    def narration_for(self, root: Path, project: Any) -> dict[str, Any]:
+        """topic.json "narration" for this video: the chosen narrator and pace; a cloned voice's sample is copied into the tenant work dir."""
+        from scripts.youtube_factory.core.voices import narration_override
+
+        from .voices import sample_for_job
+
+        with self.platform.db.session() as s:
+            sample = sample_for_job(s, self.platform, self.workspace_id, self.voice, root / "voices")
+        if str(self.voice or "").startswith("clone:") and sample is None:
+            self.log("Your own voice isn't available for this video (deleted, or not in your plan), so the standard narrator is used")
+        out = narration_override(self.voice, self.pace, clone_sample=str(sample) if sample else None)
+        if sample:
+            out["spend_file"] = str(project.dir / VOICE_SPEND_FILE)
+        return out
 
     def character_for(self, root: Path) -> dict[str, Any] | None:
         """The topic's recurring character with its reference image copied into the tenant work dir (Pro), or None."""
@@ -862,6 +880,8 @@ class FactoryPipelineEngine:
                 Bud.set_budget(project, budget)
                 run.save_meta(project=slug)
         project = Project(root, slug)
+        # the narrator is chosen when the video is made, so a retried video uses the current voice settings
+        project.write("topic.json", {**project.read("topic.json"), "narration": run.narration_for(root, project)})
         events = _EventSink(run.log)
         policy = {"id": "saas-standard", "mode": "FULL_AUTOMATION", "domain": run.domain,
                   "gates": {"auto_script_approval": True, "stop_on_warning": True, "auto_visual_approval": True, "auto_ai_visual_approval": run.ai_visuals_allowed,
@@ -938,6 +958,9 @@ class FactoryPipelineEngine:
                        for f in (project.dir / d / "ai_spend.json" for d in ("visuals", "visuals_unused")) if f.is_file())
         run.record_cost("ai_image", round(ai_spend, 6))   # its own line: the platform's daily AI-image guard reads it
         run.record_cost("providers", round(float(ledger.total()) - spent_before - ai_spend, 6))
+        voice = project.read(VOICE_SPEND_FILE) or {}
+        if voice.get("total_usd"):   # the customer's own voice (fal.ai), recorded before each request: counts toward the spend caps
+            run.record_cost("voice_clone", round(float(voice["total_usd"]), 6))
         rfr = project.path("ready_for_review")
         report = project.read("render_report.json") or {}
         return EngineOutput(rfr / "video.mp4", rfr / "thumbnail.png" if (rfr / "thumbnail.png").is_file() else None, report.get("duration_seconds"),
@@ -955,6 +978,7 @@ def factory_shorts(folder: Path) -> list[tuple[Path, str]]:
 
 # Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).
 SAAS_AI_VISUAL_BUDGET = 1.40
+VOICE_SPEND_FILE = "voice_spend.json"   # the cloned voice's fal.ai spend for this video (narration.FalChatterboxEngine)
 MAX_CONFLICT_ROUNDS = 3
 SAAS_SCRIPT_REPAIR_BUDGET = 0.75   # one revision pass + its one JSON fix-up (each worst case ~$0.36 on the script model; a full script ~$0.80)
 VISUALS_REVIEWER = "FaceFree Standard Generation"

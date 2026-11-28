@@ -65,9 +65,14 @@ def scale_pauses(n: dict[str, Any]) -> dict[str, float]:
 def tts_config(root: Path, profile: dict[str, Any], overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     d, n = defaults(root), narration_settings(profile, overrides)
     pauses = scale_pauses(n)
-    return {"engine": d["engine"], "fallback_engine": d["fallback_engine"],
-            "kokoro": {"model_path": d["kokoro"]["model_path"], "voices_path": d["kokoro"]["voices_path"], "voice": n["voice"], "speed": n["speed"], "lang": d["kokoro"]["lang"]},
-            "sapi": dict(d["sapi"]), "pauses": pauses}
+    out = {"engine": d["engine"], "fallback_engine": d["fallback_engine"],
+           "kokoro": {"model_path": d["kokoro"]["model_path"], "voices_path": d["kokoro"]["voices_path"], "voice": n["voice"], "speed": n["speed"], "lang": d["kokoro"]["lang"]},
+           "sapi": dict(d["sapi"]), "pauses": pauses}
+    if n.get("engine") == "fal_chatterbox" and n.get("clone_sample"):
+        # the customer's own voice (FaceFree, 2026-11-28); if fal.ai fails the whole video falls back to Kokoro (one narrator)
+        out.update({"engine": "fal_chatterbox", "fallback_engine": d["engine"],
+                    "fal_chatterbox": {"sample": str(n["clone_sample"]), "clone_id": str(n.get("clone_id") or ""), "speed": n["speed"]}})
+    return out
 
 
 def loudnorm(profile: dict[str, Any], overrides: dict[str, Any] | None = None) -> str:

@@ -226,7 +226,109 @@ class PauseConfig:
     multiplier: float = 1.0
 
 
+def decode_audio(data: bytes, *, rate: int = 24000, tempo: float = 1.0) -> np.ndarray:
+    """Any audio file -> mono float32 at `rate` via ffmpeg (stdin/stdout only), optionally sped up without changing pitch."""
+    import subprocess
+
+    filters = [f"atempo={tempo:.3f}"] if abs(tempo - 1.0) > 0.005 else []
+    cmd = ["ffmpeg", "-v", "error", "-protocol_whitelist", "pipe", "-i", "pipe:0", *(["-af", ",".join(filters)] if filters else []),
+           "-ac", "1", "-ar", str(rate), "-f", "f32le", "pipe:1"]
+    proc = subprocess.run(cmd, input=data, capture_output=True, timeout=120)
+    if proc.returncode != 0 or not proc.stdout:
+        raise PipelineError(f"could not decode narration audio: {proc.stderr[:200]!r}")
+    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+
+
+class FalChatterboxEngine:
+    """The customer's own voice (FaceFree, 2026-11-28): Chatterbox zero-shot voice cloning on fal.ai ($0.025 per 1000 characters).
+
+    The reference sample goes inline as a base64 data URI (never a public link). Every sentence of the video is requested up front in
+    parallel (`prepare`), and its cost is written to `spend_file` BEFORE the request is sent (fail closed, like the AI clips). Chatterbox
+    has no speed setting, so the pace is applied with ffmpeg's atempo (same pitch)."""
+
+    name = "fal_chatterbox"
+    ENDPOINT = "fal-ai/chatterbox/text-to-speech"
+    USD_PER_1K_CHARS = 0.025
+    RATE = 24000
+    POLL_SECONDS = 1.5
+    MAX_WAIT = 240.0
+
+    def __init__(self, *, sample: Path, speed: float, spend_file: Path | None, key: str, client: Any = None, workers: int = 4) -> None:
+        if not key:
+            raise PipelineError("FAL_KEY is not set: the cloned voice can't be used")
+        sample = Path(sample)
+        if not sample.is_file():
+            raise PipelineError("the voice sample for this cloned voice is missing")
+        import base64
+
+        mime = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg"}.get(sample.suffix.lower(), "audio/mpeg")
+        self.reference = f"data:{mime};base64," + base64.b64encode(sample.read_bytes()).decode("ascii")
+        if client is None:
+            from .visuals.ai_clips import FalClient
+
+            client = FalClient(key)
+        self.client, self.speed, self.spend_file, self.workers = client, float(speed), spend_file, max(1, int(workers))
+        self._cache: dict[str, np.ndarray] = {}
+
+    def _record(self, chars: int) -> None:
+        if self.spend_file is None:
+            return
+        import json
+        import threading
+
+        lock = getattr(FalChatterboxEngine, "_lock", None) or threading.Lock()
+        FalChatterboxEngine._lock = lock
+        with lock:
+            path = Path(self.spend_file)
+            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"total_usd": 0.0, "characters": 0, "requests": 0}
+            data["characters"] = int(data["characters"]) + chars
+            data["requests"] = int(data["requests"]) + 1
+            data["total_usd"] = round(float(data["total_usd"]) + chars / 1000 * self.USD_PER_1K_CHARS, 6)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    def _fetch(self, text: str) -> np.ndarray:
+        import time
+
+        self._record(len(text))   # counted as charged before submitting: a request that may have run is never free
+        req = self.client.submit(self.ENDPOINT, {"text": text, "audio_url": self.reference, "exaggeration": 0.35, "temperature": 0.6, "cfg": 0.5, "seed": 11})
+        waited = 0.0
+        while True:
+            st = str(self.client.status(req).get("status", "")).upper()
+            if st == "COMPLETED":
+                break
+            if st in ("FAILED", "ERROR", "CANCELLED") or waited > self.MAX_WAIT:
+                raise PipelineError(f"cloned voice request {st.lower() or 'timed out'}")
+            time.sleep(self.POLL_SECONDS)
+            waited += self.POLL_SECONDS
+        url = ((self.client.result(req) or {}).get("audio") or {}).get("url")
+        if not url:
+            raise PipelineError("cloned voice returned no audio")
+        status, _h, body = self.client.http(url, headers={"Accept": "audio/*"}, timeout=120.0, retries=2)
+        if int(status) >= 300 or len(body) < 1000:
+            raise PipelineError(f"cloned voice download failed: HTTP {status}")
+        return decode_audio(body, rate=self.RATE, tempo=self.speed)
+
+    def prepare(self, sentences: list[str]) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        todo = list(dict.fromkeys(s for s in sentences if s not in self._cache))
+        with ThreadPoolExecutor(self.workers) as pool:
+            for text, audio in zip(todo, pool.map(self._fetch, todo)):
+                self._cache[text] = audio
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        if text not in self._cache:
+            self._cache[text] = self._fetch(text)
+        return self._cache[text], self.RATE
+
+
 def build_engine(tts_config: dict[str, Any], project_root: Path, engine_name: str) -> SentenceEngine:
+    if engine_name == "fal_chatterbox":
+        cfg = tts_config.get("fal_chatterbox", {})
+        spend = cfg.get("spend_file")
+        return FalChatterboxEngine(sample=Path(str(cfg.get("sample", ""))), speed=float(cfg.get("speed", 1.0)),
+                                   spend_file=Path(spend) if spend else None, key=os.environ.get("FAL_KEY", "").strip())
     if engine_name == "kokoro":
         kokoro_cfg = tts_config.get("kokoro", {})
         model_path = project_root / kokoro_cfg.get("model_path", "models/kokoro/kokoro-v1.0.onnx")
@@ -276,6 +378,8 @@ def narrate_scenes(
         try:
             engine = build_engine(tts_config, project_root, engine_name)
             log(f"Narration engine: {engine_name}")
+            if hasattr(engine, "prepare"):   # remote engines fetch every sentence of the video up front, in parallel
+                engine.prepare([s for scene in video_spec["scenes"] for s in split_sentences(scene["narration"])])
             return [
                 _narrate_scene(engine, scene, index, len(video_spec["scenes"]), pauses, audio_dir, text_dir, log)
                 for index, scene in enumerate(video_spec["scenes"])

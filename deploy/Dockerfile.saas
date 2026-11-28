@@ -24,7 +24,7 @@ assert not bad, f'checksum mismatch: {bad}'"
 FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_MODE=saas YTF_KOKORO_DIR=/app/models/kokoro HOME=/tmp XDG_CACHE_HOME=/tmp/.cache MPLCONFIGDIR=/tmp/.mpl \
     PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-liberation2 libfribidi0 libharfbuzz0b && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-liberation2 fonts-bebas-neue fonts-league-spartan fonts-inter fonts-manrope fonts-roboto-slab fonts-comfortaa fonts-lato fonts-vollkorn fonts-cabin libfribidi0 libharfbuzz0b && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin ytf \
     && mkdir -p /work && chown 10001:10001 /work   # a new volume mounted here inherits this ownership (the only writable app path)
 WORKDIR /app

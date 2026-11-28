@@ -166,6 +166,20 @@
       ],
       "tint_amount": 0.12,
       "saturation": 1.12
-    }
+    },
+    "side": "left",
+    "radius": 26,
+    "border": "accent",
+    "caption": "bar",
+    "topbar": "dots",
+    "kicker": "tag",
+    "uppercase_titles": true,
+    "fonts": {
+      "display": "LeagueSpartan-ExtraBold.otf",
+      "body": "Manrope-Regular.ttf",
+      "body_semibold": "Manrope-SemiBold.ttf",
+      "body_bold": "Manrope-Bold.ttf"
+    },
+    "cover": "photo_band"
   }
 }

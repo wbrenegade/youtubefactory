@@ -26,8 +26,56 @@ TEXT_ZONE = Rect(64, 92, 700, 628)
 ART_ZONE = Rect(736, 64, TW - 56, TH - 64)
 MIN_HEADLINE_PX = 84
 MIN_SECOND_PX = 40
-KNOWN_KEYS = {"engine", "style", "headline", "subtext", "value", "icon", "left_icon", "right_icon", "highlight", "footer", "allow_footer"}
+KNOWN_KEYS = {"engine", "style", "headline", "subtext", "value", "icon", "left_icon", "right_icon", "highlight", "footer", "allow_footer", "photo"}
 STYLES = ("subject_headline", "split_comparison", "concept_diagram", "icon_focal", "timeline_focal", "statistic_focal", "question_answer")
+# 2026-11-28: covers built on one of the video's own pictures (`photo`, chosen by visuals.attach.cover_photo); the look picks the layout
+PHOTO_COVERS = ("photo_full", "photo_right", "photo_left", "photo_band")
+PHOTO_TEXT_ZONES = {"photo_full": Rect(64, 92, 760, 628), "photo_right": Rect(64, 92, 600, 628), "photo_left": Rect(680, 92, TW - 64, 628),
+                    "photo_band": Rect(80, 438, TW - 80, 640)}
+
+
+def _cover_fit(path: str, w: int, h: int) -> Image.Image:
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        scale = max(w / im.width, h / im.height)
+        im = im.resize((max(w, round(im.width * scale)), max(h, round(im.height * scale))), Image.LANCZOS)
+        x, y = (im.width - w) // 2, (im.height - h) // 2
+        return im.crop((x, y, x + w, y + h))
+
+
+def _photo_cover(layout: str, photo: str, S: int) -> tuple[Image.Image, Rect, tuple[int, int, int]]:
+    """(2x background with the picture placed for `layout`, the text zone, the headline colour). Text always sits on a darkened or solid
+    area so the contrast check passes; the picture is colour graded like the video's shots."""
+    from .visuals.compositor import grade
+
+    W, H = TW * S, TH * S
+    base = Image.new("RGB", (W, H))
+    for i in range(60):
+        ImageDraw.Draw(base).rectangle((0, H * i / 60, W, H * (i + 1) / 60 + 1), fill=mix(gfx.BG_TOP, gfx.BG_BOTTOM, i / 60))
+    zone = PHOTO_TEXT_ZONES[layout]
+    if layout in ("photo_full", "photo_band"):
+        pic = grade(_cover_fit(photo, W, H))
+        base = pic.copy()
+        shade = Image.new("L", (W, 1), 0)
+        for x in range(W):
+            if layout == "photo_full":   # dark on the left where the headline sits, clear on the right
+                a = max(0.0, 1 - x / (W * 0.72)) ** 1.15 * 0.88
+                shade.putpixel((x, 0), int(255 * a))
+        if layout == "photo_full":
+            base = Image.composite(Image.new("RGB", (W, H), (6, 6, 10)), base, shade.resize((W, H)))
+        else:   # a solid accent band across the bottom with the headline on it
+            d = ImageDraw.Draw(base)
+            d.rectangle((0, int(410 * S), W, int(668 * S)), fill=mix(gfx.BG_TOP, (0, 0, 0), 0.35))
+            d.rectangle((0, int(410 * S), W, int(422 * S)), fill=gfx.BLUE)
+        return base, zone, gfx.WHITE
+    split = int(W * 0.47)
+    pic = grade(_cover_fit(photo, W - split + int(160 * S), H))
+    mask = Image.new("L", (pic.width, 1), 255)
+    for x in range(int(160 * S)):   # soft edge into the solid side
+        mask.putpixel((x if layout == "photo_right" else pic.width - 1 - x, 0), int(255 * (x / (160 * S)) ** 1.4))
+    px = split - int(160 * S) if layout == "photo_right" else 0
+    base.paste(pic, (px, 0), mask.resize(pic.size))
+    return base, zone, gfx.WHITE
 
 
 def _art(c: Canvas, style: str, cfg: dict[str, Any]) -> dict[str, Rect]:
@@ -111,29 +159,43 @@ def render_thumbnail_generic(video_spec: dict[str, Any], output_path: Path) -> d
         errors.append("footer slogans are off by default (set allow_footer to use one)")
 
     S = 2
-    img = Image.new("RGB", (TW * S, TH * S), (0, 0, 0))
-    c = Canvas(img, S)
-    for i in range(60):
-        y0 = TH * i / 60
-        c.rect((0, y0, TW, y0 + TH / 60 + 1), fill=rgba(mix(gfx.BG_TOP, gfx.BG_BOTTOM, i / 60)))
-    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    Canvas(glow, S).circle(ART_ZONE.cx, ART_ZONE.cy, 260, fill=rgba(gfx.BLUE, 0.35))
-    img = Image.alpha_composite(img.convert("RGBA"), glow.filter(ImageFilter.GaussianBlur(80 * S))).convert("RGB")
-    background_only = img.resize((TW, TH), Image.LANCZOS).convert("RGB")
-    c = Canvas(img, S)
-    art_boxes = _art(c, style, cfg)
+    from .core.themes import active_style
+
+    cover = str(active_style().get("cover") or "classic")
+    photo = str(cfg.get("photo") or "")
+    use_photo = cover in PHOTO_COVERS and photo and Path(photo).is_file() and style != "statistic_focal"
+    text_zone = TEXT_ZONE
+    if use_photo:
+        img, text_zone, _ink = _photo_cover(cover, photo, S)
+        background_only = img.resize((TW, TH), Image.LANCZOS).convert("RGB")
+        art_boxes: dict[str, Rect] = {}
+        style = cover
+    else:
+        img = Image.new("RGB", (TW * S, TH * S), (0, 0, 0))
+        c = Canvas(img, S)
+        for i in range(60):
+            y0 = TH * i / 60
+            c.rect((0, y0, TW, y0 + TH / 60 + 1), fill=rgba(mix(gfx.BG_TOP, gfx.BG_BOTTOM, i / 60)))
+        glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        Canvas(glow, S).circle(ART_ZONE.cx, ART_ZONE.cy, 260, fill=rgba(gfx.BLUE, 0.35))
+        img = Image.alpha_composite(img.convert("RGBA"), glow.filter(ImageFilter.GaussianBlur(80 * S))).convert("RGB")
+        background_only = img.resize((TW, TH), Image.LANCZOS).convert("RGB")
+        c = Canvas(img, S)
+        art_boxes = _art(c, style, cfg)
 
     plan: list[tuple[str, Any, tuple[int, int, int], tuple[float, float], Rect]] = []
-    head = fit_text(headline, family="display", max_width=TEXT_ZONE.w, max_height=TEXT_ZONE.h * (0.66 if subtext else 0.9), max_size=128, min_size=MIN_HEADLINE_PX, max_lines=3, variation="Bold SemiCondensed")
+    TZ = text_zone
+    lines = 2 if style == "photo_band" else 3
+    head = fit_text(headline, family="display", max_width=TZ.w, max_height=TZ.h * (0.66 if subtext else 0.9), max_size=128, min_size=MIN_HEADLINE_PX, max_lines=lines, variation="Bold SemiCondensed")
     if not head.fits and not subtext:  # wider server fonts (Liberation Sans, not Bahnschrift) can need a 4th line for a 5-word headline
-        four = fit_text(headline, family="display", max_width=TEXT_ZONE.w, max_height=TEXT_ZONE.h * 0.9, max_size=128, min_size=MIN_HEADLINE_PX, max_lines=4, variation="Bold SemiCondensed")
+        four = fit_text(headline, family="display", max_width=TZ.w, max_height=TZ.h * 0.9, max_size=128, min_size=MIN_HEADLINE_PX, max_lines=lines + 1, variation="Bold SemiCondensed")
         head = four if four.fits else head
-    sub = fit_text(subtext, family="display", max_width=TEXT_ZONE.w, max_height=TEXT_ZONE.h * 0.26, max_size=60, min_size=MIN_SECOND_PX, max_lines=2, variation="SemiBold") if subtext else None
+    sub = fit_text(subtext, family="display", max_width=TZ.w, max_height=TZ.h * 0.26, max_size=60, min_size=MIN_SECOND_PX, max_lines=2, variation="SemiBold") if subtext else None
     block = head.height + ((30 + sub.height) if sub else 0)
-    y = TEXT_ZONE.y0 + max(0.0, (TEXT_ZONE.h - block) / 2)
-    plan.append((headline, head, gfx.WHITE, (TEXT_ZONE.x0, y), TEXT_ZONE))
+    y = TZ.y0 + max(0.0, (TZ.h - block) / 2)
+    plan.append((headline, head, gfx.WHITE, (TZ.x0, y), TZ))
     if sub:
-        plan.append((subtext, sub, gfx.AMBER, (TEXT_ZONE.x0, y + head.height + 30), TEXT_ZONE))
+        plan.append((subtext, sub, gfx.AMBER, (TZ.x0, y + head.height + 30), TZ))
     if value:
         panel = art_boxes["stat_panel"]
         val = fit_text(value, family="display", max_width=panel.w - 60, max_height=panel.h - 60, max_size=170, min_size=72, max_lines=2, variation="Bold SemiCondensed")
@@ -155,16 +217,16 @@ def render_thumbnail_generic(video_spec: dict[str, Any], output_path: Path) -> d
             errors.append(f"'{text}' {entry['box']} leaves the safe area")
         if not zone.contains(rect):
             errors.append(f"'{text}' {entry['box']} leaves its zone")
-        if zone is TEXT_ZONE:
+        if zone is TZ:
             for name, box in art_boxes.items():
                 if rect.intersects(box):
                     errors.append(f"'{text}' overlaps the {name} graphic")
         minimum = MIN_HEADLINE_PX if text == headline else MIN_SECOND_PX
         if fitted.size < minimum:
             errors.append(f"'{text}' is {fitted.size}px; minimum is {minimum}px")
-        base = background_only if zone is TEXT_ZONE else final
+        base = background_only if zone is TZ else final
         sample = base.crop(tuple(int(v) for v in rect.tuple())).resize((1, 1), Image.BOX).getpixel((0, 0))
-        if zone is not TEXT_ZONE:
+        if zone is not TZ:
             sample = gfx.CARD  # the value sits on the stat panel
         ratio = contrast_ratio(color, sample)
         entry["contrast"] = round(ratio, 2)
@@ -184,4 +246,4 @@ def render_thumbnail_generic(video_spec: dict[str, Any], output_path: Path) -> d
     with Image.open(output_path) as saved:
         if saved.size != (TW, TH):
             errors.append(f"saved thumbnail is {saved.size}, expected {(TW, TH)}")
-    return {"path": str(output_path), "size": [TW, TH], "engine": "generic", "style": style, "text_ideas": len(ideas), "text": checks, "errors": errors, "warnings": warnings}
+    return {"path": str(output_path), "size": [TW, TH], "engine": "generic", "style": style, "cover": cover if use_photo else "classic", "text_ideas": len(ideas), "text": checks, "errors": errors, "warnings": warnings}

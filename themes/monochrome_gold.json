@@ -166,6 +166,20 @@
       ],
       "tint_amount": 0.0,
       "saturation": 0.15
-    }
+    },
+    "side": "right",
+    "radius": 2,
+    "border": "accent",
+    "caption": "clean",
+    "topbar": "line",
+    "kicker": "tag",
+    "uppercase_titles": true,
+    "fonts": {
+      "display": "BebasNeue-Bold.otf",
+      "body": "Lato-Regular.ttf",
+      "body_semibold": "Lato-Semibold.ttf",
+      "body_bold": "Lato-Bold.ttf"
+    },
+    "cover": "photo_full"
   }
 }

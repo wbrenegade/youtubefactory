@@ -375,6 +375,16 @@ def can_use_ai_clips(s: Session, platform: Platform, workspace_id: str) -> Decis
     return can_use_ai_visuals(s, platform, workspace_id)
 
 
+def can_clone_voice(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """Narrating with the customer's own cloned voice (Creator/Pro): fal.ai Chatterbox, about $0.025 per 1000 characters."""
+    sub = subscription_for(s, workspace_id)
+    if not platform.flag(s, "voice_clone"):
+        return Decision(False, "Your own voice isn't available yet.", "FEATURE_OFF")
+    if not entitlements(platform, sub).features.get("voice_clone"):
+        return Decision(False, "Using your own voice is included in the Creator and Pro plans.", "PLAN")
+    return Decision(True)
+
+
 def clip_units_used(s: Session, platform: Platform, workspace_id: str) -> int:
     """AI clip allowance units used in the current billing period (AI_CLIP_UNITS rows; a clip counts once it was submitted)."""
     since = _period_start(subscription_for(s, workspace_id), platform.now())

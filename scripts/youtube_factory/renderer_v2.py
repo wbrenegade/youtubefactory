@@ -37,6 +37,8 @@ FADE_OUT = 1.0
 
 LAYOUTS = {
     "split": {"text": Rect(96, 150, 742, 836), "stage": Rect(786, 150, WIDTH - 96, 836)},
+    # 2026-11-28: looks with style side "right" mirror the split (same sizes, so every scene class draws the same)
+    "split_right": {"text": Rect(WIDTH - 742, 150, WIDTH - 96, 836), "stage": Rect(96, 150, WIDTH - 786, 836)},
     "hero": {"text": Rect(140, 186, 1000, 470), "stage": Rect(96, 136, WIDTH - 96, 846)},
     "wide": {"text": Rect(96, 136, WIDTH - 96, 304), "stage": Rect(96, 320, WIDTH - 96, 846)},
     # Phase 3.4: slim title strip + full-width stage for full-screen diagrams / minimal-text scenes
@@ -116,15 +118,28 @@ def text_sprite(fitted: FittedText, color: tuple[int, ...], *, align: str = "lef
 
 
 def chip_sprite(text: str, color: tuple[int, int, int], size: int) -> Image.Image:
+    from .core.themes import active_style
+
+    kind = active_style().get("kicker", "pill")
     fnt = font("display", size, "Bold")
     tw = measure(text, fnt)[2]
     h = int(size * 1.0 + 20)
     w = int(tw + 40)
     scale = 2
+    if kind == "text":   # plain accent text over a short accent rule
+        w = int(tw + 8)
     img = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=h * scale // 2, fill=rgba(color, 0.16), outline=rgba(color, 0.9), width=2 * scale)
-    d.text((w * scale / 2, h * scale / 2 + scale), text, font=font("display", size * scale, "Bold"), fill=rgba(color), anchor="mm")
+    ink = rgba(color)
+    if kind == "tag":    # solid square-cornered tag with dark text
+        d.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=4 * scale, fill=rgba(color))
+        ink = (10, 10, 14, 255)
+    elif kind == "text":
+        d.rounded_rectangle((0, h * scale - 5 * scale, 46 * scale, h * scale - 1), radius=2 * scale, fill=rgba(color))
+    else:
+        d.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=h * scale // 2, fill=rgba(color, 0.16), outline=rgba(color, 0.9), width=2 * scale)
+    cx = (w * scale / 2) if kind != "text" else 0
+    d.text((cx, h * scale / 2 + scale - (3 * scale if kind == "text" else 0)), text, font=font("display", size * scale, "Bold"), fill=ink, anchor="mm" if kind != "text" else "lm")
     return img.resize((w, h), Image.LANCZOS)
 
 
@@ -139,7 +154,10 @@ class SceneRuntime:
         self.timing = timing
         cls = scene_class(scene["visual_type"])
         self.layout = scene.get("layout") or cls.layout  # render-only override (Phase 3.4 visual plans)
-        zones = LAYOUTS[self.layout]
+        from .core.themes import active_style
+
+        self.look = active_style()
+        zones = LAYOUTS["split_right" if self.layout == "split" and self.look.get("side") == "right" else self.layout]
         self.text_zone: Rect = zones["text"]
         self.stage_rect: Rect = zones["stage"]
         self.stage = cls(scene, timing, self.stage_rect.w, self.stage_rect.h)
@@ -147,7 +165,8 @@ class SceneRuntime:
         self.sprites: list[Sprite] = []
         self.captions: list[Sprite] = []
         self._static: Image.Image | None = None
-        self._mask = rounded_mask((int(self.stage_rect.w), int(self.stage_rect.h)), 22 if self.layout != "hero" else 28)
+        self._radius = int(self.look.get("radius", 22)) if self.layout != "hero" else max(6, int(self.look.get("radius", 22)) + 6)
+        self._mask = rounded_mask((int(self.stage_rect.w), int(self.stage_rect.h)), self._radius)
         self._border = self._build_border()
         self._build_text_column()
         self._build_captions()
@@ -162,9 +181,14 @@ class SceneRuntime:
         img = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         edge = CARD_EDGE if self.layout != "hero" else HERO_EDGE
-        d.rounded_rectangle((1, 1, w * 2 - 2, h * 2 - 2), radius=44 if self.layout != "hero" else 56, outline=edge + (255,), width=4)
         accent = self.stage.accent
-        d.rounded_rectangle((60, 1, 260, 7), radius=3, fill=accent + (255,))
+        border = self.look.get("border", "line")
+        if border == "accent":   # a bold accent frame
+            d.rounded_rectangle((2, 2, w * 2 - 3, h * 2 - 3), radius=self._radius * 2, outline=accent + (255,), width=8)
+        elif border != "none":
+            d.rounded_rectangle((1, 1, w * 2 - 2, h * 2 - 2), radius=self._radius * 2, outline=edge + (255,), width=4)
+        if border != "accent":
+            d.rounded_rectangle((60, 1, 260, 7), radius=3, fill=accent + (255,))
         return img.resize((w, h), Image.LANCZOS)
 
     def _register_screen(self, owner: str, text: str, rect: Rect, zone: Rect, fits: bool, appear: float = 0.0, vanish: float = math.inf) -> None:
@@ -175,14 +199,15 @@ class SceneRuntime:
         accent = self.stage.accent
         kicker = str(scene.get("kicker", "")).upper()
         points = [p for p in scene.get("key_points", []) if str(p.get("text", "")).strip()]
+        headline = str(scene["headline"]).upper() if self.look.get("uppercase_titles") else scene["headline"]
         if self.layout == "split":
-            self._stack_split(zone, kicker, scene["headline"], scene["subhead"], points, accent)
+            self._stack_split(zone, kicker, headline, scene["subhead"], points, accent)
         elif self.layout == "hero":
-            self._stack_simple(zone, kicker, scene["headline"], scene["subhead"], accent, headline_max=104, sub_max=40)
+            self._stack_simple(zone, kicker, headline, scene["subhead"], accent, headline_max=104, sub_max=40)
         elif self.layout == "focus":
-            self._stack_focus(zone, kicker, scene["headline"], accent)
+            self._stack_focus(zone, kicker, headline, accent)
         else:
-            self._stack_wide(zone, kicker, scene["headline"], scene["subhead"], accent)
+            self._stack_wide(zone, kicker, headline, scene["subhead"], accent)
 
     def _stack_split(self, zone: Rect, kicker: str, headline: str, subhead: str, points: list[dict[str, Any]], accent: tuple[int, int, int]) -> None:
         for scale in (1.0, 0.92, 0.85, 0.78, 0.72):
@@ -307,14 +332,32 @@ class SceneRuntime:
             start = max(0.05, starts[i] - 0.1)
             end = (starts[i + 1] - 0.12) if i + 1 < n else end_all
             fitted = fit_text(text, family="body_semibold", max_width=zone.w - 120, max_height=zone.h - 36, max_size=42, min_size=30, max_lines=2, variation="Regular", leading=0.98)
-            box_w = int(fitted.width + 84)
-            box_h = int(fitted.height + 36)
-            img = Image.new("RGBA", (box_w * 2, box_h * 2), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.rounded_rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), radius=28, fill=caption_fill)
-            d.rounded_rectangle((20, 26, 28, box_h * 2 - 26), radius=4, fill=self.stage.accent + (255,))
-            img = img.resize((box_w, box_h), Image.LANCZOS)
-            draw_text_lines(ImageDraw.Draw(img), fitted, (50, 16), WHITE, align="center", box_width=fitted.width)
+            kind = self.look.get("caption", "box")
+            if kind == "bar":     # a full-width strip across the caption zone
+                box_w, box_h = int(zone.w), int(fitted.height + 36)
+                img = Image.new("RGBA", (box_w * 2, box_h * 2), (0, 0, 0, 0))
+                d = ImageDraw.Draw(img)
+                d.rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), fill=caption_fill)
+                d.rectangle((0, 0, box_w * 2 - 1, 5), fill=self.stage.accent + (255,))
+                img = img.resize((box_w, box_h), Image.LANCZOS)
+                draw_text_lines(ImageDraw.Draw(img), fitted, ((box_w - fitted.width) / 2, 18), WHITE, align="center", box_width=fitted.width)
+            elif kind == "clean":   # no box: bold text with a dark outline
+                box_w, box_h = int(fitted.width + 40), int(fitted.height + 30)
+                img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+                d = ImageDraw.Draw(img)
+                for line_i, line in enumerate(fitted.lines):
+                    lw = measure(line, fitted.font)[2]
+                    d.text((box_w / 2 - lw / 2, 15 + line_i * fitted.line_height), line, font=fitted.font, fill=WHITE + (255,) if len(WHITE) == 3 else WHITE,
+                           stroke_width=max(3, fitted.size // 10), stroke_fill=(0, 0, 0, 235))
+            else:
+                box_w = int(fitted.width + 84)
+                box_h = int(fitted.height + 36)
+                img = Image.new("RGBA", (box_w * 2, box_h * 2), (0, 0, 0, 0))
+                d = ImageDraw.Draw(img)
+                d.rounded_rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), radius=28, fill=caption_fill)
+                d.rounded_rectangle((20, 26, 28, box_h * 2 - 26), radius=4, fill=self.stage.accent + (255,))
+                img = img.resize((box_w, box_h), Image.LANCZOS)
+                draw_text_lines(ImageDraw.Draw(img), fitted, (50, 16), WHITE, align="center", box_width=fitted.width)
             x = int(WIDTH / 2 - box_w / 2)
             y = int(zone.y1 - box_h)
             self.captions.append(Sprite(img, x, y, start, end, slide=0, fade=0.18))
@@ -343,6 +386,8 @@ class SceneRuntime:
         self.topbar = img
         gap = 10 if self.bar_count <= 12 else 6
         seg_w = min(72.0, (560 - gap * (self.bar_count - 1)) / self.bar_count)
+        if self.look.get("topbar") == "dots":
+            seg_w = min(28.0, seg_w)
         total = self.bar_count * seg_w + (self.bar_count - 1) * gap
         self.seg_x0 = TOPBAR.x1 - total
         self.seg_geom = [(self.seg_x0 + i * (seg_w + gap), seg_w) for i in range(self.bar_count)]
@@ -496,13 +541,23 @@ class SceneRuntime:
         frame.alpha_composite(self.topbar, (int(TOPBAR.x0), int(TOPBAR.y0)))
         d = ImageDraw.Draw(frame, "RGBA")
         progress = clamp01(t / max(0.01, self.timing.duration))
-        for i, (x, w) in enumerate(self.seg_geom):
-            y = TOPBAR.cy - 3
-            d.rounded_rectangle((x, y, x + w, y + 6), radius=3, fill=(255, 255, 255, 34))
-            local = self.bar_fill[0] + (self.bar_fill[1] - self.bar_fill[0]) * progress
-            fill = 1.0 if i < self.bar_index else (local if i == self.bar_index else 0.0)
-            if fill > 0:
-                d.rounded_rectangle((x, y, x + max(6, w * fill), y + 6), radius=3, fill=BLUE + (240,))
+        local = self.bar_fill[0] + (self.bar_fill[1] - self.bar_fill[0]) * progress
+        bar = self.look.get("topbar", "segments")
+        if bar == "line":   # one thin line across the whole width at the very top
+            done = (self.bar_index + local) / max(1, self.bar_count)
+            d.rectangle((0, 0, WIDTH, 5), fill=(255, 255, 255, 30))
+            d.rectangle((0, 0, int(WIDTH * done), 5), fill=BLUE + (245,))
+        else:
+            for i, (x, w) in enumerate(self.seg_geom):
+                fill = 1.0 if i < self.bar_index else (local if i == self.bar_index else 0.0)
+                if bar == "dots":
+                    cx, cy, r = x + w / 2, TOPBAR.cy, 7 if i == self.bar_index else 5
+                    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(BLUE + (240,)) if fill > 0 else (255, 255, 255, 46))
+                    continue
+                y = TOPBAR.cy - 3
+                d.rounded_rectangle((x, y, x + w, y + 6), radius=3, fill=(255, 255, 255, 34))
+                if fill > 0:
+                    d.rounded_rectangle((x, y, x + max(6, w * fill), y + 6), radius=3, fill=BLUE + (240,))
         for sprite in self.captions:
             composite_sprite(frame, sprite, t)
         return frame

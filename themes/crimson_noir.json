@@ -166,6 +166,20 @@
       ],
       "tint_amount": 0.1,
       "saturation": 1.0
-    }
+    },
+    "side": "right",
+    "radius": 6,
+    "border": "none",
+    "caption": "bar",
+    "topbar": "line",
+    "kicker": "tag",
+    "uppercase_titles": true,
+    "fonts": {
+      "display": "BebasNeue-Bold.otf",
+      "body": "Inter-Regular.otf",
+      "body_semibold": "Inter-SemiBold.otf",
+      "body_bold": "Inter-Bold.otf"
+    },
+    "cover": "photo_full"
   }
 }

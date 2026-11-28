@@ -166,6 +166,19 @@
       ],
       "tint_amount": 0.12,
       "saturation": 0.85
-    }
+    },
+    "side": "left",
+    "radius": 18,
+    "border": "line",
+    "caption": "bar",
+    "topbar": "segments",
+    "kicker": "text",
+    "fonts": {
+      "display": "InterDisplay-ExtraBold.otf",
+      "body": "Inter-Regular.otf",
+      "body_semibold": "Inter-SemiBold.otf",
+      "body_bold": "Inter-Bold.otf"
+    },
+    "cover": "photo_band"
   }
 }

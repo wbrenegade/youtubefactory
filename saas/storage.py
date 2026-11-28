@@ -22,8 +22,8 @@ from sqlalchemy.orm import Session
 from .models import Asset
 from .security import sign_url_params
 
-KEY_RE = re.compile(r"^ws/[0-9a-f-]{36}/(video|thumbnail|narration|image|upload|working|metadata|character|captions|short)/[0-9a-f-]{36}\.(mp4|png|jpg|webp|wav|json|srt)$")
-KINDS = ("video", "thumbnail", "narration", "image", "upload", "working", "metadata", "character", "captions", "short")
+KEY_RE = re.compile(r"^ws/[0-9a-f-]{36}/(video|thumbnail|narration|image|upload|working|metadata|character|captions|short|voice)/[0-9a-f-]{36}\.(mp4|png|jpg|webp|wav|json|srt|mp3)$")
+KINDS = ("video", "thumbnail", "narration", "image", "upload", "working", "metadata", "character", "captions", "short", "voice")
 
 
 def make_key(workspace_id: str, kind: str, ext: str) -> str:

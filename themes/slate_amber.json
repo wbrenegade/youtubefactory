@@ -166,6 +166,19 @@
       ],
       "tint_amount": 0.06,
       "saturation": 0.92
-    }
+    },
+    "side": "left",
+    "radius": 12,
+    "border": "line",
+    "caption": "clean",
+    "topbar": "line",
+    "kicker": "text",
+    "fonts": {
+      "display": "RobotoSlab-Bold.otf",
+      "body": "Inter-Regular.otf",
+      "body_semibold": "Inter-SemiBold.otf",
+      "body_bold": "Inter-Bold.otf"
+    },
+    "cover": "photo_left"
   }
 }

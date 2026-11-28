@@ -97,7 +97,14 @@ def choose_visual(kind: str, sentences: list[str], allowed: list[str], wrap: boo
         if wrap:  # Phase 8.3: long grounded sentences wrap (or move into the body under a neutral label) instead of overflowing one line
             card["wrap"] = True
         return card
-    if kind in ("explanation", "cause") and len(cl) >= 2:
+    flow_ok = len(cl) >= 2
+    if wrap and flow_ok:
+        # generic profiles (2026-11-28): a flow is steps, not one sentence cut at its commas ("The model year, tires, surface, weather"
+        # -> "and complete test conditions..."): nodes must come from 2+ sentences and none may be a list fragment
+        sources = {i for i, s in enumerate(sentences) for c in cl[:4] if c in s}
+        fragment = re.compile(r"^(and|or|but|nor|plus|as well as|including)\b", re.I)
+        flow_ok = len(sources) >= 2 and not any(fragment.match(c.strip()) for c in cl[:4])
+    if kind in ("explanation", "cause") and flow_ok:
         for t in ("process_flow", "cause_effect", "flow"):
             if t in allowed:
                 return {"type": t, "nodes": [{"text": c} for c in cl[:4]]}
@@ -108,6 +115,10 @@ def choose_visual(kind: str, sentences: list[str], allowed: list[str], wrap: boo
     if cl:
         if kind in ("hook", "ending") and "fullscreen_headline" in allowed:
             return {"type": "fullscreen_headline", "statement": cl[0], "tone": "info"}
+        if wrap and not flow_ok:   # generic: a whole sentence reads better than two halves of one
+            whole = [s.strip().rstrip(".!?") for s in sentences if 3 <= len(s.split()) and len(s.strip()) <= 110]
+            if whole:
+                return {"type": "callout", "statement": whole[0], "detail": "", "icon": icon, "tone": "info", "wrap": True}
         return {"type": "callout", "statement": cl[0], "detail": cl[1] if len(cl) > 1 else "", "icon": icon, "tone": "info"}
     short = min(sentences, key=len).rstrip(".!?") if sentences else ""
     card = {"type": "callout", "statement": short[:110] if len(short) <= 110 else "", "detail": "", "icon": icon, "tone": "info"}
