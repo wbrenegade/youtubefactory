@@ -554,3 +554,12 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .footage-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .footage-row .lr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .footage-row progress { width: 120px; height: 8px; }
+
+/* Search landing pages (/use-cases and one page per video type) */
+.hero.hero-single{grid-template-columns:minmax(0,1fr);max-width:860px}
+.hero.hero-single h1{font-size:clamp(34px,4.6vw,56px)}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);margin-bottom:14px}
+.usecase-links{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 36px}
+.usecase-card{color:inherit;transition:border-color .12s}.usecase-card:hover{border-color:var(--cyan)}
+.usecase-card p{color:var(--text-2);margin-top:6px}
+.footer-types{flex-basis:100%;order:-1;display:flex;flex-wrap:wrap;gap:8px 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}

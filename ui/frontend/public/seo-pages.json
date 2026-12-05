@@ -1,0 +1,169 @@
+{
+  "note": "Search landing pages. One source for both the React pages (root.tsx imports this file) and the server, which puts the same text into the HTML before JavaScript runs (saas/seo.py reads dist/seo-pages.json). Keep every claim true to what FaceFree does today.",
+  "pages": [
+    {
+      "slug": "faceless-youtube-video-maker",
+      "nav": "Faceless YouTube videos",
+      "title": "Faceless YouTube Video Maker: Topic to Finished Video",
+      "description": "Make faceless YouTube videos without filming, recording or editing. Type a topic and get a researched script, AI narration, visuals, thumbnail and captions.",
+      "h1": "A faceless YouTube video maker that does the whole video",
+      "lede": "Type a topic. FaceFree researches it, writes the script, records the narration, picks the visuals and renders a finished video with its thumbnail, title, description and captions. No camera, no microphone and no editing timeline.",
+      "points": [
+        ["No face, no voice, no editor", "Choose from natural AI narrators, set the pace, or use a clone of your own voice on Creator and Pro. Visuals come from licensed stock footage and photos, with AI images and short AI clips on the plans that include them."],
+        ["Researched, not made up", "For explainers, lists and news, FaceFree collects sources first and ties the script to them. When the evidence is thin it stops and tells you instead of filling the gap."],
+        ["Ready for YouTube", "Every video comes with a thumbnail you can swap, a title, a description with chapters and sources, a caption file, and three vertical Shorts cut from the video."],
+        ["You approve every upload", "Download the package and upload it yourself, or connect your channel and post the videos you approve. Nothing is posted without you."]
+      ],
+      "faq": [
+        ["What is a faceless YouTube channel?", "A channel where the creator never appears on camera. Videos use narration over footage, images and on-screen text. Explainers, top-10 lists, news recaps and stories are common faceless formats."],
+        ["Do I need any editing software?", "No. FaceFree renders the finished MP4 in the cloud. You watch it in your browser and download or post it."],
+        ["Can faceless videos be monetized?", "YouTube decides that, not FaceFree. Its policies favour original, valuable videos over mass-produced ones, so review each video, add your own angle and label AI content when YouTube asks you to. We make no promises about views or revenue."],
+        ["How much does it cost?", "Your first video is free with no card needed. Paid plans start at $19 a month."]
+      ]
+    },
+    {
+      "slug": "ai-explainer-video-generator",
+      "nav": "Explainer videos",
+      "title": "AI Explainer Video Generator with Sourced Scripts",
+      "description": "Turn any question into a narrated explainer video. FaceFree researches the topic, writes a script checked against its sources and renders the video for you.",
+      "h1": "An AI explainer video generator that checks its facts",
+      "lede": "Ask a question your audience searches for, like why cats knead blankets or how the pyramids were built. FaceFree gathers sources, writes an explainer tied to them and renders a finished, narrated video.",
+      "points": [
+        ["Scripts tied to sources", "Each claim in the script is linked to a source FaceFree collected, and the sources go in the video description. Numbers that can't be traced to a source are blocked before the video is made."],
+        ["Built like a good explainer", "A hook, the background, the explanation step by step, and a clear ending. Chapters are added to the description automatically."],
+        ["Visuals that match the words", "Each scene gets footage, photos or diagrams chosen for what the narrator is saying, and an AI check looks at every stock pick before it is used."],
+        ["About 10 minutes, ready to review", "Most videos are ready within an hour, and you get an email when yours is done."]
+      ],
+      "faq": [
+        ["What topics work best?", "Clear questions with good public sources: science, history, how things work, cars, tech, health basics and personal finance basics. Very new or very niche topics may not have enough sources, and FaceFree will tell you."],
+        ["Is the script accurate?", "It is checked against its sources, but AI can still make mistakes. Watch every video before you post it."],
+        ["Can I change the script?", "You can add notes and a description before it is made, and choose the narrator, pace and look of the video."]
+      ]
+    },
+    {
+      "slug": "top-10-video-maker",
+      "nav": "Top 10 list videos",
+      "title": "Top 10 Video Maker: Ranked List Videos with AI",
+      "description": "Make top 10, top 5 and ranking videos for YouTube. FaceFree researches each entry, counts down to number one and adds rank badges on screen.",
+      "h1": "Make top 10 list videos that count down properly",
+      "lede": "Type a title like \"Top 10 fastest production cars\" or \"Top 5 deepest lakes\". FaceFree researches every entry, writes a real countdown and shows a rank badge on screen for each one.",
+      "points": [
+        ["A real countdown", "The script has exactly the number of entries in your title, from three to ten, counted down to number one with a reason for every place."],
+        ["Facts for every entry", "List videos are researched like explainers, so the speeds, sizes, dates and records in each entry come from sources."],
+        ["Rank badges on screen", "Each entry shows its number and a \"Number 7\"-style label, so viewers always know where they are in the list."],
+        ["Shorts from the best entries", "Three vertical Shorts are cut from the video for YouTube Shorts, TikTok or Reels."]
+      ],
+      "faq": [
+        ["How many entries can a list have?", "Between three and ten. Put the number in the title, or FaceFree makes a top 10."],
+        ["Can it rank opinions, like best games?", "Yes, but it explains its reasons and sticks to facts it can source, such as sales, awards and reviews."]
+      ]
+    },
+    {
+      "slug": "gameplay-commentary-video-maker",
+      "nav": "Gameplay commentary",
+      "title": "Gameplay Commentary Video Maker: Narrate Your Clips",
+      "description": "Upload your own gameplay recording. FaceFree finds the highlights, writes commentary for them and renders a narrated video with the game audio kept.",
+      "h1": "Turn your gameplay recordings into commentary videos",
+      "lede": "Upload a recording of your own gameplay. FaceFree finds the busiest, loudest moments, looks at what is happening in each one, writes commentary for them and renders a narrated video with the game sound kept underneath.",
+      "points": [
+        ["Highlights found for you", "FaceFree scans your recording for action and sound peaks and picks the best moments, up to ten per video."],
+        ["Commentary about what happens", "Each highlight is described by an AI that looks at the footage, so the narration talks about what viewers actually see."],
+        ["Full-screen footage, game audio kept", "Your clips play full screen with the game sound mixed quietly under the narration."],
+        ["Only your own footage", "Upload recordings you made yourself. FaceFree never downloads other people's videos or streams, which keeps your channel clear of copyright claims."]
+      ],
+      "faq": [
+        ["Which plans include footage uploads?", "Creator and Pro. You can upload up to three recordings per video, each up to 30 minutes and 2 GB, as MP4, MOV, WebM or MKV."],
+        ["What if I don't have gameplay footage?", "Ask for a video about the game instead, like \"GTA 6: everything we know\". It becomes a researched news video that separates confirmed facts from rumours."],
+        ["Is game footage allowed on YouTube?", "Many publishers allow gameplay videos, but the rules are theirs. Check the game's video policy before you post."]
+      ]
+    },
+    {
+      "slug": "ai-story-video-generator",
+      "nav": "Story videos",
+      "title": "AI Story Video Generator: Narrated Short Stories",
+      "description": "Make narrated fiction videos for YouTube: short stories, scary stories and what-if tales with a storyteller voice and AI illustrations for every scene.",
+      "h1": "Make narrated story videos from a single line",
+      "lede": "Type an idea like \"a short story about a lighthouse keeper who finds a door in the sea\". FaceFree writes an original story with a clear beginning, twist and ending, narrates it with a storyteller voice and illustrates each scene.",
+      "points": [
+        ["Original stories with an arc", "Setup, scenes, a twist, a climax and an ending, written to keep viewers watching to the last line."],
+        ["A storyteller voice", "Stories default to a warm narrator at a relaxed pace. You can pick any other voice or your own cloned voice on Creator and Pro."],
+        ["Illustrated scenes", "On plans with AI visuals, every scene gets its own illustration. Pro can keep recurring characters looking the same."],
+        ["Clearly fiction", "Story videos skip research and fact checks, and the description says the story is fiction."]
+      ],
+      "faq": [
+        ["What kinds of stories can it write?", "Short fiction, bedtime stories, mysteries, mild horror and what-if tales. Stories run about three to five minutes."],
+        ["Can I make a series of stories?", "Yes. Set up a Series with a theme and FaceFree makes a new episode on your schedule."]
+      ]
+    },
+    {
+      "slug": "ai-news-video-maker",
+      "nav": "News and \"everything we know\"",
+      "title": "AI News Video Maker: \"Everything We Know\" Videos",
+      "description": "Make news recap and \"everything we know\" videos that keep confirmed facts and rumours apart, with sources and on-screen CONFIRMED and UNCONFIRMED tags.",
+      "h1": "News and \"everything we know\" videos that keep rumours labelled",
+      "lede": "Ask for \"GTA 6: everything we know\" or \"iPhone 18 release date rumours\". FaceFree researches the latest coverage, sorts confirmed facts from reports and leaks, and makes a video that tells viewers which is which.",
+      "points": [
+        ["Confirmed and unconfirmed, on screen", "Sections are tagged CONFIRMED or UNCONFIRMED, so viewers can see what is official."],
+        ["Rumours are attributed", "Unconfirmed sections must say where a claim comes from, such as \"according to\" or \"reportedly\". A rumour stated as fact is caught before the video is made."],
+        ["Sources in the description", "The links behind the video are listed in the description for viewers who want to check."],
+        ["Fast turnaround", "Most videos are ready within an hour, so you can cover a story while people are searching for it."]
+      ],
+      "faq": [
+        ["How recent is the information?", "FaceFree reads current web sources when your video is made. Very fresh stories may have few sources, and it will tell you if there isn't enough to go on."],
+        ["Can it cover any news topic?", "It is best for products, games, films, tech and science news. It avoids presenting medical, legal or financial claims as advice."]
+      ]
+    },
+    {
+      "slug": "youtube-automation",
+      "nav": "YouTube automation",
+      "title": "YouTube Automation Tool with You in Control",
+      "description": "Plan and post faceless YouTube videos on a schedule. FaceFree makes each video, waits for your approval and posts it to your channel at the time you choose.",
+      "h1": "YouTube automation that still asks before it posts",
+      "lede": "Line up topics or a themed series, and FaceFree makes the videos on a schedule. Each finished video waits for you to watch and approve it, then goes to your channel at the time you pick.",
+      "points": [
+        ["Series and schedules", "Give a series a theme and a schedule, and FaceFree makes a new episode each time, with its own titles, descriptions and covers."],
+        ["Approval before posting", "Nothing goes to YouTube until you approve it. Schedules are optional and start switched off."],
+        ["Posts to your own channel", "Connect your channel with Google's official sign-in. FaceFree uploads only the videos you approve, with the title, description, thumbnail and visibility you choose."],
+        ["Plenty of variety", "Each video can use a different look, narrator and format, so a channel doesn't feel copy-pasted."]
+      ],
+      "faq": [
+        ["Is YouTube automation allowed?", "Uploading through YouTube's official API is allowed. What YouTube penalises is repetitive, low-value or misleading content, so review every video and keep your channel original."],
+        ["How many videos can I make?", "From 4 videos a month on Starter to 30 on Pro, and you can buy packs of extra videos. Posting schedules and series are on Creator and Pro."]
+      ]
+    },
+    {
+      "slug": "youtube-shorts-maker",
+      "nav": "YouTube Shorts",
+      "title": "YouTube Shorts Maker: Shorts from Every Video",
+      "description": "Every FaceFree video comes with three vertical Shorts cut from it, with large captions built in, ready for YouTube Shorts, TikTok and Instagram Reels.",
+      "h1": "Get Shorts from every video you make",
+      "lede": "Each long video FaceFree makes also comes with three vertical Shorts cut from it, so one topic gives you a main video and three clips to bring people to it.",
+      "points": [
+        ["Three Shorts per video", "Vertical 9:16 clips under a minute, each starting at a chapter of the main video and ending on a whole sentence."],
+        ["Captions included", "Large word-by-word captions are built into every Short, so they work with the sound off. The main video comes with a caption file too."],
+        ["Post anywhere", "Download the Shorts and post them to YouTube Shorts, TikTok or Instagram Reels."]
+      ],
+      "faq": [
+        ["Do Shorts cost extra?", "No. They are included with every video on every plan, including the free video."],
+        ["Are Shorts posted automatically?", "Not yet. Shorts are in the download package for you to post."]
+      ]
+    },
+    {
+      "slug": "ai-cartoon-maker",
+      "nav": "Cartoon episodes",
+      "title": "AI Cartoon Maker: Animated Episodes with Your Cast",
+      "description": "Create an animated cartoon show with your own characters. Cartoon Studio writes and animates episodes with character voices, for kids or general audiences.",
+      "h1": "Make animated cartoon episodes with your own characters",
+      "lede": "Describe your show and its cast. Cartoon Studio writes each episode, gives every character a voice and animates the scenes, so you can run an animated channel without drawing a frame.",
+      "points": [
+        ["Your own cast", "Create characters once and they appear in every episode with the same look and voice."],
+        ["Episodes on demand", "Up to 10 episodes a month with the Cartoon Studio add-on, $15 a month on top of any paid plan."],
+        ["Kids shows done right", "Shows for children are always marked as made for kids when posted, as YouTube requires."]
+      ],
+      "faq": [
+        ["Do I need animation skills?", "No. You describe the show and the episode idea, and Cartoon Studio does the writing, voices and animation."],
+        ["Which plans can add Cartoon Studio?", "Starter, Creator and Pro."]
+      ]
+    }
+  ]
+}

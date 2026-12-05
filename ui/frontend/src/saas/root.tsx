@@ -1,8 +1,13 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { BookCheck, Check, Image as ImageIcon, LoaderCircle, Mic, ShieldCheck } from 'lucide-react'
 import { api, type AnyRecord } from './api'
 import { CustomerApp } from './app'
+import seoPages from '../../public/seo-pages.json'
+
+/** Search landing pages: the same JSON the server reads to put this text into the HTML before JavaScript runs (saas/seo.py). */
+type SeoPage = { slug: string; nav: string; title: string; description: string; h1: string; lede: string; points: string[][]; faq: string[][] }
+const SEO_PAGES = seoPages.pages as SeoPage[]
 
 const ConfigCtx = createContext<AnyRecord | null>(null)
 export const useConfig = () => useContext(ConfigCtx)
@@ -35,8 +40,10 @@ export function SaasRoot() {
       <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/data-deletion" element={<Legal kind="data-deletion" />} />
       <Route path="/contact" element={<Legal kind="contact" />} />
+      <Route path="/use-cases" element={<UseCases />} />
+      {SEO_PAGES.map((p) => <Route key={p.slug} path={`/${p.slug}`} element={<UseCasePage page={p} />} />)}
       <Route path="/app/*" element={<CustomerApp />} />
-      <Route path="*" element={<Landing />} />
+      <Route path="*" element={<NotFound />} />
     </Routes></ConfigCtx.Provider>
 }
 
@@ -44,7 +51,7 @@ function PublicNav() {
   const cfg = useConfig()
   const selling = (cfg?.plans || []).some((p: AnyRecord) => p.purchasable && p.checkoutAvailable)
   return <header className="pub-nav"><Brand />
-    <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#features">Features</a>{selling && <Link to="/pricing">Pricing</Link>}<a href="/#faq">FAQ</a>
+    <nav aria-label="Main"><a href="/#how">How it works</a><Link to="/use-cases">What you can make</Link>{selling && <Link to="/pricing">Pricing</Link>}<a href="/#faq">FAQ</a>
       <Link className="keep" to="/login">Log in</Link><Link className="button primary small" to="/signup">Start free</Link></nav></header>
 }
 
@@ -54,10 +61,11 @@ export function Brand({ to = '/' }: { to?: string }) {
 
 function PublicFooter() {
   const draft = !legalReady(useConfig()) ? ' (draft)' : ''
-  return <footer className="pub-footer"><Brand /><Link to="/privacy">Privacy{draft}</Link><Link to="/terms">Terms{draft}</Link><Link to="/data-deletion">Data deletion</Link><Link to="/contact">Contact</Link><span>© {new Date().getFullYear()} FaceFree</span></footer>
+  return <footer className="pub-footer"><Brand /><nav className="footer-types" aria-label="Video types">{SEO_PAGES.map((p) => <Link key={p.slug} to={`/${p.slug}`}>{p.nav}</Link>)}</nav><Link to="/privacy">Privacy{draft}</Link><Link to="/terms">Terms{draft}</Link><Link to="/data-deletion">Data deletion</Link><Link to="/contact">Contact</Link><span>© {new Date().getFullYear()} FaceFree</span></footer>
 }
 
 function PublicPage({ children }: { children: ReactNode }) {
+  usePageMeta()
   return <div className="pub"><PublicNav /><main className="pub-main">{children}</main><PublicFooter /></div>
 }
 
@@ -121,7 +129,7 @@ function Landing({ focus }: { focus?: string }) {
   const cta = mode === 'invite_only' ? 'Sign up with an invite' : 'Make your first video free'
   const selling = (cfg?.plans || []).some((p: AnyRecord) => p.purchasable && p.checkoutAvailable)
   return <PublicPage>
-    <div className="wrap"><section className="hero"><div><h1>Faceless explainer videos, researched and ready to post.</h1>
+    <div className="wrap"><section className="hero"><div><h1>Faceless YouTube videos, researched and ready to post.</h1>
       <p className="hero-lede">Type a topic. FaceFree researches it, writes a sourced script, adds narration and visuals, and renders a finished video with its thumbnail, title and description. You watch it, approve it, and {yt ? 'post it to your channel' : 'upload it to your channel'}.</p>
       <div className="hero-actions"><Link className="button primary large" to="/signup">{cta}</Link><Link className="button large" to="/login">Log in</Link></div>
       <p className="hero-note">Your first video is free. No card needed. We make no promises about views, subscribers or revenue.</p></div>
@@ -317,6 +325,52 @@ function Legal({ kind }: { kind: string }) {
   return <PublicPage><article className="legal">{!legalReady(cfg) && <div className="draft-flag"><ShieldCheck size={15} /> Draft: the operator name and contact email are not set yet.</div>}<h1>{doc.title}</h1>
     {doc.updated && <p className="muted">Last updated {doc.updated}</p>}
     {doc.sections.map(([h, p]) => <section key={h}><h2>{h}</h2>{p.split('\n\n').map((para, i) => <p key={i}>{linkify(para)}</p>)}</section>)}</article></PublicPage>
+}
+
+/** Titles and descriptions for client-side navigation (the server sets them on a full page load; keep in step with saas/seo.py STATIC). */
+const META: Record<string, [string, string]> = {
+  '/': ['FaceFree: AI Faceless YouTube Video Maker', 'Type a topic and get a finished faceless YouTube video: a researched script, AI narration, visuals, thumbnail, captions and Shorts. Your first video is free.'],
+  '/pricing': ['FaceFree Pricing: Plans from $19 a Month, First Video Free', 'Compare FaceFree plans for faceless YouTube videos: Starter, Creator and Pro, monthly or yearly. Your first video is free with no card needed.'],
+  '/use-cases': ['What You Can Make with FaceFree: Video Types', 'Faceless explainers, top-10 lists, news recaps, narrated stories, gameplay commentary, Shorts and cartoon episodes: everything FaceFree can make.'],
+  '/signup': ['Make Your First Faceless Video Free | FaceFree', 'Create a FaceFree account and make your first faceless YouTube video free. No card needed.'],
+  '/login': ['Log in | FaceFree', 'Log in to your FaceFree studio.'],
+  '/privacy': ['Privacy Policy | FaceFree', ''], '/terms': ['Terms of Service | FaceFree', ''], '/data-deletion': ['Data Deletion | FaceFree', ''], '/contact': ['Contact FaceFree', ''],
+  ...Object.fromEntries(SEO_PAGES.map((p) => [`/${p.slug}`, [p.title, p.description]])),
+}
+
+function usePageMeta() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const [title, desc] = META[pathname] || ['Page not found | FaceFree', '']
+    document.title = title
+    if (desc) document.querySelector('meta[name="description"]')?.setAttribute('content', desc)
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical && META[pathname]) canonical.setAttribute('href', `${window.location.origin}${pathname}`)
+  }, [pathname])
+}
+
+function UseCasePage({ page }: { page: SeoPage }) {
+  const cfg = useConfig()
+  const cta = cfg?.signupMode === 'invite_only' ? 'Sign up with an invite' : 'Make your first video free'
+  useEffect(() => { window.scrollTo(0, 0) }, [page.slug])
+  return <PublicPage>
+    <div className="wrap"><section className="hero hero-single"><div><p className="kicker"><Link to="/use-cases">What you can make</Link></p><h1>{page.h1}</h1><p className="hero-lede">{page.lede}</p>
+      <div className="hero-actions"><Link className="button primary large" to="/signup">{cta}</Link><Link className="button large" to="/pricing">See pricing</Link></div>
+      <p className="hero-note">Your first video is free. No card needed.</p></div></section></div>
+    <section className="pub-section"><div className="wrap"><div className="feature-grid">{page.points.map(([h, p]) => <div key={h} className="feature"><span className="feature-icon"><Check size={22} /></span><div><b>{h}</b><p>{p}</p></div></div>)}</div></div></section>
+    <section className="pub-section"><div className="wrap"><div className="section-head"><h2>Questions</h2></div><div className="faq">{page.faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+      <div className="section-head"><h2>More you can make</h2></div><div className="usecase-links">{SEO_PAGES.filter((p) => p.slug !== page.slug).map((p) => <Link key={p.slug} className="chip" to={`/${p.slug}`}>{p.nav}</Link>)}</div>
+      <div className="cta-band"><div><h2>Your first video is on us.</h2><p>Type a topic and see what comes back.</p></div><Link className="button large" to="/signup">{cta}</Link></div></div></section>
+  </PublicPage>
+}
+
+function UseCases() {
+  return <PublicPage><div className="wrap"><section className="pub-section"><div className="section-head"><h1>What you can make with FaceFree</h1><p>Every video comes with narration, visuals, a thumbnail, title, description, captions and three Shorts.</p></div>
+    <div className="feature-grid">{SEO_PAGES.map((p) => <Link key={p.slug} to={`/${p.slug}`} className="feature usecase-card"><div><b>{p.nav}</b><p>{p.description}</p></div></Link>)}</div></section></div></PublicPage>
+}
+
+function NotFound() {
+  return <PublicPage><div className="auth-wrap"><div className="auth-card"><h1>Page not found</h1><p className="sub">This page doesn’t exist.</p><Link className="button primary large block" to="/">Go to the homepage</Link></div></div></PublicPage>
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) { return <label>{label}{children}</label> }

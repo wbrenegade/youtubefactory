@@ -46,6 +46,8 @@ log = logging.getLogger("ytf.saas.web")
 SESSION_COOKIE, CSRF_COOKIE = "ytf_session", "ytf_csrf"
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 FRONTEND_DIST = Path(__file__).resolve().parents[1] / "ui" / "frontend" / "dist"
+DEV_TEMPLATE = ('<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>FaceFree</title></head>'
+                '<body><div id="root"></div></body></html>')
 
 
 def create_app(platform: Platform) -> FastAPI:
@@ -1723,19 +1725,25 @@ def create_app(platform: Platform) -> FastAPI:
     app.include_router(a)
 
     # ---------------------------------------------------------------- crawler files (never the SPA page)
-    PUBLIC_PAGES = ("", "pricing", "signup", "login", "privacy", "terms", "data-deletion", "contact")
+    from . import seo as SEO
+
+    def site_base() -> str:
+        return platform.settings.public_base_url.rstrip("/")
 
     @app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
     def robots() -> str:
-        base = platform.settings.public_base_url.rstrip("/")
-        return f"User-agent: *\nDisallow: /app\nDisallow: /api/\nDisallow: /admin\nAllow: /\nSitemap: {base}/sitemap.xml\n"
+        return f"User-agent: *\nDisallow: /app\nDisallow: /api/\nDisallow: /admin\nAllow: /\nSitemap: {site_base()}/sitemap.xml\n"
 
     @app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
     def sitemap() -> Response:
-        base = platform.settings.public_base_url.rstrip("/")
-        urls = "".join(f"<url><loc>{base}/{p}</loc></url>" for p in PUBLIC_PAGES)
-        return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
-                        media_type="application/xml")
+        page = FRONTEND_DIST / "saas.html"
+        lastmod = time.strftime("%Y-%m-%d", time.gmtime(page.stat().st_mtime)) if page.is_file() else None
+        return Response(SEO.sitemap(site_base(), FRONTEND_DIST, lastmod), media_type="application/xml",
+                        headers={"cache-control": "public, max-age=3600"})
+
+    @app.api_route("/llms.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+    def llms() -> str:
+        return SEO.llms_txt(site_base(), list(platform.plans.values()), FRONTEND_DIST)
 
     @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
     def favicon() -> Response:
@@ -1750,13 +1758,22 @@ def create_app(platform: Platform) -> FastAPI:
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found.")
         page = FRONTEND_DIST / "saas.html"
-        if not page.is_file():
-            return HTMLResponse("<h1>FaceFree SaaS (development)</h1><p>Frontend not built.</p>")
-        return HTMLResponse(page.read_text(encoding="utf-8"))
+        template = page.read_text(encoding="utf-8") if page.is_file() else DEV_TEMPLATE
+        meta = SEO.page_meta(full_path, base=site_base(), plans=list(platform.plans.values()), dist=FRONTEND_DIST)
+        return HTMLResponse(SEO.render(template, meta, base=site_base()), status_code=meta.status)
 
     if (FRONTEND_DIST / "assets").is_dir():
         from fastapi.staticfiles import StaticFiles
 
-        app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+        class CachedAssets(StaticFiles):
+            """Vite's hashed build files never change under the same name: cache them for a year (page speed is a ranking
+            signal). Unhashed files such as the brand images get a day."""
+            def file_response(self, full_path, stat_result, scope, status_code=200):
+                resp = super().file_response(full_path, stat_result, scope, status_code)
+                hashed = Path(full_path).parent == FRONTEND_DIST / "assets"   # Vite output sits at the top; brand/ is copied as-is
+                resp.headers["cache-control"] = "public, max-age=31536000, immutable" if hashed else "public, max-age=86400"
+                return resp
+
+        app.mount("/assets", CachedAssets(directory=FRONTEND_DIST / "assets"), name="assets")
         app.router.routes.insert(0, app.router.routes.pop())   # assets before the SPA catch-all
     return app
