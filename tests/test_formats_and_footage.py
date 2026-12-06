@@ -37,6 +37,14 @@ class FormatDetectionTests(unittest.TestCase):
                  "Why is there a chemical reaction in batteries?": "explainer", "GTA 6 release date leaks": "news"}
         for title, fmt in cases.items():
             self.assertEqual(detect_format(title), fmt, title)
+        # lists with no number in the title (2026-12-06: "top funniest interviews" was made as an explainer about what makes one funny)
+        for title in ("top  funniest interviews", "Funniest late night interviews ever", "Most awkward interviews", "Craziest moments in live TV",
+                      "Best boss fights of all time", "Strangest deep sea creatures"):
+            self.assertEqual(detect_format(title), "list", title)
+            self.assertEqual(list_count(title), 10, title)
+        for title in ("What makes an interview funny?", "Fastest way to learn guitar", "Best practices for sourdough", "Best time to visit Japan",
+                      "Why are the best players left handed?", "The honest truth about solar panels"):
+            self.assertEqual(detect_format(title), "explainer", title)
         self.assertEqual(list_count("Top 5 fastest cars"), 5)
         self.assertEqual(list_count("Best Minecraft seeds ranked"), 10)
         self.assertEqual(list_count("Top 50 songs"), 10)    # capped: a 50-entry countdown can't fit a video

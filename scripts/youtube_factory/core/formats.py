@@ -34,6 +34,14 @@ STORY_RE = re.compile(r"\b(a |short |scary |bedtime |horror |creepy |sci-?fi |fa
                       r"|\bonce upon a time\b|\bwrite me a\b", re.I)
 COMMENTARY_RE = re.compile(r"\b(gameplay|playthrough|play-?through|walkthrough|let'?s play|commentary|reacts? to|reacting to|"
                            r"(gameplay |game |my )?highlights|montage|my footage|my clips?|my recording)\b", re.I)
+# Lists with no number: "top funniest interviews", "funniest interviews ever", "most awkward interviews", "best boss fights of all time".
+# A superlative (or "top"/"most X") followed by a plural noun. Questions ("why are the best players...") stay explainers.
+_SUPERLATIVE = (r"(best|worst|greatest|biggest|smallest|fastest|slowest|strongest|weakest|richest|oldest|youngest|tallest|longest|shortest|"
+                r"hardest|toughest|coolest|wildest|strangest|weirdest|rarest|deadliest|cheapest|smartest|dumbest|cutest|saddest|"
+                r"\w{2,}iest|most \w+|least \w+)")
+OPEN_LIST_RE = re.compile(r"^(?!(why|how|what|when|where|who|which|is|are|do|does|did|can|could|should|will|would)\b)"
+                          r"(?!(the\s+)?best (practices?|way|time|place) to\b)(?!(the\s+)?best practices?\b)"
+                          r"(the\s+)?(top\s+)?" + _SUPERLATIVE + r"\s+(\w+\s+){0,2}\w{3,}s\b|^top\s+\w+", re.I)
 # a story ABOUT something real ("the story of the Titanic", "the true story behind...") is history, not fiction
 TRUE_STORY_RE = re.compile(r"\b(true|real|untold|full|inside|origin) stor(y|ies)\b|\bstory (of|behind) (the|how|why)\b", re.I)
 
@@ -46,7 +54,7 @@ def detect_format(title: str) -> str:
         return "commentary"
     if STORY_RE.search(t) and not TRUE_STORY_RE.search(t):
         return "story"
-    if LIST_RE.search(t):
+    if LIST_RE.search(t) or OPEN_LIST_RE.search(t):
         return "list"
     if NEWS_RE.search(t):
         return "news"
@@ -82,7 +90,8 @@ def research_questions(fmt: str, title: str) -> list[dict[str, Any]]:
     if fmt == "list":
         n = list_count(title)
         return [{"id": "list_ranking", "importance": "critical", "section": "how_it_works",
-                 "intent": f"Which {n} items belong in \"{topic}\", ranked by a clear, sourced measure (with the figure or reason for each)?"}]
+                 "intent": f"Which {n} specific, named real examples belong in \"{topic}\" (for each: who or what, when, and what happened), "
+                           "ranked by a clear, sourced measure such as records, sales, views, awards or how widely it was covered?"}]
     if fmt == "news":
         return [{"id": "news_confirmed", "importance": "critical", "section": "how_it_works",
                  "intent": f"What has the developer, publisher or company officially confirmed about {topic}, and when?"},
@@ -134,7 +143,9 @@ def apply_to_context(ctx: Any, fmt: str, title: str, *, footage: dict[str, Any] 
             technical_kinds=ctx.technical_kinds + ("entry",), min_sections=n + 2, max_sections=n + 4, fmt="list", list_count=n,
             plan_rules=(f"first section hook, last section ending. This is a countdown list of exactly {n} items. Use exactly {n} 'entry' sections in "
                         f"countdown order, #{n} first and #1 last before the ending; each entry's title starts with its rank and names the item "
-                        f"(e.g. \"#{n} Bugatti Chiron\"). Rank by one clear measure the evidence supports and say what it is in the hook. Each entry "
+                        f"(e.g. \"#{n} Bugatti Chiron\"). Every entry is ONE specific, named real example (a particular person, event, interview, game, "
+                        "moment or thing, with who and when), never a general quality, type or tip: \"funniest interviews\" means ten actual "
+                        "interviews, not what makes an interview funny. Tell what happened in each one. Rank by one clear measure the evidence supports and say what it is in the hook. Each entry "
                         "needs its own verified claims (the figure or reason that earns its place). An optional short 'context' section after the hook "
                         "may explain the measure. Keep entries similar in length; the top 3 may be a little longer. Set procedure_context to \"none\"."),
             system=ctx.system + f" This video is a countdown of {n} items: build anticipation toward #1, and never rank an item without a verified reason.")
