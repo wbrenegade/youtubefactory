@@ -86,6 +86,10 @@ def new_idea(root: Path, idea: str, *, domain: str | None = None, theme: str | N
     fmt = fmt or DEFAULT_FORMAT   # the format is chosen by the caller (SaaS: the customer, or detected from the title); CLI ideas stay explainers
     if fmt == "story":
         questions = []   # fiction: nothing to research
+    elif fmt == "list":
+        # A countdown is researched as named examples only. The explainer questions ("what mechanism explains Top 5 funniest
+        # interviews?") pulled research toward the general idea and left the entries with no sourced facts (2026-12-06).
+        questions = [dict(q, required=q["importance"] == "critical", origin="format:list") for q in research_questions(fmt, idea)]
     else:
         questions += [q for q in (dict(q, required=q["importance"] == "critical", origin=f"format:{fmt}") for q in research_questions(fmt, idea))]
     from .branding import branding as profile_branding

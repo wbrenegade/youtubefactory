@@ -94,6 +94,19 @@ class WriterFormatTests(unittest.TestCase):
         self.assertTrue(any("exactly 5 'entry'" in e for e in validate_plan(short, {"C1"}, self.targets, ctx)))
         self.assertNotIn("not like a list", ctx.plan_rules)   # the explainer's "tell it like a story, not a list" rule is replaced
 
+    def test_a_list_with_no_number_may_stop_short_of_ten(self) -> None:
+        # 2026-12-06: research backed only some entries and the whole video stopped; with no number promised, 5-10 entries are fine
+        from scripts.youtube_factory.phase3.multipass import validate_plan
+
+        ctx = _ctx("list", "top funniest interviews")
+        self.assertEqual((ctx.list_min, ctx.list_count, ctx.min_sections, ctx.max_sections), (5, 10, 7, 14))
+        for n in (5, 7, 10):
+            plan = _plan(["hook"] + ["entry"] * n + ["ending"], ["C1"], words=1000 // (n + 2))
+            self.assertFalse([e for e in validate_plan(plan, {"C1"}, self.targets, ctx) if "'entry'" in e], n)
+        four = _plan(["hook"] + ["entry"] * 4 + ["ending"], ["C1"], words=160)
+        self.assertTrue(any("5 to 10 'entry'" in e for e in validate_plan(four, {"C1"}, self.targets, ctx)))
+        self.assertIn("Never add an entry without its own verified claims", ctx.plan_rules)
+
     def test_news_reports_must_be_attributed(self) -> None:
         from scripts.youtube_factory.phase3.multipass import validate_script
 
@@ -172,6 +185,12 @@ class PipelineFormatTests(unittest.TestCase):
         ids = [q["id"] for q in news.read("research_plan.json")["questions"]]
         self.assertIn("news_confirmed", ids)
         self.assertIn("news_reported", ids)
+        top = new_idea(self.tmp, "Top 5 funniest interviews", domain="general_education", fmt="list")
+        qs = top.read("research_plan.json")["questions"]
+        # a countdown researches named examples only, not "what mechanism explains Top 5 funniest interviews?"
+        self.assertEqual([q["id"] for q in qs], ["list_ranking", "list_details", "list_measure"])
+        self.assertIn("named real examples are most often listed among the funniest interviews", qs[0]["intent"])
+        self.assertEqual([c["id"] for c in top.read("research_plan.json")["coverage_categories"]], ["list_ranking", "list_details", "list_measure"])
 
     def test_checks_do_not_ask_fiction_for_sources(self) -> None:
         from scripts.youtube_factory.phase3.checks import run_checks

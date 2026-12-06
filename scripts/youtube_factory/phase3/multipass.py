@@ -81,6 +81,7 @@ class WritingContext:
     min_sections: int = 6
     max_sections: int = 11
     list_count: int = 0
+    list_min: int = 0      # lists with no number in the title may have fewer entries (formats.list_range); 0 = exactly list_count
     minutes: tuple[float, float] | None = None  # video length for this format (None: the standard 7-9 minutes)
 
     @property
@@ -286,7 +287,7 @@ def validate_plan(plan: Any, verified: set[str], targets: dict[str, Any], ctx: W
             errors.append(f"plan is missing a '{req}' section")
     if sum(kinds.count(k) for k in ctx.cause_kinds) < ctx.min_cause:
         errors.append(ctx.cause_message)
-    if ctx.fmt == "list" and kinds.count("entry") != ctx.list_count:
+    if ctx.fmt == "list" and not (ctx.list_min or ctx.list_count) <= kinds.count("entry") <= ctx.list_count:
         errors.append(ctx.cause_message + f", got {kinds.count('entry')}")
     if ctx.fmt == "commentary" and kinds.count("highlight") != ctx.list_count:
         errors.append(ctx.cause_message + f", got {kinds.count('highlight')}")

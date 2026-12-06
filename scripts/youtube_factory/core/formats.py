@@ -22,6 +22,7 @@ LABELS = {"explainer": "Explainer", "list": "Top list", "news": "News / everythi
           "commentary": "Commentary on my footage"}
 
 MIN_LIST, MAX_LIST, DEFAULT_LIST = 3, 10, 10
+OPEN_LIST_MIN = 5   # a title with no number ("top funniest interviews") may count down 5-10, as many as the evidence supports
 _WORDS = {"three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 
 LIST_RE = re.compile(r"\btop\s*(\d{1,2}|three|four|five|six|seven|eight|nine|ten)\b|\b(\d{1,2}|three|four|five|six|seven|eight|nine|ten)\s+"
@@ -71,6 +72,24 @@ def list_count(title: str) -> int:
     return max(MIN_LIST, min(MAX_LIST, n))
 
 
+def list_range(title: str) -> tuple[int, int]:
+    """(fewest, most) entries. A number in the title is a promise, so it is exact; with no number the countdown may stop short
+    of 10 instead of failing when research only backs up some of the examples (2026-12-06: a top-5 failed on 3 unsourced entries)."""
+    n = list_count(title)
+    m = LIST_RE.search(str(title or ""))
+    has_number = bool(m and (m.group(1) or m.group(2)))
+    return (n, n) if has_number else (min(OPEN_LIST_MIN, n), n)
+
+
+def list_subject(title: str) -> str:
+    """What is being ranked: "Top 5 funniest interviews ever" -> "funniest interviews"."""
+    t = " ".join(str(title or "").rstrip("?.! ").split())
+    t = re.sub(r"^(the\s+)?top\s+((\d{1,2}|three|four|five|six|seven|eight|nine|ten)\s+)?", "", t, flags=re.I)
+    t = re.sub(r"^(\d{1,2}|three|four|five|six|seven|eight|nine|ten)\s+", "", t, flags=re.I)
+    t = re.sub(r"\s+(ranked|ranking|tier list|ever|of all time|in history)$", "", t, flags=re.I)
+    return (t[:1].lower() + t[1:]) if t else str(title or "")
+
+
 def normalize(fmt: str | None, title: str = "") -> str:
     """A stored format ("auto"/None means: detect from the title)."""
     f = str(fmt or "").strip().lower()
@@ -89,9 +108,14 @@ def research_questions(fmt: str, title: str) -> list[dict[str, Any]]:
     topic = str(title or "").rstrip("?.! ")
     if fmt == "list":
         n = list_count(title)
+        subject = list_subject(topic)
         return [{"id": "list_ranking", "importance": "critical", "section": "how_it_works",
-                 "intent": f"Which {n} specific, named real examples belong in \"{topic}\" (for each: who or what, when, and what happened), "
-                           "ranked by a clear, sourced measure such as records, sales, views, awards or how widely it was covered?"}]
+                 "intent": f"Which specific, named real examples are most often listed among the {subject} (aim for {n}; for each: who or what, "
+                           "when, and where it happened or aired)?"},
+                {"id": "list_details", "importance": "important", "section": "evidence",
+                 "intent": f"For the best-known {subject}, what exactly happened or was said in each one, and how did people react?"},
+                {"id": "list_measure", "importance": "important", "section": "it_depends",
+                 "intent": f"How widely was each of the best-known {subject} seen, covered or recognised (views, ratings, awards, records, press coverage)?"}]
     if fmt == "news":
         return [{"id": "news_confirmed", "importance": "critical", "section": "how_it_works",
                  "intent": f"What has the developer, publisher or company officially confirmed about {topic}, and when?"},
@@ -136,19 +160,23 @@ def apply_to_context(ctx: Any, fmt: str, title: str, *, footage: dict[str, Any] 
     from ..phase3.multipass import GENERIC_KINDS
 
     if fmt == "list":
-        n = list_count(title)
+        lo, n = list_range(title)
+        size = f"exactly {n}" if lo == n else f"{lo} to {n}"
+        how_many = (f"Use exactly {n} 'entry' sections" if lo == n else
+                    f"Use between {lo} and {n} 'entry' sections: one for every item the verified claims back up, up to {n}. Never add an entry "
+                    "without its own verified claims to reach a round number")
         return dataclasses.replace(
-            ctx, kinds=GENERIC_KINDS + ("entry",), required_kinds=("hook", "entry", "ending"), cause_kinds=("entry",), min_cause=n,
-            cause_message=f"plan needs exactly {n} 'entry' sections, one per ranked item (#{n} down to #1)",
-            technical_kinds=ctx.technical_kinds + ("entry",), min_sections=n + 2, max_sections=n + 4, fmt="list", list_count=n,
-            plan_rules=(f"first section hook, last section ending. This is a countdown list of exactly {n} items. Use exactly {n} 'entry' sections in "
-                        f"countdown order, #{n} first and #1 last before the ending; each entry's title starts with its rank and names the item "
+            ctx, kinds=GENERIC_KINDS + ("entry",), required_kinds=("hook", "entry", "ending"), cause_kinds=("entry",), min_cause=lo,
+            cause_message=f"plan needs {size} 'entry' sections, one per ranked item, counted down to #1",
+            technical_kinds=ctx.technical_kinds + ("entry",), min_sections=lo + 2, max_sections=n + 4, fmt="list", list_count=n, list_min=lo,
+            plan_rules=(f"first section hook, last section ending. This is a countdown list of {size} items. {how_many}, in "
+                        f"countdown order, the highest number first and #1 last before the ending; each entry's title starts with its rank and names the item "
                         f"(e.g. \"#{n} Bugatti Chiron\"). Every entry is ONE specific, named real example (a particular person, event, interview, game, "
                         "moment or thing, with who and when), never a general quality, type or tip: \"funniest interviews\" means ten actual "
                         "interviews, not what makes an interview funny. Tell what happened in each one. Rank by one clear measure the evidence supports and say what it is in the hook. Each entry "
                         "needs its own verified claims (the figure or reason that earns its place). An optional short 'context' section after the hook "
                         "may explain the measure. Keep entries similar in length; the top 3 may be a little longer. Set procedure_context to \"none\"."),
-            system=ctx.system + f" This video is a countdown of {n} items: build anticipation toward #1, and never rank an item without a verified reason.")
+            system=ctx.system + f" This video is a countdown of {size} items: build anticipation toward #1, and never rank an item without a verified reason.")
     if fmt == "news":
         return dataclasses.replace(
             ctx, kinds=GENERIC_KINDS + ("confirmed", "reported"), required_kinds=("hook", "confirmed", "ending"), cause_kinds=("confirmed", "reported"),
