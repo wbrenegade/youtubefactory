@@ -163,7 +163,7 @@ class VoiceApiTests(unittest.TestCase):
             self.assertIn("my own voice", row.consent_text)
         self.assertEqual(self.c.delete(f"/api/voices/{v['id']}").status_code, 204)
         d = self.c.get("/api/voices").json()
-        self.assertEqual((d["own"], d["default"]["voice"]), ([], "kokoro:am_michael"))
+        self.assertEqual((d["own"], d["default"]["voice"]), ([], "eleven:Brian"))   # a paid plan's default is the premium narrator
         self.assertIsNone(next(x for x in self.c.get("/api/topics").json() if x["id"] == t["id"])["voice"])
         self.assertEqual(self.c.post("/api/topics", json={"title": "Why do cats purr when they are happy?", "voice": v["id"]}).status_code, 422)
 
@@ -177,6 +177,99 @@ class VoiceApiTests(unittest.TestCase):
 
     def test_microphone_is_allowed_for_the_site_itself(self) -> None:
         self.assertIn("microphone=(self)", self.c.get("/api/voices").headers["permissions-policy"])
+
+
+class PremiumVoiceTests(unittest.TestCase):
+    """2026-12-07: ElevenLabs narrators on fal.ai for paid plans (the Kokoro voices sounded generic)."""
+
+    def test_override_and_tts_config(self) -> None:
+        from scripts.youtube_factory.core.narration_config import tts_config
+        from scripts.youtube_factory.core.profiles import load_profile
+        from scripts.youtube_factory.core.voices import is_premium, narration_override
+
+        o = narration_override("eleven:Brian", "brisk")
+        self.assertEqual((o["engine"], o["eleven_voice"], o["eleven_speed"]), ("fal_elevenlabs", "Brian", 1.15))
+        self.assertEqual(narration_override("eleven:NotAVoice", None)["voice"], "am_michael")
+        self.assertTrue(is_premium("eleven:Lily"))
+        self.assertFalse(is_premium("kokoro:af_heart"))
+        cfg = tts_config(ROOT, load_profile(ROOT, "general_education"), {**o, "spend_file": "/p/voice_spend.json"})
+        self.assertEqual((cfg["engine"], cfg["fallback_engine"]), ("fal_elevenlabs", "kokoro"))
+        self.assertEqual(cfg["fal_elevenlabs"], {"voice": "Brian", "speed": 1.15, "spend_file": "/p/voice_spend.json"})
+        clone = tts_config(ROOT, load_profile(ROOT, "general_education"),
+                           {**narration_override("clone:v1", None, clone_sample="/s.mp3"), "spend_file": "/p/voice_spend.json"})
+        self.assertEqual(clone["fal_chatterbox"]["spend_file"], "/p/voice_spend.json")   # cloned-voice spend now reaches the engine too
+
+    def test_engine_sends_neighbours_and_charges_first(self) -> None:
+        from scripts.youtube_factory.narration import FalElevenLabsEngine
+
+        tmp = Path(tempfile.mkdtemp())
+        fake = FakeFal(tone_wav(1.0, 24000))
+        eng = FalElevenLabsEngine(voice="Liam", speed=1.5, spend_file=tmp / "s.json", key="k", client=fake, workers=1)
+        eng.prepare(["First line.", "Second line.", "Third line."])
+        bodies = {p["text"]: p for e, p in fake.submitted}
+        self.assertTrue(all(e == "fal-ai/elevenlabs/tts/multilingual-v2" for e, _ in fake.submitted))
+        self.assertEqual((bodies["Second line."]["previous_text"], bodies["Second line."]["next_text"]), ("First line.", "Third line."))
+        self.assertNotIn("previous_text", bodies["First line."])
+        self.assertEqual(bodies["First line."]["voice"], "Liam")
+        self.assertEqual(bodies["First line."]["speed"], 1.2)   # clamped to ElevenLabs' range
+        audio, rate = eng.synthesize("Third line.")
+        self.assertAlmostEqual(audio.size / rate, 1.0, delta=0.05)   # no extra tempo change
+        data = json.loads((tmp / "s.json").read_text(encoding="utf-8"))
+        self.assertAlmostEqual(data["total_usd"], data["characters"] / 1000 * 0.10, places=6)
+
+    def test_paid_plans_only(self) -> None:
+        from saas_helpers import SaasEnv
+
+        env = SaasEnv()
+        self.addCleanup(env.close)
+        c = env.signup("p@example.com", workspace="P")
+        d = c.get("/api/voices").json()
+        self.assertFalse(d["canPremium"]["allowed"])
+        self.assertEqual(d["default"]["voice"], "kokoro:am_michael")
+        self.assertGreaterEqual(len(d["premium"]), 12)
+        self.assertEqual(c.put("/api/voices/default", json={"voice": "eleven:Brian"}).status_code, 403)
+        env.set_plan(env.workspace_id(c), "starter")
+        d = c.get("/api/voices").json()
+        self.assertTrue(d["canPremium"]["allowed"])
+        self.assertEqual(d["default"]["voice"], "eleven:Brian")
+        self.assertEqual(c.put("/api/voices/default", json={"voice": "eleven:Jessica", "pace": "natural"}).json()["voice"], "eleven:Jessica")
+        self.assertEqual(c.put("/api/voices/default", json={"voice": "eleven:Nobody"}).status_code, 422)
+
+    def test_every_narrator_has_a_sample_to_listen_to(self) -> None:
+        from scripts.youtube_factory.core.voices import public_narrators, public_premium
+
+        folder = ROOT / "ui" / "frontend" / "public" / "assets" / "voices"
+        for v in public_narrators() + public_premium():
+            f = folder / (v["id"].replace(":", "_") + ".mp3")
+            self.assertTrue(f.is_file() and f.stat().st_size > 10_000, f)
+
+    def test_jobs_pick_the_premium_narrator_only_on_paid_plans(self) -> None:
+        from saas.jobs import JobRun
+        from saas.models import GenerationJob
+        from saas_helpers import SaasEnv
+
+        env = SaasEnv()
+        self.addCleanup(env.close)
+        c = env.signup("j@example.com", workspace="J")
+        ws = env.workspace_id(c)
+
+        def run(title: str, **topic) -> JobRun:
+            tid = c.post("/api/topics", json={"title": title, **topic}).json()["id"]
+            job = c.post("/api/generate", json={"topicId": tid, "requestId": f"voice-test-{tid}"}).json()
+            assert "id" in job, job
+            with env.platform.db.session() as s:
+                row = s.get(GenerationJob, job["id"])
+                row.attempt_id, row.lease_owner = "att", "w"
+            jr = JobRun(env.platform, job["id"], "att", "w")
+            with env.platform.db.session() as s:
+                s.get(GenerationJob, job["id"]).state = "CANCELLED"   # free the slot for the next one
+            return jr
+
+        self.assertIsNone(run("Why do cats knead soft blankets?").voice)            # free trial: the standard narrator
+        env.set_plan(ws, "creator")
+        self.assertEqual(run("Why do dogs tilt their heads at sounds?").voice, "eleven:Brian")
+        self.assertEqual(run("Write me a short story about a lighthouse keeper", format="story").voice, "eleven:George")
+        self.assertEqual(run("Why is the ocean salty but rivers are not?", voice="kokoro:af_heart").voice, "kokoro:af_heart")
 
 
 class FrameStyleTests(unittest.TestCase):

@@ -72,6 +72,14 @@ def tts_config(root: Path, profile: dict[str, Any], overrides: dict[str, Any] | 
         # the customer's own voice (FaceFree, 2026-11-28); if fal.ai fails the whole video falls back to Kokoro (one narrator)
         out.update({"engine": "fal_chatterbox", "fallback_engine": d["engine"],
                     "fal_chatterbox": {"sample": str(n["clone_sample"]), "clone_id": str(n.get("clone_id") or ""), "speed": n["speed"]}})
+    if n.get("engine") == "fal_elevenlabs" and n.get("eleven_voice"):
+        # premium narrator (2026-12-07); a fal.ai failure falls back to Kokoro for the whole video
+        out.update({"engine": "fal_elevenlabs", "fallback_engine": d["engine"],
+                    "fal_elevenlabs": {"voice": str(n["eleven_voice"]), "speed": float(n.get("eleven_speed") or 1.0)}})
+    if n.get("spend_file"):
+        for k in ("fal_chatterbox", "fal_elevenlabs"):
+            if k in out:
+                out[k]["spend_file"] = str(n["spend_file"])
     return out
 
 

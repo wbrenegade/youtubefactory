@@ -222,6 +222,11 @@ class JobRun:
             ws = s.get(Workspace, job.workspace_id)
             self.voice = (topic.voice if topic else None) or (ws.voice if ws else None) or None   # NULL: the default narrator
             self.pace = (topic.pace if topic else None) or (ws.pace if ws else None) or None
+            from scripts.youtube_factory.core.voices import PREMIUM_DEFAULT, PREMIUM_STORY_DEFAULT, is_premium
+
+            self.premium_voice = BL.can_use_premium_voice(s, platform, job.workspace_id).ok
+            if is_premium(self.voice) and not self.premium_voice:
+                self.voice = None   # plan changed since the voice was picked: the standard narrator, never a charge outside the plan
             from scripts.youtube_factory.core.formats import effective_format, normalize
 
             from .footage import footage_for_topic
@@ -231,8 +236,10 @@ class JobRun:
             self.requested_format = normalize(topic.format if topic else None, self.topic_title)
             self.format = effective_format(self.requested_format, has_footage=bool(self.footage_ids))
             if self.format == "story" and not (topic and topic.voice):   # a story sounds best told slowly by the storyteller narrator
-                self.voice = self.voice if (ws and ws.voice) else "kokoro:bm_fable"
+                self.voice = self.voice if (ws and ws.voice) else (PREMIUM_STORY_DEFAULT if self.premium_voice else "kokoro:bm_fable")
                 self.pace = (topic.pace if topic else None) or "relaxed"
+            if not self.voice and self.premium_voice:   # paid plans sound like a real narrator unless the customer picked otherwise
+                self.voice = PREMIUM_DEFAULT
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -253,7 +260,7 @@ class JobRun:
         if str(self.voice or "").startswith("clone:") and sample is None:
             self.log("Your own voice isn't available for this video (deleted, or not in your plan), so the standard narrator is used")
         out = narration_override(self.voice, self.pace, clone_sample=str(sample) if sample else None)
-        if sample:
+        if out.get("engine") in ("fal_chatterbox", "fal_elevenlabs"):
             out["spend_file"] = str(project.dir / VOICE_SPEND_FILE)
         return out
 
@@ -1011,7 +1018,7 @@ class FactoryPipelineEngine:
         run.record_cost("ai_image", round(ai_spend, 6))   # its own line: the platform's daily AI-image guard reads it
         run.record_cost("providers", round(float(ledger.total()) - spent_before - ai_spend, 6))
         voice = project.read(VOICE_SPEND_FILE) or {}
-        if voice.get("total_usd"):   # the customer's own voice (fal.ai), recorded before each request: counts toward the spend caps
+        if voice.get("total_usd"):   # cloned or premium voice (fal.ai), recorded before each request: counts toward the spend caps
             run.record_cost("voice_clone", round(float(voice["total_usd"]), 6))
         rfr = project.path("ready_for_review")
         report = project.read("render_report.json") or {}
@@ -1030,7 +1037,7 @@ def factory_shorts(folder: Path) -> list[tuple[Path, str]]:
 
 # Per-video AI image budget on plans with AI visuals: 13 images at the $0.105 reservation (data/visual_policy.json).
 SAAS_AI_VISUAL_BUDGET = 1.40
-VOICE_SPEND_FILE = "voice_spend.json"   # the cloned voice's fal.ai spend for this video (narration.FalChatterboxEngine)
+VOICE_SPEND_FILE = "voice_spend.json"   # the cloned/premium voice's fal.ai spend for this video (narration.FalChatterboxEngine)
 MAX_CONFLICT_ROUNDS = 3
 SAAS_SCRIPT_REPAIR_BUDGET = 0.75   # one revision pass + its one JSON fix-up (each worst case ~$0.36 on the script model; a full script ~$0.80)
 VISUALS_REVIEWER = "FaceFree Standard Generation"

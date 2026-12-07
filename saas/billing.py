@@ -385,6 +385,16 @@ def can_clone_voice(s: Session, platform: Platform, workspace_id: str) -> Decisi
     return Decision(True)
 
 
+def can_use_premium_voice(s: Session, platform: Platform, workspace_id: str) -> Decision:
+    """ElevenLabs narrators on fal.ai (paid plans, 2026-12-07): about $0.80 for a 10-minute video, counted toward the spend caps."""
+    sub = subscription_for(s, workspace_id)
+    if not platform.flag(s, "premium_voices"):
+        return Decision(False, "Premium voices aren't available yet.", "FEATURE_OFF")
+    if not entitlements(platform, sub).features.get("premium_voices"):
+        return Decision(False, "Premium voices are included in every paid plan.", "PLAN")
+    return Decision(True)
+
+
 def can_upload_footage(s: Session, platform: Platform, workspace_id: str) -> Decision:
     """Commentary videos over the customer's own uploaded footage, e.g. gameplay (Creator/Pro, 2026-11-28)."""
     sub = subscription_for(s, workspace_id)

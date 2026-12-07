@@ -425,8 +425,31 @@ function StylePicker({ value, onChange }: { value: string; onChange: (v: string)
 // ---------------------------------------------------------------- narrator voice (saas/voices.py)
 function voiceName(v: AnyRecord | undefined, id: string): string {
   if (!v) return ''
-  const all = [...(v.own || []), ...(v.narrators || [])]
+  const all = [...(v.own || []), ...(v.premium || []), ...(v.narrators || [])]
   return all.find((x: AnyRecord) => x.id === id)?.name || ''
+}
+
+/** Plays a short sample of a built-in or premium narrator (ui/frontend/public/assets/voices, made once). Clones have no sample. */
+function VoiceSample({ id }: { id: string }) {
+  const ref = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => () => { ref.current?.pause() }, [])
+  if (!/^(kokoro|eleven):/.test(id)) return null
+  const toggle = () => {
+    if (playing && ref.current) { ref.current.pause(); setPlaying(false); return }
+    ref.current?.pause()
+    const a = new Audio(`/assets/voices/${id.replace(':', '_')}.mp3`)
+    ref.current = a; a.onended = () => setPlaying(false); a.onerror = () => setPlaying(false)
+    void a.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+  }
+  return <button type="button" className="button small" onClick={toggle} aria-label={playing ? 'Stop the sample' : 'Hear this voice'}>{playing ? <X size={15} /> : <Play size={15} />} {playing ? 'Stop' : 'Listen'}</button>
+}
+
+/** ElevenLabs narrators (paid plans): listed for everyone, selectable only when the plan includes them. */
+function PremiumOptions({ d }: { d: AnyRecord }) {
+  const list: AnyRecord[] = d.premium || [], ok = !!d.canPremium?.allowed
+  if (!list.length) return null
+  return <optgroup label={ok ? 'Premium narrators' : 'Premium narrators (paid plans)'}>{list.map((x) => <option key={x.id} value={x.id} disabled={!ok}>{x.name}: {x.description}</option>)}</optgroup>
 }
 
 function VoicePicker({ voice, pace, onVoice, onPace }: { voice: string; pace: string; onVoice: (v: string) => void; onPace: (v: string) => void }) {
@@ -439,7 +462,9 @@ function VoicePicker({ voice, pace, onVoice, onPace }: { voice: string; pace: st
     <div className="voice-row"><select aria-label="Narrator" value={voice} onChange={(e) => onVoice(e.target.value)}>
       <option value="">Your default{defName ? ` (${defName})` : ''}</option>
       {own.length > 0 && <optgroup label="Your voices">{own.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
-      <optgroup label="FaceFree narrators">{narrators.map((x) => <option key={x.id} value={x.id}>{x.name}: {x.description}</option>)}</optgroup></select>
+      <PremiumOptions d={v.data} />
+      <optgroup label="Standard narrators">{narrators.map((x) => <option key={x.id} value={x.id}>{x.name}: {x.description}</option>)}</optgroup></select>
+      <VoiceSample key={voice || def.voice} id={voice || def.voice || ''} />
       <div className="segmented" role="radiogroup" aria-label="Pace">
         <button type="button" role="radio" aria-checked={!pace} className={!pace ? 'on' : ''} onClick={() => onPace('')}>Default{defPace ? ` (${defPace})` : ''}</button>
         {paces.map((p) => <button type="button" role="radio" key={p.id} aria-checked={pace === p.id} className={pace === p.id ? 'on' : ''} onClick={() => onPace(p.id)}>{p.name}</button>)}</div></div>
@@ -500,7 +525,10 @@ function VoiceSettings() {
     <div className="panel form-stack"><h2>Default voice</h2><p className="hint">Used for every new video unless you pick another voice when you make it.</p>
       <label>Narrator<select value={d.default.voice} onChange={(e) => void setDefault(e.target.value, d.default.pace)}>
         {own.length > 0 && <optgroup label="Your voices">{own.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
-        <optgroup label="FaceFree narrators">{(d.narrators || []).map((x: AnyRecord) => <option key={x.id} value={x.id}>{x.name}: {x.description}</option>)}</optgroup></select></label>
+        <PremiumOptions d={d} />
+        <optgroup label="Standard narrators">{(d.narrators || []).map((x: AnyRecord) => <option key={x.id} value={x.id}>{x.name}: {x.description}</option>)}</optgroup></select></label>
+      <div><VoiceSample key={d.default.voice} id={d.default.voice} /></div>
+      {!d.canPremium?.allowed && <p className="hint">Premium voices sound like real narrators. {d.canPremium?.reason}</p>}
       <div className="form-stack tight"><span className="field-label">Pace</span><div className="segmented" role="radiogroup" aria-label="Pace">{(d.paces || []).map((p: AnyRecord) => <button type="button" role="radio" key={p.id} aria-checked={d.default.pace === p.id} className={d.default.pace === p.id ? 'on' : ''} onClick={() => void setDefault(d.default.voice, p.id)}>{p.name}</button>)}</div>
         <span className="hint">Natural is a little quicker than older FaceFree videos, with shorter pauses.</span></div>
       {msg && <p className="hint" role="status">{msg}</p>}</div>

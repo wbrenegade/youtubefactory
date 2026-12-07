@@ -269,6 +269,7 @@ class FalChatterboxEngine:
             client = FalClient(key)
         self.client, self.speed, self.spend_file, self.workers = client, float(speed), spend_file, max(1, int(workers))
         self._cache: dict[str, np.ndarray] = {}
+        self._context: dict[str, tuple[str, str]] = {}
 
     def _record(self, chars: int) -> None:
         if self.spend_file is None:
@@ -287,31 +288,41 @@ class FalChatterboxEngine:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
+    LABEL = "cloned voice"
+
+    def payload(self, text: str) -> dict[str, Any]:
+        return {"text": text, "audio_url": self.reference, "exaggeration": 0.35, "temperature": 0.6, "cfg": 0.5, "seed": 11}
+
+    def tempo(self) -> float:
+        return self.speed
+
     def _fetch(self, text: str) -> np.ndarray:
         import time
 
         self._record(len(text))   # counted as charged before submitting: a request that may have run is never free
-        req = self.client.submit(self.ENDPOINT, {"text": text, "audio_url": self.reference, "exaggeration": 0.35, "temperature": 0.6, "cfg": 0.5, "seed": 11})
+        req = self.client.submit(self.ENDPOINT, self.payload(text))
         waited = 0.0
         while True:
             st = str(self.client.status(req).get("status", "")).upper()
             if st == "COMPLETED":
                 break
             if st in ("FAILED", "ERROR", "CANCELLED") or waited > self.MAX_WAIT:
-                raise PipelineError(f"cloned voice request {st.lower() or 'timed out'}")
+                raise PipelineError(f"{self.LABEL} request {st.lower() or 'timed out'}")
             time.sleep(self.POLL_SECONDS)
             waited += self.POLL_SECONDS
         url = ((self.client.result(req) or {}).get("audio") or {}).get("url")
         if not url:
-            raise PipelineError("cloned voice returned no audio")
+            raise PipelineError(f"{self.LABEL} returned no audio")
         status, _h, body = self.client.http(url, headers={"Accept": "audio/*"}, timeout=120.0, retries=2)
         if int(status) >= 300 or len(body) < 1000:
-            raise PipelineError(f"cloned voice download failed: HTTP {status}")
-        return decode_audio(body, rate=self.RATE, tempo=self.speed)
+            raise PipelineError(f"{self.LABEL} download failed: HTTP {status}")
+        return decode_audio(body, rate=self.RATE, tempo=self.tempo())
 
     def prepare(self, sentences: list[str]) -> None:
         from concurrent.futures import ThreadPoolExecutor
 
+        for i, text in enumerate(sentences):   # neighbours, so a remote voice keeps one flowing intonation across sentences
+            self._context.setdefault(text, (sentences[i - 1] if i else "", sentences[i + 1] if i + 1 < len(sentences) else ""))
         todo = list(dict.fromkeys(s for s in sentences if s not in self._cache))
         with ThreadPoolExecutor(self.workers) as pool:
             for text, audio in zip(todo, pool.map(self._fetch, todo)):
@@ -323,7 +334,48 @@ class FalChatterboxEngine:
         return self._cache[text], self.RATE
 
 
+class FalElevenLabsEngine(FalChatterboxEngine):
+    """Premium narrators (FaceFree, 2026-12-07): ElevenLabs Multilingual v2 stock voices on fal.ai, $0.10 per 1000 characters.
+    Same parallel fetch, fail-closed spend record and whole-video Kokoro fallback as the cloned voice; the pace is ElevenLabs' own
+    speed setting (0.7-1.2), and each sentence is sent with its neighbours so the delivery flows."""
+
+    name = "fal_elevenlabs"
+    ENDPOINT = "fal-ai/elevenlabs/tts/multilingual-v2"
+    USD_PER_1K_CHARS = 0.10
+    LABEL = "premium voice"
+
+    def __init__(self, *, voice: str, speed: float, spend_file: Path | None, key: str, client: Any = None, workers: int = 4) -> None:
+        if not key:
+            raise PipelineError("FAL_KEY is not set: the premium voice can't be used")
+        if client is None:
+            from .visuals.ai_clips import FalClient
+
+            client = FalClient(key)
+        self.voice = str(voice)
+        self.client, self.speed, self.spend_file, self.workers = client, max(0.7, min(1.2, float(speed))), spend_file, max(1, int(workers))
+        self._cache: dict[str, np.ndarray] = {}
+        self._context: dict[str, tuple[str, str]] = {}
+
+    def payload(self, text: str) -> dict[str, Any]:
+        prev, nxt = self._context.get(text, ("", ""))
+        body: dict[str, Any] = {"text": text, "voice": self.voice, "stability": 0.45, "similarity_boost": 0.75, "style": 0.15,
+                                "speed": self.speed, "apply_text_normalization": "auto"}
+        if prev:
+            body["previous_text"] = prev[-400:]
+        if nxt:
+            body["next_text"] = nxt[:400]
+        return body
+
+    def tempo(self) -> float:
+        return 1.0   # speed is applied by ElevenLabs itself
+
+
 def build_engine(tts_config: dict[str, Any], project_root: Path, engine_name: str) -> SentenceEngine:
+    if engine_name == "fal_elevenlabs":
+        cfg = tts_config.get("fal_elevenlabs", {})
+        spend = cfg.get("spend_file")
+        return FalElevenLabsEngine(voice=str(cfg.get("voice", "Brian")), speed=float(cfg.get("speed", 1.0)),
+                                   spend_file=Path(spend) if spend else None, key=os.environ.get("FAL_KEY", "").strip())
     if engine_name == "fal_chatterbox":
         cfg = tts_config.get("fal_chatterbox", {})
         spend = cfg.get("spend_file")

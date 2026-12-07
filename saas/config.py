@@ -28,6 +28,7 @@ DEFAULT_FLAGS = {
     "ai_characters": False,    # BETA (Pro): recurring AI characters; off until explicitly enabled
     "ai_clips": False,         # BETA (Creator/Pro): AI video clips animated from approved AI stills (fal.ai); off until explicitly enabled
     "footage": True,           # Creator/Pro: commentary videos over the customer's own uploaded footage (2026-11-28)
+    "premium_voices": True,    # paid plans: ElevenLabs narrators on fal.ai (2026-12-07)
     "voice_clone": True,       # Creator/Pro: narrate with the customer's own cloned voice (fal.ai Chatterbox, 2026-11-28)
     "cartoons": False,         # Cartoon Studio add-on (paid separately): 2D cartoon episodes rendered on the worker's CPU; off until explicitly enabled
 }

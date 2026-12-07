@@ -111,6 +111,13 @@ def checked_voice(s: Session, platform: Platform, workspace_id: str, voice: str 
     kind, _, ident = voice.partition(":")
     if kind == "kokoro" and ident in NARRATOR_IDS:
         return voice
+    if kind == "eleven":
+        from scripts.youtube_factory.core.voices import PREMIUM_IDS
+
+        if ident not in PREMIUM_IDS:
+            raise HTTPException(status_code=422, detail="Choose one of the listed voices.")
+        BL.can_use_premium_voice(s, platform, workspace_id).raise_if_denied()
+        return voice
     if kind == "clone":
         v = s.get(VoiceClone, ident)
         if v is None or v.workspace_id != workspace_id or v.deleted_at is not None:

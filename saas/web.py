@@ -489,13 +489,17 @@ def create_app(platform: Platform) -> FastAPI:
 
     @r.get("/voices")
     def voices(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
-        from scripts.youtube_factory.core.voices import DEFAULT_PACE, DEFAULT_VOICE, public_narrators, public_paces
+        from scripts.youtube_factory.core.voices import DEFAULT_PACE, DEFAULT_VOICE, PREMIUM_DEFAULT, public_narrators, public_paces, public_premium
 
         ws = s.get(Workspace, ctx.workspace_id)
         allowed = BL.can_clone_voice(s, platform, ctx.workspace_id)
-        return {"narrators": public_narrators(), "paces": public_paces(), "own": [VO.public_voice(v) for v in VO.list_voices(s, ctx.workspace_id)],
+        premium = BL.can_use_premium_voice(s, platform, ctx.workspace_id)
+        default_voice = (ws.voice if ws else None) or (PREMIUM_DEFAULT if premium.ok else DEFAULT_VOICE)
+        return {"narrators": public_narrators(), "premium": public_premium(), "paces": public_paces(),
+                "canPremium": {"allowed": premium.ok, "reason": premium.reason},
+                "own": [VO.public_voice(v) for v in VO.list_voices(s, ctx.workspace_id)],
                 "canClone": {"allowed": allowed.ok, "reason": allowed.reason}, "max": VO.MAX_VOICES, "consentText": VO.CONSENT_TEXT,
-                "default": {"voice": (ws.voice if ws else None) or DEFAULT_VOICE, "pace": (ws.pace if ws else None) or DEFAULT_PACE}}
+                "default": {"voice": default_voice, "pace": (ws.pace if ws else None) or DEFAULT_PACE}}
 
     @r.put("/voices/default")
     def set_default_voice(body: VoiceChoiceIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
