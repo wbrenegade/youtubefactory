@@ -1,0 +1,468 @@
+{
+  "id": "entertainment",
+  "label": "Entertainment and pop culture",
+  "description": "Celebrities, interviews, talk shows, films, TV, music, viral moments, awards and pop-culture rankings.",
+  "channel": "",
+  "default_theme": "sunset_boulevard",
+  "classifier": {
+    "keywords": {
+      "celebrity": 5,
+      "celebrities": 5,
+      "celeb": 4,
+      "celebs": 4,
+      "famous": 2,
+      "star": 1,
+      "stars": 1,
+      "interview": 3,
+      "interviews": 3,
+      "talk show": 5,
+      "late night": 5,
+      "late-night": 5,
+      "oprah": 5,
+      "ellen": 4,
+      "jimmy fallon": 6,
+      "fallon": 4,
+      "jimmy kimmel": 6,
+      "kimmel": 4,
+      "graham norton": 6,
+      "conan": 4,
+      "letterman": 5,
+      "johnny carson": 6,
+      "hot ones": 6,
+      "red carpet": 5,
+      "hollywood": 5,
+      "movie": 3,
+      "movies": 3,
+      "film": 2,
+      "films": 2,
+      "actor": 4,
+      "actors": 4,
+      "actress": 4,
+      "actresses": 4,
+      "tv show": 4,
+      "tv shows": 4,
+      "sitcom": 5,
+      "netflix": 4,
+      "series finale": 5,
+      "box office": 5,
+      "oscar": 5,
+      "oscars": 5,
+      "academy awards": 6,
+      "emmy": 5,
+      "emmys": 5,
+      "grammy": 5,
+      "grammys": 5,
+      "golden globes": 6,
+      "met gala": 6,
+      "super bowl halftime": 6,
+      "singer": 4,
+      "rapper": 4,
+      "album": 3,
+      "albums": 3,
+      "song": 2,
+      "songs": 2,
+      "concert": 3,
+      "music video": 5,
+      "pop star": 5,
+      "boy band": 5,
+      "comedian": 5,
+      "comedians": 5,
+      "stand-up": 5,
+      "blooper": 5,
+      "bloopers": 5,
+      "prank": 3,
+      "viral": 3,
+      "meme": 3,
+      "memes": 3,
+      "reality tv": 6,
+      "reality show": 6,
+      "awards show": 6,
+      "behind the scenes": 4,
+      "cameo": 4,
+      "marvel": 4,
+      "star wars": 5,
+      "disney": 3,
+      "pixar": 4,
+      "taylor swift": 6,
+      "beyonce": 6,
+      "beyoncé": 6,
+      "kanye": 5,
+      "drake": 4,
+      "the rock": 4,
+      "tom cruise": 6,
+      "keanu reeves": 6,
+      "kardashian": 6,
+      "royal family": 4
+    },
+    "patterns": [
+      "\\b(funniest|craziest|most awkward|weirdest|best) .{0,30}\\b(interviews?|moments?|scenes?|performances?|cameos?)\\b"
+    ]
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "official studio, network, label, awards-body and artist sources; primary interviews and transcripts",
+        "domain_suffixes": [
+          ".gov",
+          ".edu"
+        ],
+        "domains": [
+          "oscars.org",
+          "emmys.com",
+          "grammy.com",
+          "goldenglobes.com",
+          "nbc.com",
+          "cbs.com",
+          "abc.com",
+          "bbc.co.uk",
+          "bbc.com",
+          "pbs.org",
+          "loc.gov"
+        ]
+      },
+      "B": {
+        "description": "established entertainment and general news journalism",
+        "domains": [
+          "variety.com",
+          "hollywoodreporter.com",
+          "deadline.com",
+          "rollingstone.com",
+          "billboard.com",
+          "ew.com",
+          "vulture.com",
+          "theguardian.com",
+          "nytimes.com",
+          "latimes.com",
+          "washingtonpost.com",
+          "usatoday.com",
+          "apnews.com",
+          "reuters.com",
+          "npr.org",
+          "vanityfair.com",
+          "indiewire.com",
+          "avclub.com",
+          "people.com",
+          "time.com",
+          "theatlantic.com",
+          "independent.co.uk",
+          "telegraph.co.uk",
+          "cnn.com",
+          "nbcnews.com",
+          "cbsnews.com",
+          "abcnews.go.com",
+          "esquire.com",
+          "gq.com",
+          "pitchfork.com",
+          "nme.com",
+          "empireonline.com",
+          "screenrant.com",
+          "collider.com",
+          "guinnessworldrecords.com"
+        ]
+      },
+      "C": {
+        "description": "secondary entertainment press and references",
+        "domains": [
+          "buzzfeed.com",
+          "huffpost.com",
+          "insider.com",
+          "businessinsider.com",
+          "mentalfloss.com",
+          "cinemablend.com",
+          "looper.com",
+          "uproxx.com",
+          "mashable.com",
+          "today.com",
+          "eonline.com",
+          "etonline.com",
+          "usmagazine.com",
+          "imdb.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "amazon.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "variety.com",
+      "hollywoodreporter.com",
+      "rollingstone.com",
+      "ew.com",
+      "vulture.com",
+      "theguardian.com",
+      "nytimes.com",
+      "people.com",
+      "billboard.com",
+      "vanityfair.com",
+      "indiewire.com",
+      "avclub.com",
+      "time.com",
+      "independent.co.uk",
+      "npr.org",
+      "bbc.com",
+      "apnews.com",
+      "usatoday.com",
+      "cnn.com",
+      "screenrant.com"
+    ]
+  },
+  "preferred_source_types": [
+    "established entertainment journalism",
+    "major newspapers and broadcasters",
+    "official studio, network and awards sources"
+  ],
+  "disallowed_source_types": [
+    "gossip blogs presented as fact",
+    "forums",
+    "Reddit",
+    "social posts",
+    "content farms"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "",
+    "consequence_terms": {}
+  },
+  "specific_context": {
+    "label": "context-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": false,
+    "claim_patterns": [
+      "\\bin (some|certain) (countries|states|regions|cases)\\b",
+      "\\b(as of|in) (19|20)\\d\\d\\b"
+    ],
+    "source_hosts": [],
+    "note": "Phase 8.2: a claim is held as context-specific only when its claim, quote or source is actually restricted (scope_patterns / claim_patterns / generic study, country, year and population checks). Naming a device, frequency band, product category or technology is not a restriction; the extraction model's tag alone never holds a claim."
+  },
+  "script": {
+    "persona": "the lead writer for a pop-culture channel that covers celebrities, TV, film, music and viral moments",
+    "reviewer": "skeptical senior entertainment editor",
+    "tone": "lively, witty, warm; fun without being mean",
+    "writer_rules": "Tell what actually happened, who was there and when; quote the famous line when the evidence has it. Keep gossip, rumours and opinions clearly labelled; never invent quotes or reactions.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": []
+  },
+  "visuals": {
+    "preferred_types": [
+      "fullscreen_headline",
+      "concept_illustration",
+      "process_flow",
+      "comparison",
+      "icon_grid",
+      "timeline"
+    ],
+    "avoid_types": []
+  },
+  "prohibited_generalizations": [
+    "a rumour or gossip presented as fact",
+    "an invented or paraphrased quote presented as exact",
+    "opinion presented as fact"
+  ],
+  "question_importance": {
+    "not_conclude": "important"
+  },
+  "questions": [],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "SPOTLIGHT (test branding)",
+    "brand_label": "SPOTLIGHT",
+    "visual_theme": "sunset_boulevard",
+    "thumbnail_style": "subject_headline",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "24",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: The Moments Everyone Remembers",
+      "{idea_short}, Ranked"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "24",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "interview",
+      "episode",
+      "aired",
+      "premiere",
+      "released",
+      "box office",
+      "award",
+      "nominated",
+      "won",
+      "views",
+      "ratings",
+      "viewers",
+      "chart",
+      "album",
+      "tour",
+      "season"
+    ],
+    "patterns": [
+      "\\b(?:19|20)\\d\\d\\b",
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:million|billion)\\s?(?:views|viewers|copies|streams)\\b"
+    ]
+  },
+  "narration": {
+    "voice": "af_bella",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "Entertainment default: the bright, upbeat standard narrator."
+  },
+  "relevance": {
+    "note": "Entertainment vocabulary for source relevance.",
+    "concept_groups": [
+      [
+        "interview",
+        "interviews",
+        "interviewed",
+        "chat",
+        "talk show",
+        "sit-down",
+        "appearance",
+        "guest",
+        "host"
+      ],
+      [
+        "celebrity",
+        "celebrities",
+        "star",
+        "stars",
+        "famous",
+        "actor",
+        "actress",
+        "singer",
+        "musician",
+        "comedian"
+      ],
+      [
+        "funny",
+        "hilarious",
+        "laugh",
+        "laughter",
+        "comedy",
+        "joke",
+        "jokes",
+        "awkward",
+        "viral",
+        "memorable",
+        "iconic"
+      ],
+      [
+        "movie",
+        "movies",
+        "film",
+        "films",
+        "cinema",
+        "box office"
+      ],
+      [
+        "show",
+        "series",
+        "episode",
+        "season",
+        "sitcom"
+      ],
+      [
+        "song",
+        "songs",
+        "album",
+        "single",
+        "chart",
+        "music",
+        "performance"
+      ],
+      [
+        "award",
+        "awards",
+        "oscar",
+        "emmy",
+        "grammy",
+        "nominated"
+      ],
+      [
+        "moment",
+        "moments",
+        "scene",
+        "scenes",
+        "clip",
+        "clips"
+      ]
+    ]
+  }
+}

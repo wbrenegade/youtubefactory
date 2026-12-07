@@ -118,11 +118,22 @@ GAME_TOPIC_RE = re.compile(
     r"animal crossing|genshin impact|dark souls|hollow knight|rocket league|among us)\b", re.I)
 
 
+# 2026-12-07: "Top 5 funniest celebrity interviews" left on the default was researched with science/reference sources (BBC, AP
+# archives) and found nothing usable. Pop-culture topics go to the entertainment profile and its entertainment press.
+ENT_TOPIC_RE = re.compile(
+    r"\b(celebrit(y|ies)|celebs?|talk shows?|late[- ]night|(funny|funniest|awkward|iconic|viral|famous|craziest|weirdest|wildest|best|worst|most \w+) interviews?|red carpet|hollywood|actors?|actress(es)?|sitcoms?|box office|"
+    r"oscars?|academy awards|emmys?|grammys?|golden globes|met gala|halftime show|singers?|rappers?|pop stars?|boy bands?|comedians?|"
+    r"stand-?up|bloopers?|music videos?|reality (tv|shows?)|award shows?|movie scenes?|tv shows?|netflix|marvel|star wars|pixar|"
+    r"oprah|ellen|fallon|kimmel|graham norton|letterman|conan|hot ones|kardashians?|taylor swift|beyonc[eé])\b", re.I)
+
+
 def refine_domain(domain: str, idea: str) -> str:
     """The profile a video is actually made with. "automotive" stays only for repair topics; other car topics use "cars".
     A clearly car-related topic left on the "general_education" default is treated as if Automotive had been picked."""
     if domain == FALLBACK and GAME_TOPIC_RE.search(idea.replace("’", "'")):   # 2026-11-28: "Make a GTA6 gameplay video" left on the default
         return "gaming"
+    if domain == FALLBACK and ENT_TOPIC_RE.search(idea.replace("’", "'")):
+        return "entertainment"
     if domain == FALLBACK and CAR_TOPIC_RE.search(idea.replace("’", "'")):
         domain = "automotive"
     if domain == "automotive" and not is_repair_topic(idea):

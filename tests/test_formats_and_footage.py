@@ -80,6 +80,39 @@ def _plan(kinds: list[str], claims: list[str] | None = None, words: int = 100) -
             "safety_warnings": [], "uncertainties": [], "must_include": [], "excluded_claims": [], "missing_evidence": []}
 
 
+class ListResearchTests(unittest.TestCase):
+    """2026-12-07: "Top 5 funniest celebrity interiews" found no usable sources: the relevance check wanted "top", "funniest" and the
+    misspelt "interiews" on every page, and research used science/reference sites."""
+
+    def test_ranking_words_are_not_topic_concepts_and_typos_still_match(self) -> None:
+        from scripts.youtube_factory.phase5.relevance import assess_relevance, idea_terms
+
+        self.assertEqual(idea_terms("Top 5 funniest celebrity interiews"), ["celebrity", "interiew"])
+        self.assertEqual(idea_terms("10 fastest cars of all time"), ["car"])
+        self.assertEqual(idea_terms("Why does Wi-Fi get slower at night?"), ["wi-fi", "slow", "night"])   # explainers unchanged
+        page = ("Boasts, rants and bantz: star interviews that got the world talking. " + "When the celebrity sat down for the interview, "
+                "the host could not stop laughing. Interviews like this one, with a celebrity at ease, are rare. " * 6)
+        prof = json.loads((ROOT / "profiles" / "entertainment.json").read_text(encoding="utf-8"))
+        a = assess_relevance(page, title="Star interviews that got us all talking", url="https://www.theguardian.com/media/x",
+                             idea="Top 5 funniest celebrity interiews", profile=prof, questions=[], tier="B")
+        self.assertTrue(a["usable"], a["reasons"])
+        self.assertIn("interiew", a["concepts_in_body"])
+        car = assess_relevance("Cats sleep a lot. " * 30, title="Cats", url="https://x.org/cats", idea="Why do cars rust?", profile={}, questions=[])
+        self.assertNotIn("car", car["concepts_in_body"])   # short words are never stretched to a near spelling
+
+    def test_pop_culture_topics_use_the_entertainment_profile(self) -> None:
+        from scripts.youtube_factory.core.classify import refine_domain
+        from scripts.youtube_factory.core.profiles import load_profile, validate_profile
+
+        for title in ("Top 5 funniest celebrity interiews", "Most awkward interviews", "Best Oscar speeches of all time"):
+            self.assertEqual(refine_domain("general_education", title), "entertainment", title)
+        for title in ("How do job interviews work?", "Why do cats knead blankets?"):
+            self.assertEqual(refine_domain("general_education", title), "general_education", title)
+        prof = load_profile(ROOT, "entertainment")
+        validate_profile(prof)
+        self.assertIn("variety.com", prof["source_policy"]["trusted_search_domains"])
+
+
 class WriterFormatTests(unittest.TestCase):
     targets = {"min": 900, "max": 1100, "minutes": [7, 9], "wpm": 130}
 

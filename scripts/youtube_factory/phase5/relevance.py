@@ -30,6 +30,12 @@ STOP = {
     "conditions", "matter", "varies", "product", "person", "location", "model", "time", "claims", "require", "professional", "official",
     "guidance", "viewer", "conclude", "mechanism", "cause", "causes", "happening", "seem", "seems", "appear", "appears",
 }
+# Ranking words say how a list is ordered, not what it is about: "Top 5 funniest celebrity interviews" is about celebrity
+# interviews, and a page about famous interviews rarely says "top" or "funniest" (2026-12-06: the perfect Guardian source was skipped).
+RANK_WORDS = {"top", "best", "worst", "greatest", "ranked", "ranking", "rankings", "ever", "all-time", "tier", "list", "countdown"}
+SUPERLATIVE_RE = re.compile(r"^(?:\w{2,}iest|best|worst|most|least|biggest|smallest|fastest|slowest|strongest|weakest|richest|oldest|youngest|"
+                            r"tallest|longest|shortest|hardest|toughest|coolest|wildest|strangest|weirdest|rarest|greatest|cheapest|smartest|"
+                            r"dumbest|cutest|saddest|largest|deepest|highest|lowest|newest|latest|loudest|darkest|brightest|bravest|craziest)$")
 SALES_RE = re.compile(r"\b(add to cart|buy now|in stock|free shipping|checkout|shop now|\$\d+\.\d{2})\b", re.I)
 DEFAULTS = {"min_score": 7.0, "min_topic_concepts": 2, "body_mentions": 2, "short_text_chars": 3000}
 
@@ -51,7 +57,7 @@ def idea_terms(idea: str) -> list[str]:
     words = re.findall(r"[a-z0-9][a-z0-9'’-]*[a-z0-9]|[a-z0-9]", idea.lower().replace("wi fi", "wi-fi").replace("wifi", "wi-fi"))
     out = []
     for w in words:
-        if w in STOP or len(w) < 2:
+        if w in STOP or len(w) < 2 or w in RANK_WORDS or SUPERLATIVE_RE.match(w) or w.isdigit():
             continue
         n = _norm(w)
         if n not in out:
@@ -96,10 +102,47 @@ def _count(terms: list[str], text: str) -> int:
     return sum(len(_term_re(t).findall(text)) for t in terms)
 
 
+def _edit1(a: str, b: str) -> bool:
+    """True when a and b differ by at most one inserted, deleted or changed letter."""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    i = j = diff = 0
+    while i < len(a) and j < len(b):
+        if a[i] != b[j]:
+            diff += 1
+            if diff > 1:
+                return False
+            if len(a) == len(b):
+                i += 1
+            j += 1
+        else:
+            i, j = i + 1, j + 1
+    return diff + (len(b) - j) + (len(a) - i) <= 1
+
+
+def with_spelling_fixes(concepts: list[dict[str, Any]], text: str) -> list[dict[str, Any]]:
+    """A misspelt idea word ("interiews") also matches the word the source actually uses ("interviews"): one letter off, at
+    least 6 letters, and only when the misspelling itself never appears. Short words are never stretched ("car" is not "cat")."""
+    words: set[str] | None = None
+    out = []
+    for c in concepts:
+        term = c["concept"]
+        if len(term) >= 6 and re.fullmatch(r"[a-z]+", term) and not _count(c["terms"], text):
+            if words is None:
+                words = {_norm(w) for w in re.findall(r"[a-z]{5,}", text.lower())}
+            near = sorted(w for w in words if w != term and _edit1(w, term))
+            if near:
+                c = {**c, "terms": sorted(set(c["terms"]) | set(near[:2])), "spelling": near[:2]}
+        out.append(c)
+    return out
+
+
 def assess_relevance(text: str, *, title: str, url: str, idea: str, profile: dict[str, Any], questions: list[dict[str, Any]],
                      tier: str = "", publisher_type: str = "") -> dict[str, Any]:
     cfg = {**DEFAULTS, **((profile.get("relevance") or {}).get("thresholds") or {})}
-    concepts = topic_concepts(idea, profile)
+    concepts = with_spelling_fixes(topic_concepts(idea, profile), f"{title} {text}")
     head = f"{title} {re.sub(r'[/_.?=&-]+', ' ', url)} {headings(text)}"
     short = len(text) < cfg["short_text_chars"]
     need = 1 if short else int(cfg["body_mentions"])
