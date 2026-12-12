@@ -68,6 +68,8 @@ class Workspace(Base):
     # rev 0014: the narrator new videos use unless a topic picks one ("kokoro:<id>" | "clone:<voice_clones.id>") and the pace
     voice: Mapped[str | None] = mapped_column(String(60))
     pace: Mapped[str | None] = mapped_column(String(12))
+    # rev 0016: background music new videos get unless a topic picks: "none" | a music.MOODS mood; NULL = "auto" (by video type)
+    music: Mapped[str | None] = mapped_column(String(16))
 
 
 class WorkspaceMembership(Base):
@@ -204,6 +206,7 @@ class Topic(Base):
     voice: Mapped[str | None] = mapped_column(String(60))                   # revision 0014: narrator for this topic; NULL = the workspace default
     pace: Mapped[str | None] = mapped_column(String(12))                    # revision 0014: relaxed | natural | brisk; NULL = workspace default
     format: Mapped[str | None] = mapped_column(String(16))                  # revision 0015: explainer|list|news|story|commentary; NULL = detect from title
+    music: Mapped[str | None] = mapped_column(String(16))                   # revision 0016: "none" | a music.MOODS mood | "auto"; NULL = workspace default
 
 
 class FootageClip(Base):

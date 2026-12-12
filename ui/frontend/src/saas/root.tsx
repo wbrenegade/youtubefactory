@@ -159,6 +159,7 @@ function Landing({ focus }: { focus?: string }) {
       {yt ? <details><summary>Will it post videos without asking me?</summary><p>No. Posting always needs your approval. Posting schedules are optional and off until you switch them on.</p></details>
         : <details><summary>Do I have to connect my YouTube account?</summary><p>No. You download each finished video and upload it yourself in YouTube Studio, so FaceFree never needs access to your channel.</p></details>}
       <details><summary>How long does a video take?</summary><p>Usually under an hour from topic to finished video. You get an email when it is ready.</p></details>
+      <details><summary>Is the background music safe to use on YouTube?</summary><p>Yes. FaceFree writes the music itself, note by note, so it comes from no stock library and there is nothing for Content ID to match. Pick a mood for each video or turn the music off.</p></details>
       <details><summary>Is the content AI-generated?</summary><p>The narration and some visuals are made with AI, and scripts are written with AI from collected sources. YouTube asks you to mark this kind of video as altered or synthetic content when you upload; we remind you how.</p></details>
       <details><summary>Should I fact-check the videos?</summary><p>Yes. Scripts are checked against their sources, but AI can still get things wrong. Watch every video before you post it.</p></details>
       <details><summary>Does it guarantee views or subscribers?</summary><p>No. Performance depends on many things outside our control.</p></details>
@@ -365,7 +366,7 @@ function UseCasePage({ page }: { page: SeoPage }) {
 }
 
 function UseCases() {
-  return <PublicPage><div className="wrap"><section className="pub-section"><div className="section-head"><h1>What you can make with FaceFree</h1><p>Every video comes with narration, visuals, a thumbnail, title, description, captions and three Shorts.</p></div>
+  return <PublicPage><div className="wrap"><section className="pub-section"><div className="section-head"><h1>What you can make with FaceFree</h1><p>Every video comes with narration, background music, visuals, a thumbnail, title, description, captions and three Shorts.</p></div>
     <div className="feature-grid">{SEO_PAGES.map((p) => <Link key={p.slug} to={`/${p.slug}`} className="feature usecase-card"><div><b>{p.nav}</b><p>{p.description}</p></div></Link>)}</div></section></div></PublicPage>
 }
 

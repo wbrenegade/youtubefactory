@@ -355,13 +355,24 @@ def create_app(platform: Platform) -> FastAPI:
         voice: str | None = Field(default=None, max_length=60)
         pace: str | None = Field(default=None, max_length=12)
         format: str | None = Field(default=None, max_length=16)
+        music: str | None = Field(default=None, max_length=16)
 
     def topic_json(t: Topic) -> dict[str, Any]:
         from scripts.youtube_factory.core.formats import normalize
 
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
                 "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "voice": t.voice, "pace": t.pace,
-                "format": t.format, "detectedFormat": normalize(t.format, t.title)}
+                "format": t.format, "detectedFormat": normalize(t.format, t.title), "music": t.music}
+
+    def checked_music(music: str | None) -> str | None:
+        """None/"" = the workspace default; "auto" (by video type), "none", or one of music.MOODS."""
+        from scripts.youtube_factory.music import CHOICES
+
+        if not music:
+            return None
+        if music not in CHOICES:
+            raise HTTPException(status_code=422, detail="Choose one of the listed music options.")
+        return music
 
     def checked_format(fmt: str | None) -> str | None:
         """None/"" or "auto" = detect from the title; otherwise one of core/formats.FORMATS."""
@@ -437,14 +448,15 @@ def create_app(platform: Platform) -> FastAPI:
         style = checked_style(body.style)
         voice, pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
         fmt = checked_format(body.format)
+        music = checked_music(body.music)
         same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
             same.character_id, same.clip_model, same.notes, same.style = character_id, clip_model, body.notes.strip() or same.notes, style
-            same.voice, same.pace, same.format = voice, pace, fmt
+            same.voice, same.pace, same.format, same.music = voice, pace, fmt, music
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace, format=fmt)
+                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace, format=fmt, music=music)
         s.add(t)
         s.flush()
         return topic_json(t)
@@ -480,6 +492,35 @@ def create_app(platform: Platform) -> FastAPI:
         if t.status != "ready":
             raise HTTPException(status_code=409, detail="This topic is already in production.")
         t.style = checked_style(body.style)
+        return topic_json(t)
+
+    # ---------------------------------------------------------------- background music (scripts/youtube_factory/music.py)
+    class MusicIn(BaseModel):
+        music: str | None = Field(default=None, max_length=16)
+
+    @r.get("/music")
+    def music_options(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """The beds a customer can pick (each with a short sample at /assets/music/<id>.mp3) and the workspace default."""
+        from scripts.youtube_factory.music import DESCRIPTIONS, FORMAT_MOOD, LABELS, MOODS
+
+        ws = s.get(Workspace, ctx.workspace_id)
+        return {"moods": [{"id": m, "name": LABELS[m], "description": DESCRIPTIONS[m], "sample": f"/assets/music/{m}.mp3"} for m in MOODS],
+                "auto": {f: m for f, m in FORMAT_MOOD.items()}, "default": (ws.music if ws else None) or "auto"}
+
+    @r.put("/music/default")
+    def set_default_music(body: MusicIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        ws = s.get(Workspace, ctx.workspace_id)
+        ws.music = checked_music(body.music)
+        if ws.music == "auto":
+            ws.music = None
+        return {"default": ws.music or "auto"}
+
+    @r.put("/topics/{topic_id}/music")
+    def set_topic_music(topic_id: str, body: MusicIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.music = checked_music(body.music)
         return topic_json(t)
 
     # ---------------------------------------------------------------- voices (saas/voices.py): narrator, pace, the customer's own voice

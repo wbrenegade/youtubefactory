@@ -240,6 +240,8 @@ class JobRun:
                 self.pace = (topic.pace if topic else None) or "relaxed"
             if not self.voice and self.premium_voice:   # paid plans sound like a real narrator unless the customer picked otherwise
                 self.voice = PREMIUM_DEFAULT
+            # 2026-12-11: background music: the topic's pick, else the workspace default, else "auto" (by video type)
+            self.music = (topic.music if topic else None) or (ws.music if ws else None) or None
         self.costs: dict[str, float | None] = {}
         self.logs: list[str] = []
 
@@ -262,6 +264,17 @@ class JobRun:
         out = narration_override(self.voice, self.pace, clone_sample=str(sample) if sample else None)
         if out.get("engine") in ("fal_chatterbox", "fal_elevenlabs"):
             out["spend_file"] = str(project.dir / VOICE_SPEND_FILE)
+        return out
+
+    def with_music(self, topic_json: dict[str, Any]) -> dict[str, Any]:
+        """topic.json with this video's "music" (music.music_spec), or without the key for no music. Chosen when the video is made, so a
+        retried video uses the current setting."""
+        from scripts.youtube_factory.music import music_spec
+
+        out = {k: v for k, v in topic_json.items() if k != "music"}
+        spec = music_spec(self.music, fmt=self.format, domain=self.domain)
+        if spec:
+            out["music"] = spec
         return out
 
     def prepare_footage(self, settings: Any, project: Any) -> dict[str, Any]:
@@ -936,6 +949,7 @@ class FactoryPipelineEngine:
         project = Project(root, slug)
         # the narrator is chosen when the video is made, so a retried video uses the current voice settings
         project.write("topic.json", {**project.read("topic.json"), "narration": run.narration_for(root, project)})
+        project.write("topic.json", run.with_music(project.read("topic.json")))
         if run.format == "commentary" and not project.path("script.json").exists():
             with run.stage("RESEARCHING", paid=True, repeatable=True):   # the "research" of a commentary video: watch the footage
                 run.prepare_footage(settings, project)

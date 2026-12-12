@@ -37,6 +37,7 @@ HOME_FAQ = [
     ("How long does a video take?", "Usually under an hour from topic to finished video. You get an email when it is ready."),
     ("What kinds of videos can it make?", "Explainers, top-10 lists, news and \"everything we know\" videos, narrated fiction stories, "
      "and commentary over gameplay you recorded yourself. Every video also comes with three vertical Shorts."),
+    ("Is the background music safe to use on YouTube?", "Yes. FaceFree writes the music itself, note by note, so it comes from no stock library and there is nothing for Content ID to match. Pick a mood for each video or turn the music off."),
     ("Is the content AI-generated?", "The narration and some visuals are made with AI, and scripts are written with AI from collected "
      "sources. YouTube asks you to mark this kind of video as altered or synthetic content when you upload; we remind you how."),
     ("Should I fact-check the videos?", "Yes. Scripts are checked against their sources, but AI can still get things wrong. Watch every video before you post it."),

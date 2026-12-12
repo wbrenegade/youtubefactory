@@ -711,6 +711,16 @@ def encode_video(*, job: dict[str, Any], ffmpeg: str, audio_path: Path, output_p
             audio_path = mixed
         else:
             progress("  footage sound could not be mixed in; using the narration only")
+    music = (job["video_spec"].get("audio") or {}).get("music")
+    if music:   # 2026-12-11: a background bed under the narrator, ducked while they talk (music.py); without it the narration plays alone
+        from .music import mix_music
+
+        bedded = mix_music(audio_path, music, output_path.with_name(output_path.stem + "_with_music.wav"), duration=renderer.total, ffmpeg=ffmpeg)
+        if bedded is not None:
+            audio_path = bedded
+            progress(f"  background music: {music.get('mood')}")
+        else:
+            progress("  background music could not be mixed in; using the narration only")
     log_path.parent.mkdir(parents=True, exist_ok=True)
     args = [
         ffmpeg, "-hide_banner", "-loglevel", "warning", "-y",

@@ -682,7 +682,9 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
     else:
         thumb = (meta.get("thumbnail_headlines") or [{"line_1": "BEFORE YOU", "line_2": "REPLACE IT", "tagline": topic["question"][:32].upper()}])[meta.get("selected", {}).get("thumbnail", 0)]
     content = to_render_content(board, video_id=video_id, title=title, thumbnail=thumb, series=series, root=settings.root, audio_settings=audio_settings)
-    footage = topic.get("format") == "commentary" and (project.dir / "footage" / "highlights.json").exists()
+    if isinstance(topic.get("music"), dict) and topic["music"].get("mood"):   # 2026-12-11: only when the topic asks (SaaS jobs write it)
+        content["audio"] = {**(content.get("audio") or {}), "music": {k: topic["music"][k] for k in ("mood", "volume") if k in topic["music"]}}
+    footage =topic.get("format") == "commentary" and (project.dir / "footage" / "highlights.json").exists()
     if footage:   # 2026-11-28: commentary on the customer's own footage: every scene plays its highlight (no stock search)
         from ..footage import attach_footage
 

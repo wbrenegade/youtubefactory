@@ -259,7 +259,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
   const chars = useData<AnyRecord>('/api/characters'), clips = useData<AnyRecord>('/api/clips')
   const [text, setText] = useState(''), [topicId, setTopicId] = useState(params.get('topic') || ''), [domain, setDomain] = useState('general_education'), [channelId, setChannelId] = useState('')
   const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState(''), [style, setStyle] = useState('')
-  const [voice, setVoice] = useState(''), [pace, setPace] = useState('')
+  const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [music, setMusic] = useState('')
   const [fmt, setFmt] = useState(''), [footage, setFootage] = useState<File[]>([]), [upProgress, setUpProgress] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const ready = (topics.data || []).filter((t) => t.status === 'ready')
@@ -276,7 +276,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
     setBusy(true); setMsg(''); setErr('')
     try {
       let id = topicId
-      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null } }); id = t.id; setTopicId(id) }
+      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null, music: music || null } }); id = t.id; setTopicId(id) }
       if (wantsFootage) for (const file of footage) {
         setMsg(`Uploading ${file.name}…`)
         await uploadFootage(id, file, (share) => setUpProgress((p) => ({ ...p, [file.name]: share })))
@@ -302,6 +302,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
       {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
         <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
       <VoicePicker voice={voice} pace={pace} onVoice={setVoice} onPace={setPace} />
+      <MusicPicker value={music} onChange={setMusic} />
       <StylePicker value={style} onChange={setStyle} />
       <label>Notes for the writer <span className="optional">Optional</span><textarea rows={2} value={notes} placeholder="Angle, audience, things to cover or avoid" onChange={(e) => setNotes(e.target.value)} /></label></div></details>}
     {usage && !usage.access?.canGenerate && <div className="warn-box">{usage.access?.reason || 'You can’t make a new video right now.'} <Link className="text-link" to="/app/settings">See plans</Link></div>}
@@ -471,6 +472,61 @@ function VoicePicker({ voice, pace, onVoice, onPace }: { voice: string; pace: st
     <span className="hint">{own.length ? '' : v.data.canClone?.allowed ? <>Want videos in your own voice? <Link className="text-link" to="/app/settings/voice">Add your voice</Link>.</> : 'Change the default narrator and pace in Settings, Voice.'}</span></fieldset>
 }
 
+// ---------------------------------------------------------------- background music (scripts/youtube_factory/music.py)
+/** Plays the short sample of a music bed (ui/frontend/public/assets/music, made by python -m scripts.youtube_factory.music). */
+function MusicSample({ id }: { id: string }) {
+  const ref = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => () => { ref.current?.pause() }, [])
+  if (!id || id === 'auto' || id === 'none') return null
+  const toggle = () => {
+    if (playing && ref.current) { ref.current.pause(); setPlaying(false); return }
+    ref.current?.pause()
+    const a = new Audio(`/assets/music/${id}.mp3`)
+    ref.current = a; a.onended = () => setPlaying(false); a.onerror = () => setPlaying(false)
+    void a.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+  }
+  return <button type="button" className="button small" onClick={toggle} aria-label={playing ? 'Stop the sample' : 'Hear this music'}>{playing ? <X size={15} /> : <Play size={15} />} {playing ? 'Stop' : 'Listen'}</button>
+}
+
+const MUSIC_AUTO_HINT = 'Auto picks music to suit the video: upbeat for top lists, a driving pulse for news, mysterious for stories, none over your own footage.'
+
+function musicName(d: AnyRecord | undefined, id: string): string {
+  if (!id || id === 'auto') return 'Auto'
+  if (id === 'none') return 'No music'
+  return (d?.moods || []).find((m: AnyRecord) => m.id === id)?.name || id
+}
+
+function MusicOptions({ d }: { d: AnyRecord | undefined }) {
+  return <><option value="auto">Auto (suits the video type)</option><option value="none">No music</option>
+    {(d?.moods || []).map((m: AnyRecord) => <option key={m.id} value={m.id}>{m.name}: {m.description}</option>)}</>
+}
+
+function MusicPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const m = useData<AnyRecord>('/api/music')
+  if (!m.data) return null
+  const def = m.data.default || 'auto'
+  const shown = value || def
+  return <fieldset className="voice-picker"><legend>Background music <span className="optional">Optional</span></legend>
+    <div className="voice-row"><select aria-label="Background music" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Your default ({musicName(m.data, def)})</option><MusicOptions d={m.data} /></select>
+      <MusicSample key={shown} id={shown} /></div>
+    <span className="hint">{shown === 'auto' ? MUSIC_AUTO_HINT : shown === 'none' ? 'Just the narrator.' : 'Plays quietly under the narrator and dips while they talk. Made by FaceFree, so it is free to use on YouTube.'}</span></fieldset>
+}
+
+function MusicSettings() {
+  const m = useData<AnyRecord>('/api/music')
+  const [msg, setMsg] = useState('')
+  if (!m.data) return null
+  const def = m.data.default || 'auto'
+  const save = async (music: string) => { setMsg(''); try { await api('/api/music/default', { method: 'PUT', body: { music } }); await m.reload(); setMsg('Saved. New videos use this music.') } catch (e) { setMsg((e as Error).message) } }
+  return <div className="panel form-stack"><h2>Background music</h2><p className="hint">Quiet music under the narrator that dips while they talk. FaceFree makes it itself, so there are no copyright claims on YouTube.</p>
+    <label>Default music<select value={def} onChange={(e) => void save(e.target.value)}><MusicOptions d={m.data} /></select></label>
+    <div><MusicSample key={def} id={def} /></div>
+    {def === 'auto' && <p className="hint">{MUSIC_AUTO_HINT}</p>}
+    {msg && <p className="hint" role="status">{msg}</p>}</div>
+}
+
 const READ_ALOUD = 'Hi, this is my voice for FaceFree. I’m reading this so my videos can sound like me. Today I want to explain how something works, step by step, in plain words: what it is, why it matters, and what most people get wrong about it.'
 
 function VoiceRecorder({ onSaved, consentText }: { onSaved: () => void; consentText: string }) {
@@ -532,6 +588,7 @@ function VoiceSettings() {
       <div className="form-stack tight"><span className="field-label">Pace</span><div className="segmented" role="radiogroup" aria-label="Pace">{(d.paces || []).map((p: AnyRecord) => <button type="button" role="radio" key={p.id} aria-checked={d.default.pace === p.id} className={d.default.pace === p.id ? 'on' : ''} onClick={() => void setDefault(d.default.voice, p.id)}>{p.name}</button>)}</div>
         <span className="hint">Natural is a little quicker than older FaceFree videos, with shorter pauses.</span></div>
       {msg && <p className="hint" role="status">{msg}</p>}</div>
+    <MusicSettings />
     <div className="panel form-stack"><h2>Your own voice</h2>
       {!d.canClone?.allowed ? <div className="upsell"><span className="empty-icon"><Mic size={22} /></span><div><h2>Narrate videos in your own voice</h2><p>{d.canClone?.reason}</p></div><Link to="/app/settings" className="button primary">See plans</Link></div>
         : <><p className="hint">FaceFree copies your voice from a short recording, so your videos sound like you. Your recording stays private and you can delete it at any time. Videos in your voice are labelled as altered or synthetic content when posted to YouTube.</p>
@@ -544,11 +601,11 @@ function VoiceSettings() {
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
   const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [style, setStyle] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
-  const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [fmt, setFmt] = useState('')
+  const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [fmt, setFmt] = useState(''), [music, setMusic] = useState('')
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const clips = useData<AnyRecord>('/api/clips')
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null } }); setTitle(''); setNotes(''); setStyle(''); setVoice(''); setPace(''); setFmt(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null, music: music || null } }); setTitle(''); setNotes(''); setStyle(''); setVoice(''); setPace(''); setFmt(''); setMusic(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic or question<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
     <FormatPicker value={fmt} onChange={setFmt} />
@@ -557,6 +614,7 @@ function NewTopic({ onCreated }: { onCreated?: () => void }) {
     {clips.data?.allowed && <label>AI video clips<select value={clipModel} onChange={(e) => setClipModel(e.target.value)}>{(clips.data.models || []).map((m: AnyRecord) => <option key={m.key} value={m.key === clips.data?.defaultModel ? '' : m.key}>{m.label}{m.unitsPerClip > 1 ? ` (uses ${m.unitsPerClip} clips from your allowance each)` : ''}</option>)}<option value="none">No clips (still images only)</option></select>
       <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
     <VoicePicker voice={voice} pace={pace} onVoice={setVoice} onPace={setPace} />
+    <MusicPicker value={music} onChange={setMusic} />
     <StylePicker value={style} onChange={setStyle} />
     <label>Notes for the writer <span className="optional">Optional</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save topic</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
 }
@@ -573,7 +631,7 @@ function TopicsPage() {
       <div className="panel"><div className="panel-head"><h2>Your topics</h2></div>
         {!topics.data ? <Loading error={topics.error} /> : !topics.data.length ? <Empty icon={<Lightbulb size={22} />} title="No topics yet"><p>Save questions your audience asks. Each one becomes a video.</p></Empty>
           : <div className="list">{topics.data.map((t) => { const [l, tone] = TOPIC_STATUS[t.status] || [t.status, '']
-            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.detectedFormat && t.detectedFormat !== 'explainer' ? (FORMAT_NAME[t.detectedFormat] || t.detectedFormat) : '', t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.style ? `${String(t.style).replace(/_/g, ' ')} look` : '', t.voice ? (String(t.voice).startsWith('clone:') ? 'your voice' : `${(String(t.voice).split(':')[1] || '').split('_')[1] || 'chosen'} voice`) : '', t.pace ? `${t.pace} pace` : ''].filter(Boolean).join(', ')
+            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.detectedFormat && t.detectedFormat !== 'explainer' ? (FORMAT_NAME[t.detectedFormat] || t.detectedFormat) : '', t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.style ? `${String(t.style).replace(/_/g, ' ')} look` : '', t.voice ? (String(t.voice).startsWith('clone:') ? 'your voice' : `${(String(t.voice).split(':')[1] || '').split('_')[1] || 'chosen'} voice`) : '', t.pace ? `${t.pace} pace` : '', t.music ? (t.music === 'none' ? 'no music' : t.music === 'auto' ? '' : `${t.music} music`) : ''].filter(Boolean).join(', ')
             return <div key={t.id} className="list-row"><span className="lr-main"><span className="lr-title" title={t.title}>{t.title}</span><span className="lr-sub">{extras}</span></span><span className={`pill ${tone}`}>{l}</span>
               {t.status === 'ready' && <><Link className="button small" to={`/app?topic=${t.id}`}><Sparkles size={14} /> Make video</Link><button className="icon-button" aria-label={`Delete ${t.title}`} title="Delete" onClick={() => void del(t.id)}><Trash2 size={16} /></button></>}</div> })}</div>}</div></div></div>
 }
@@ -1341,7 +1399,7 @@ function SettingsPage({ me }: { me: AnyRecord }) {
         <label>Confirm with your password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label><div><button className="button danger" disabled={!password} onClick={() => void del()}><Trash2 size={15} /> Delete workspace</button></div></>}
       {msg && <p className="hint" role="status">{msg}</p>}</div></div>
   return <div className="page-stack"><PageHead title="Settings" />
-    <div className="settings-layout"><nav className="settings-nav" aria-label="Settings sections">{tab('/app/settings', 'Plan and billing', CreditCard)}{tab('/app/settings/voice', 'Voice', Mic)}{tab('/app/settings/notifications', 'Email notifications', Bell)}{tab('/app/settings/account', 'Account and data', UserRound)}{tab('/app/settings/support', 'Help and support', LifeBuoy)}</nav>
+    <div className="settings-layout"><nav className="settings-nav" aria-label="Settings sections">{tab('/app/settings', 'Plan and billing', CreditCard)}{tab('/app/settings/voice', 'Voice and music', Mic)}{tab('/app/settings/notifications', 'Email notifications', Bell)}{tab('/app/settings/account', 'Account and data', UserRound)}{tab('/app/settings/support', 'Help and support', LifeBuoy)}</nav>
       <Routes>
         <Route index element={<div className="settings-body"><div className="panel"><h2>Plan and billing</h2><BillingPanel /></div></div>} />
         <Route path="voice" element={<VoiceSettings />} />
