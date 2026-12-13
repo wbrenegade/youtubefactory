@@ -297,6 +297,14 @@ class FalChatterboxEngine:
         return self.speed
 
     def _fetch(self, text: str) -> np.ndarray:
+        try:
+            return self._fetch_once(text)
+        except PipelineError:
+            raise
+        except Exception as exc:   # network/HTTP errors (e.g. fal's 422 content-policy refusal) must reach the whole-video fallback
+            raise PipelineError(f"{self.LABEL} request failed: {exc}") from exc
+
+    def _fetch_once(self, text: str) -> np.ndarray:
         import time
 
         self._record(len(text))   # counted as charged before submitting: a request that may have run is never free

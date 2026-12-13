@@ -217,6 +217,19 @@ class PremiumVoiceTests(unittest.TestCase):
         data = json.loads((tmp / "s.json").read_text(encoding="utf-8"))
         self.assertAlmostEqual(data["total_usd"], data["characters"] / 1000 * 0.10, places=6)
 
+    def test_refused_request_reaches_the_fallback(self) -> None:
+        # Production 2026-12-13: fal answered a content-policy refusal with HTTP 422 on the result URL; the transport's own
+        # error escaped narrate_scenes' PipelineError catch, so the video stopped instead of switching to the standard voice.
+        from scripts.youtube_factory.narration import FalElevenLabsEngine, PipelineError
+
+        class Refusing(FakeFal):
+            def result(self, req):
+                raise RuntimeError("request failed after 3 attempts: HTTP Error 422: Unprocessable Entity")
+
+        eng = FalElevenLabsEngine(voice="Brian", speed=1.0, spend_file=None, key="k", client=Refusing(tone_wav(1.0, 24000)), workers=2)
+        with self.assertRaises(PipelineError):
+            eng.prepare(["One line.", "Another line."])
+
     def test_paid_plans_only(self) -> None:
         from saas_helpers import SaasEnv
 
