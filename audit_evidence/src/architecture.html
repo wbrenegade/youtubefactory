@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>FaceFree architecture</title>
+<style>
+:root{--ink:#16182b;--mut:#555a73;--line:#c9cce0;--vps:#f3f4fb;--b:#ffffff;--g:#e8f5ec;--gl:#2f8a4c;--y:#fff6df;--yl:#b7861a;--r:#fdeceb;--rl:#c0392b;--p:#eeeafd;--pl:#5b45c9}
+*{box-sizing:border-box}body{margin:0;background:#fff;font:18px/1.35 "Segoe UI",Arial,sans-serif;color:var(--ink);width:1920px;padding:40px 48px}
+h1{margin:0;font-size:36px}.sub{color:var(--mut);margin:4px 0 26px;font-size:19px}
+.wrap{display:grid;grid-template-columns:250px 70px 1020px 70px 380px;align-items:stretch;height:auto}
+.col{display:flex;flex-direction:column;justify-content:center;gap:18px}
+.box{background:var(--b);border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+.box h3{margin:0 0 6px;font-size:20px}.box p{margin:0;color:var(--mut);font-size:16px}
+.arrow{display:flex;align-items:center;justify-content:center;font-size:40px;color:#8a8fb0}
+.vps{background:var(--vps);border:3px dashed #9aa0c4;border-radius:20px;padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+.vps>h2{margin:0;font-size:22px}.vps>.note{margin:-10px 0 0;color:var(--mut);font-size:16px}
+.row{display:grid;gap:14px}.r3{grid-template-columns:1fr 1fr 1fr}.r2{grid-template-columns:1fr 1fr}
+.edge{border-color:#5b8def;background:#eef3ff}.data{background:var(--p);border-color:#b9adf0}
+.egress{background:var(--y);border-color:#e8cf8a}.goog{background:#fdeceb;border-color:#efb3ad}
+.ext{background:#f6f7fb}.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid var(--line);margin:4px 4px 0 0;color:var(--ink)}
+.flow{font-size:15px;color:var(--mut);text-align:center}
+.legend{display:flex;gap:26px;font-size:15px;color:var(--mut);margin-top:6px}
+.k{color:var(--rl);font-weight:600}
+</style></head><body>
+<h1>FaceFree — system architecture</h1>
+<div class="sub">facefree.studio · Google Cloud project 1090836536462 · scopes: youtube.upload, youtube.readonly</div>
+<div class="wrap">
+  <div class="col">
+    <div class="box"><h3>User's browser</h3><p>FaceFree web app (React). Signs in to FaceFree; signs in to Google only on Google's own page.</p></div>
+    <div class="box"><h3>Google consent screen</h3><p>accounts.google.com — the user grants youtube.upload + youtube.readonly to their own channel.</p></div>
+  </div>
+  <div class="arrow">⇄</div>
+  <div class="vps">
+    <h2>One server (Hostinger VPS) · Docker containers on a private network</h2>
+    <div class="note">Only the edge is reachable from the internet. App containers have no direct internet route: outbound calls go through two egress proxies.</div>
+    <div class="box edge"><h3>edge — Caddy (ports 80/443 only)</h3><p>Automatic HTTPS (Let's Encrypt) for facefree.studio; forwards to web.</p></div>
+    <div class="row r3">
+      <div class="box"><h3>web</h3><p>API + site. Login, Google OAuth start and callback (state + CSRF checks), channels.list on connect, Disconnect → token revoke.</p></div>
+      <div class="box"><h3>worker</h3><p>Makes videos (research, script, narration, render). Posts approved videos: videos.insert → thumbnails.set → videos.list.</p></div>
+      <div class="box"><h3>scheduler</h3><p>Releases scheduled posts at their time; checks stored Google tokens at least weekly and deletes revoked ones.</p></div>
+    </div>
+    <div class="row r3">
+      <div class="box data"><h3>PostgreSQL</h3><p>Accounts, videos, upload status, per-bucket quota counters. <span class="k">Google refresh tokens encrypted</span> (Fernet key kept outside the database).</p></div>
+      <div class="box data"><h3>Object storage (S3)</h3><p>Rendered videos and thumbnails. Private; served only through links that expire after minutes.</p></div>
+      <div class="box data"><h3>Backups</h3><p>Database dump every 6 h, kept about 7 days.</p></div>
+    </div>
+    <div class="row r2">
+      <div class="box egress"><h3>egress-proxy (web, scheduler)</h3><p>Allow-list of named hosts only: Google OAuth + YouTube API, Stripe, Resend. Private and metadata addresses refused.</p></div>
+      <div class="box egress"><h3>egress-research (worker)</h3><p>Public HTTPS (443) only: YouTube upload API, AI and stock-media providers, research sources. Private addresses refused.</p></div>
+    </div>
+  </div>
+  <div class="arrow">⇄</div>
+  <div class="col">
+    <div class="box goog"><h3>Google OAuth 2.0</h3><p>Authorization code flow, offline access; token revoke on Disconnect.</p></div>
+    <div class="box goog"><h3>YouTube Data API v3</h3>
+      <span class="tag">videos.insert</span><span class="tag">thumbnails.set</span><span class="tag">videos.list</span><span class="tag">channels.list</span><span class="tag">playlistItems.list</span>
+      <p style="margin-top:6px">No search.list. Never edits or deletes videos.</p></div>
+    <div class="box ext"><h3>AI + stock media</h3><p>OpenAI, Anthropic, fal.ai; Pixabay, Pexels, Wikimedia. Receive topic and script text only — <b>never YouTube data</b>.</p></div>
+    <div class="box ext"><h3>Stripe · Resend</h3><p>Payments (card data stays on Stripe) · account emails.</p></div>
+  </div>
+</div>
+</body></html>

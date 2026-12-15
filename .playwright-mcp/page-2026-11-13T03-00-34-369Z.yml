@@ -1,0 +1,104 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - link "FaceFree home" [ref=e5] [cursor=pointer]:
+      - /url: /
+      - generic [ref=e6]: FaceFree
+    - navigation "Main" [ref=e7]:
+      - link "How it works" [ref=e8] [cursor=pointer]:
+        - /url: /#how
+      - link "Features" [ref=e9] [cursor=pointer]:
+        - /url: /#features
+      - link "FAQ" [ref=e10] [cursor=pointer]:
+        - /url: /#faq
+      - link "Log in" [ref=e11] [cursor=pointer]:
+        - /url: /login
+      - link "Start free" [ref=e12] [cursor=pointer]:
+        - /url: /signup
+  - main [ref=e13]:
+    - article [ref=e14]:
+      - generic [ref=e15]: "Draft: the operator name and contact email are not set yet."
+      - heading "Privacy Policy" [level=1] [ref=e19]
+      - paragraph [ref=e20]: Last updated 8 November 2026
+      - generic [ref=e21]:
+        - heading "Who we are" [level=2] [ref=e22]
+        - paragraph [ref=e23]: "FaceFree (facefree.studio) is operated by [operator name to be provided]. This policy explains what we collect when you use FaceFree, why, who we share it with and the choices you have. Questions: [support email to be provided]."
+      - generic [ref=e24]:
+        - heading "What we collect" [level=2] [ref=e25]
+        - paragraph [ref=e26]: "Account details: your email address, a hashed password (we never see or store it in readable form), your workspace or channel name and your referral code."
+        - paragraph [ref=e27]: "What you create: the topics, notes and descriptions you type, cartoon shows and characters you describe, images you upload (such as custom thumbnails), and the scripts, narration, images, clips and videos FaceFree makes from them."
+        - paragraph [ref=e28]: "Billing: your plan, add-ons, extra-video purchases and payment status, and the Stripe customer id. Card details are entered on Stripe’s pages and never reach us."
+        - paragraph [ref=e29]: "Connected YouTube channels: see the YouTube and Google section below."
+        - paragraph [ref=e30]: "Technical and usage data: IP address, browser and device information, the pages and features you use, error and security logs, and a record of videos made and credits used, to keep the service secure, enforce plan limits and fix problems."
+        - paragraph [ref=e31]: "Messages: support requests you send us and the emails we send you."
+      - generic [ref=e32]:
+        - heading "How we use it" [level=2] [ref=e33]
+        - paragraph [ref=e34]: To make your videos and run the features you use; to post to YouTube when you ask us to; to bill you and apply your plan limits, extra videos and referral rewards; to send account, video-ready and billing emails (you can turn the non-essential ones off in Settings); to keep FaceFree secure and prevent abuse; to fix problems and improve the service; and to meet legal obligations. We do not sell your data, use it for advertising, or use your content to train AI models.
+      - generic [ref=e35]:
+        - heading "AI and media providers" [level=2] [ref=e36]
+        - paragraph [ref=e37]: "To make a video, the topic, notes and script text are sent to the AI providers we use: OpenAI (research, scripts, images and characters), Anthropic (scripts, when used) and fal.ai (short AI video clips on plans that include them). Keywords from the script are used to search stock libraries (Pexels, Pixabay and Wikimedia Commons), and FaceFree reads public web pages to research your topic."
+        - paragraph [ref=e38]: These providers receive only the content needed to make your video. We do not send them your email address, password, payment details or any YouTube data. Narration voices and Cartoon Studio episodes are made on our own servers.
+      - generic [ref=e39]:
+        - heading "YouTube and Google" [level=2] [ref=e40]
+        - paragraph [ref=e41]:
+          - text: Connecting a YouTube channel is optional. FaceFree uses YouTube API Services. By connecting a channel you agree to the YouTube Terms of Service (
+          - link "https://www.youtube.com/t/terms" [ref=e43] [cursor=pointer]:
+            - /url: https://www.youtube.com/t/terms
+          - text: ), and Google’s Privacy Policy (
+          - link "https://policies.google.com/privacy" [ref=e45] [cursor=pointer]:
+            - /url: https://policies.google.com/privacy
+          - text: ) applies to Google’s handling of your data.
+        - paragraph [ref=e46]: "Why you would connect it: so FaceFree can post your finished videos to your own channel for you, now or at a time you schedule, instead of you downloading and uploading them by hand."
+        - paragraph [ref=e47]: "What we access: with your permission, FaceFree reads which channel you signed in with and uploads the videos you approve, with the title, description, thumbnail, audience and visibility you choose. We also read the status of those uploads. FaceFree never edits or deletes videos already on your channel and never reads anyone else’s channel."
+        - paragraph [ref=e48]: "What we store and why: your channel’s id, name, handle and profile-picture link (to show you which channel is connected and to check before every upload that it is still the same channel, so a video never goes to the wrong one); a refresh token from Google (so FaceFree can post the videos you approve without asking you to sign in to Google each time); and the YouTube ids and status of the videos we uploaded for you (to show you the result and never post the same video twice). If analytics is switched on and you allow it, we also store your channel’s view and watch-time numbers to show them to you; these are deleted after 30 days."
+        - paragraph [ref=e49]: "How the token is protected: the refresh token is encrypted before it is saved, with a key kept outside the database. It is used only on our servers and is never sent to your browser, shown to anyone or shared."
+        - paragraph [ref=e50]: "Who sees it: only the members of your FaceFree workspace. We do not share YouTube data with anyone, do not use it for advertising and do not send it to AI providers."
+        - paragraph [ref=e51]: "How long we keep it: while the channel stays connected. When you disconnect it, remove FaceFree in your Google account, or delete your workspace (after its 7-day grace period), the token and any analytics for that channel are deleted. Videos already on YouTube are never changed."
+        - paragraph [ref=e52]:
+          - text: "Removing access: disconnect the channel in FaceFree (Channels → Disconnect). We then revoke the token at Google, delete it and any analytics for that channel, and cancel uploads that have not started yet. You can also remove FaceFree at any time from your Google account at"
+          - generic [ref=e53]:
+            - link "https://myaccount.google.com/permissions" [ref=e54] [cursor=pointer]:
+              - /url: https://myaccount.google.com/permissions
+            - text: .
+          - text: We check stored tokens at least weekly and delete any that you removed there.
+        - paragraph [ref=e55]:
+          - text: FaceFree’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy (
+          - link "https://developers.google.com/terms/api-services-user-data-policy" [ref=e57] [cursor=pointer]:
+            - /url: https://developers.google.com/terms/api-services-user-data-policy
+          - text: ), including the Limited Use requirements.
+      - generic [ref=e58]:
+        - heading "Who we share it with" [level=2] [ref=e59]
+        - paragraph [ref=e60]: "Only the service providers that run FaceFree for us, each for its own part of the work: Hostinger (our server), Stripe (payments), Resend (email delivery), Google (YouTube, if you connect it) and the AI and stock-media providers above. We may also share information when the law requires it, to protect people or the service from harm, or with a buyer if FaceFree is ever sold (this policy would keep applying). We never sell or rent personal data."
+      - generic [ref=e61]:
+        - heading "Cookies and browser storage" [level=2] [ref=e62]
+        - paragraph [ref=e63]: We use two first-party cookies to keep you logged in and protect your forms (session and CSRF cookies), and a little browser storage to remember a friend’s referral code and the tips you have dismissed. We do not use advertising or third-party tracking cookies. Stripe’s checkout pages use their own cookies, under Stripe’s privacy policy.
+      - generic [ref=e64]:
+        - heading "How long we keep it" [level=2] [ref=e65]
+        - paragraph [ref=e66]: We keep your account and videos while your account is open. When you delete a video it is removed; when you delete your workspace, everything in it is deleted after a 7-day grace period in which you can change your mind. Database backups roll off after about 7 days. Billing and security records (with ids, not your content) are kept as long as tax and accounting law requires.
+      - generic [ref=e67]:
+        - heading "Security" [level=2] [ref=e68]
+        - paragraph [ref=e69]: Connections are encrypted (HTTPS), passwords are hashed, YouTube tokens are encrypted at rest and never sent to your browser, the database is not reachable from the internet, and your files are only served through private links that expire after a few minutes. No system is perfectly secure; if we learn of a breach that affects you, we will tell you.
+      - generic [ref=e70]:
+        - heading "Your rights and choices" [level=2] [ref=e71]
+        - paragraph [ref=e72]: You can see and change your details in Settings, download a copy of your data (Settings → Account → Export), turn off optional emails, disconnect YouTube, and delete your workspace at any time. Depending on where you live you may also have the right to ask what we hold about you, correct it, delete it, restrict or object to how it is used, or receive it in a portable format. Email [support email to be provided] and we will reply within 30 days. You can also complain to your local data protection authority.
+      - generic [ref=e73]:
+        - heading "Where your data is processed" [level=2] [ref=e74]
+        - paragraph [ref=e75]: FaceFree and its providers may process data in the United States and other countries. Where the law requires it, we rely on our providers’ standard data-protection terms for these transfers.
+      - generic [ref=e76]:
+        - heading "Children" [level=2] [ref=e77]
+        - paragraph [ref=e78]: FaceFree is for adults. You must be at least 18 to create an account, and we do not knowingly collect data from children. Marking a video as “made for kids” on YouTube is a setting for your audience, not a way for children to use FaceFree.
+      - generic [ref=e79]:
+        - heading "Changes" [level=2] [ref=e80]
+        - paragraph [ref=e81]: If this policy changes, we post the new version here with a new date. If a change is important, we email account holders before it takes effect.
+  - contentinfo [ref=e82]:
+    - link "FaceFree home" [ref=e83] [cursor=pointer]:
+      - /url: /
+      - generic [ref=e84]: FaceFree
+    - link "Privacy (draft)" [ref=e85] [cursor=pointer]:
+      - /url: /privacy
+    - link "Terms (draft)" [ref=e86] [cursor=pointer]:
+      - /url: /terms
+    - link "Data deletion" [ref=e87] [cursor=pointer]:
+      - /url: /data-deletion
+    - link "Contact" [ref=e88] [cursor=pointer]:
+      - /url: /contact
+    - generic [ref=e89]: © 2026 FaceFree

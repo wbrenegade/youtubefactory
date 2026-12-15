@@ -2,7 +2,11 @@
 
 Hard rejections: unusable rights (rejected / human_review are never auto-selected), tiny or unreadable media, wrong orientation that
 cannot be used, watermark/logo/screenshot signals, terms the scene must not show, near-duplicates of media used in adjacent scenes,
-and media already reused max_reuse_per_asset times."""
+and media already reused max_reuse_per_asset times.
+
+Soft-blocked providers (content_filter.soft_block_providers, e.g. YouTube): the blocked/damage term lists are review notes instead of
+rejections. A talk-show clip's own title is full of "cracked up", "dead", "fire" and would otherwise never qualify.
+"""
 
 from __future__ import annotations
 
@@ -153,14 +157,19 @@ def score(c: Candidate, rights: dict[str, Any], info: dict[str, Any] | None, sce
         reasons.append(f"video below {q['min_video_height']}p ({w}x{h})")
     text = " ".join([c.title, c.description, " ".join(c.tags)])
     cf = policy.get("content_filter", {})
+    soft = c.provider in (cf.get("soft_block_providers") or [])  # e.g. YouTube: a clip title is not a description of the footage
     blocked = next((t for t in cf.get("blocked_terms", []) if re.search(r"\b" + re.escape(t) + r"\b", text, re.I)), None)
-    if blocked:
+    if blocked and not soft:
         reasons.append(f"sensitive content ('{blocked}') is never auto-selected")
+    elif blocked:
+        notes.append(f"metadata mentions '{blocked}' (kept: soft-blocked provider)")
     narration = scene.get("narration", "")
     dmg = next((t for t in cf.get("damage_terms", []) if re.search(r"\b" + re.escape(t) + r"\b", text, re.I)
                 and not re.search(r"\b" + re.escape(t[:4]) + r"\w*", narration, re.I)), None)
-    if dmg:
+    if dmg and not soft:
         reasons.append(f"shows '{dmg}', which this scene's narration does not state (visuals must not imply damage or failure)")
+    elif dmg:
+        notes.append(f"metadata mentions damage word '{dmg}'")
     excl = next((t for t in scene.get("exclude_terms", []) if re.search(r"(?<![a-z])" + re.escape(t) + r"s?(?![a-z])", text, re.I)), None)
     if excl:
         reasons.append(f"wrong context for this topic ('{excl}')")

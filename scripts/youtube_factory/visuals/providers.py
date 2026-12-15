@@ -2,7 +2,8 @@
 provider unavailable and the run continues. Results are normalized to models.Candidate; rights are judged later by licensing.py
 from the provider-supplied metadata (nothing here asserts what a provider's terms are).
 
-Not supported on purpose: general web image search (Google/Bing), YouTube scraping, or any source without per-asset rights metadata.
+Not supported on purpose: general web image search (Google/Bing), or any source without per-asset rights metadata.
+YouTube clips are opt-in (YTF_YOUTUBE_CLIPS=1, visuals/youtube_clips.py): Standard-License commentary use, human review advised.
 """
 
 from __future__ import annotations
@@ -282,13 +283,16 @@ class LocalLibraryProvider(AssetProvider):
 
 
 def providers_for(root: Path, policy: dict[str, Any], *, web: bool, local: bool, pixabay: bool = False, transport: Transport | None = None) -> list[AssetProvider]:
-    """Priority order (Phase 10.2): local library -> Pixabay -> Wikimedia (secondary) -> optional stock (Pexels, currently disabled)."""
+    """Priority order: local library -> YouTube clips (opt-in) -> Pixabay -> Wikimedia (secondary) -> optional stock (Pexels, disabled)."""
     from .pixabay import PixabayProvider
+    from .youtube_clips import YouTubeClipProvider
 
     cfg = policy["providers"]
     out: list[AssetProvider] = []
     if local:
         out.append(LocalLibraryProvider(cfg.get("local"), root=root))
+    if os.environ.get("YTF_YOUTUBE_CLIPS") == "1" and "youtube" in cfg:
+        out.append(YouTubeClipProvider(cfg["youtube"], transport=transport))
     if (web or pixabay) and "pixabay" in cfg:
         out.append(PixabayProvider(cfg["pixabay"], root=root, transport=transport, policy=policy))
     if web:

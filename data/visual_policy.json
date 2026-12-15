@@ -39,7 +39,8 @@
       "costumed",
       "ngo",
       "coat_of_arms"
-    ]
+    ],
+    "note": "YouTube clips declare commercial use and modification as allowed and origin 'local', so a clip is selectable; the Standard License is not a licence grant, so a human still checks the footage."
   },
   "quality": {
     "min_image_width": 1280,
@@ -65,6 +66,15 @@
     "local": {
       "enabled": true,
       "trust": 1.0
+    },
+    "youtube": {
+      "enabled": true,
+      "trust": 0.75,
+      "results_per_query": 8,
+      "max_api_calls_per_run": 200,
+      "segment_seconds": 10,
+      "download_interval_seconds": 1.5,
+      "note": "yt-dlp. Enable with YTF_YOUTUBE_CLIPS=1. Only a short segment is fetched. Declared rights: YouTube Standard License, commentary use; keep clips under ~12 s and prefer spoken-word moments."
     },
     "wikimedia": {
       "enabled": true,
@@ -213,6 +223,10 @@
   },
   "content_filter": {
     "note": "Never auto-select media whose title/description/categories contain these (violence, crime, injury, disaster, explicit or news-incident material).",
+    "soft_block_providers": [
+      "youtube"
+    ],
+    "soft_block_note": "A clip's title describes the upload, not the footage: 'cracked up', 'dead', 'fire' are review notes for these providers instead of rejections.",
     "blocked_terms": [
       "police",
       "bodycam",
@@ -303,9 +317,9 @@
   },
   "review": {
     "require_human_visual_review": true,
-    "note": "Metadata cannot prove what an image shows. Web and AI assets are attached to a render only after a human approved that exact file (factory.py visual-review). Local-library assets (owner-supplied with sidecars) need no review.",
+    "note": "Metadata cannot prove what an image shows. With this on, web and AI assets are attached to a render only after a human approved that exact file (factory.py visual-review). Local-library assets (owner-supplied with sidecars) need no review. Off for the clip test run: YouTube footage is the point of the video, not a guess about the subject.",
     "require_package_approval": true,
-    "package_note": "Media attaches to a render only after factory.py approve-visuals recorded the final visual package (all decisions made, hashes unchanged)."
+    "package_note": "Media attaches to a render only after factory.py approve-visuals recorded the final visual package (all decisions made, hashes unchanged). Off for the clip test run; turn both back on before a real upload."
   },
   "provider_policies": {
     "pixabay-content-license-2026-10-17": {
@@ -332,6 +346,7 @@
   "provider_priority": {
     "order": [
       "local",
+      "youtube",
       "pixabay:video",
       "pixabay:image",
       "wikimedia",
@@ -342,6 +357,7 @@
     ],
     "score_bonus": {
       "local": 0.1,
+      "youtube:video": 0.08,
       "pixabay:video": 0.06,
       "pixabay:image": 0.05,
       "wikimedia": 0.0,
@@ -546,11 +562,51 @@
     "refined_search": true,
     "high_quality_score": 0.7,
     "min_select_score": 0.6,
+    "min_select_score_providers": {
+      "youtube": 0.45
+    },
+    "min_select_score_providers_note": "A clip's title rarely repeats the whole subject; relevance is still required (a title naming nothing scores 0 and is rejected), but the floor is lower than for stock, where the library is huge and a miss is cheap.",
     "top_tags_for_relevance": 4,
     "top_tags_note": "Pixabay orders tags by relevance; subjects and topic context must appear in the title or the first tags (a city panorama tagged '..., ferris wheel, ..., cars' is not a brake image).",
     "topic_exempt": {
-      "PRODUCT_SHOWCAR": ["sports car", "sports cars", "supercar", "supercars", "hypercar", "hypercars", "exotic car", "exotic cars", "production car", "production cars", "fastest car", "fastest cars", "top speed", "concept car", "luxury car", "luxury cars", "car show", "auto show", "motor show"],
-      "MODIFIED_RACING_PART": ["racing", "race car", "race cars", "racecar", "motorsport", "rally", "drift", "drifting", "top speed", "fastest car", "fastest cars", "production car", "track day", "tuning", "tuned"]
+      "PRODUCT_SHOWCAR": [
+        "sports car",
+        "sports cars",
+        "supercar",
+        "supercars",
+        "hypercar",
+        "hypercars",
+        "exotic car",
+        "exotic cars",
+        "production car",
+        "production cars",
+        "fastest car",
+        "fastest cars",
+        "top speed",
+        "concept car",
+        "luxury car",
+        "luxury cars",
+        "car show",
+        "auto show",
+        "motor show"
+      ],
+      "MODIFIED_RACING_PART": [
+        "racing",
+        "race car",
+        "race cars",
+        "racecar",
+        "motorsport",
+        "rally",
+        "drift",
+        "drifting",
+        "top speed",
+        "fastest car",
+        "fastest cars",
+        "production car",
+        "track day",
+        "tuning",
+        "tuned"
+      ]
     },
     "topic_exempt_note": "Show-car and racing flags protect repair videos. When the video's own title or narration is about these subjects, the pictures are on topic and are not flagged.",
     "flagged_min_score": 0.75,

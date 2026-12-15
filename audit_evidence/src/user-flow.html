@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>FaceFree user flow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;font:18px/1.35 "Segoe UI",Arial,sans-serif;color:#16182b;width:1920px;padding:40px 48px}
+h1{margin:0;font-size:36px}.sub{color:#555a73;margin:4px 0 24px;font-size:19px}
+.lane{display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-items:stretch;margin-bottom:18px}
+.lt{font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:#555a73;margin:4px 0 10px}
+.step{position:relative;background:#fff;border:2px solid #c9cce0;border-radius:14px;padding:14px 16px;margin-right:46px}
+.step:not(.last)::after{content:"→";position:absolute;right:-40px;top:50%;transform:translateY(-50%);font-size:34px;color:#8a8fb0}
+.n{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#5b45c9;color:#fff;font-weight:700;align-items:center;justify-content:center;margin-right:8px;font-size:16px}
+.step h3{display:flex;align-items:center;margin:0 0 6px;font-size:19px}.step p{margin:0;color:#555a73;font-size:16px}
+.goog{background:#fdeceb;border-color:#efb3ad}.gate{background:#e8f5ec;border-color:#9fd3b0}.api{background:#eef3ff;border-color:#a9c0f2}
+code{font:600 14px Consolas,monospace;background:#fff;border:1px solid #d5d8ea;border-radius:6px;padding:1px 6px;color:#16182b}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:8px}
+.panel{border:2px dashed #9aa0c4;border-radius:16px;padding:16px 20px;background:#f7f8fc}.panel h3{margin:0 0 8px;font-size:20px}.panel li{margin:4px 0;color:#3b4060;font-size:16px}
+</style></head><body>
+<h1>FaceFree — user flow: from topic to a video on the user's own YouTube channel</h1>
+<div class="sub">Every upload is a video the user has watched and approved. FaceFree posts only to the channel the user connected.</div>
+
+<div class="lt">1 · Make and approve a video (no Google access needed)</div>
+<div class="lane">
+  <div class="step"><h3><span class="n">1</span>Sign in</h3><p>User signs in to facefree.studio with email + password.</p></div>
+  <div class="step"><h3><span class="n">2</span>New video</h3><p>User types a topic (e.g. "What's the fastest production car?").</p></div>
+  <div class="step"><h3><span class="n">3</span>FaceFree makes it</h3><p>Research → script → narration → render. Video, title, description and thumbnail are stored privately.</p></div>
+  <div class="step gate last"><h3><span class="n">4</span>User approves</h3><p>Watches the video, ticks "I watched this video and it is ready to post", clicks <b>Approve video</b>.</p></div>
+</div>
+
+<div class="lt">2 · Connect YouTube (once per channel)</div>
+<div class="lane">
+  <div class="step"><h3><span class="n">5</span>Connect YouTube</h3><p>Channels → <b>Connect YouTube</b>. FaceFree redirects to Google with a one-time state value.</p></div>
+  <div class="step goog"><h3><span class="n">6</span>Google consent</h3><p>On Google's page the user chooses the account and allows <code>youtube.upload</code> + <code>youtube.readonly</code>.</p></div>
+  <div class="step api"><h3><span class="n">7</span>Callback</h3><p>FaceFree checks state, exchanges the code, calls <code>channels.list</code> (mine=true) to show the channel name.</p></div>
+  <div class="step gate last"><h3><span class="n">8</span>Stored safely</h3><p>Refresh token encrypted at rest, never sent to the browser. Channel shows <b>Connected</b>.</p></div>
+</div>
+
+<div class="lt">3 · Post to YouTube</div>
+<div class="lane">
+  <div class="step"><h3><span class="n">9</span>Post settings</h3><p>User sets title, description, tags, audience (made for kids yes/no), altered/synthetic content, and Private / scheduled time.</p></div>
+  <div class="step gate"><h3><span class="n">10</span>Check before posting</h3><p>Video approved, same channel (<code>channels.list</code>), declarations made, quota reserved. Then <b>Post to YouTube</b>.</p></div>
+  <div class="step api"><h3><span class="n">11</span>Upload</h3><p>Worker: <code>videos.insert</code> (resumable) → <code>thumbnails.set</code> → <code>videos.list</code> for status.</p></div>
+  <div class="step gate last"><h3><span class="n">12</span>Posted</h3><p>Video page shows <b>Posted</b>, the YouTube id and <b>View on YouTube</b>. Arrives as Private until the audit passes.</p></div>
+</div>
+
+<div class="side">
+  <div class="panel"><h3>Errors and quota</h3><ul>
+    <li>Upload result lost to a network error → <code>playlistItems.list</code> on the channel's uploads list before any retry, so a video is never posted twice.</li>
+    <li>Daily quota used up → the post waits and resumes automatically after the reset (midnight Pacific). No blind retries.</li>
+    <li>Scheduled posts are released by the scheduler at the chosen time, with the same checks.</li></ul></div>
+  <div class="panel"><h3>Revoking access</h3><ul>
+    <li>Channels → <b>Disconnect</b>: FaceFree revokes the token at Google, deletes it, and cancels uploads that have not started.</li>
+    <li>Removed at myaccount.google.com/permissions: detected at least weekly and the token is deleted.</li>
+    <li>Deleting the workspace deletes all tokens and data (after a 7-day grace period). Videos already on YouTube are never changed.</li></ul></div>
+</div>
+</body></html>

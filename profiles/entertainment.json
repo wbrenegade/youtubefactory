@@ -300,7 +300,9 @@
     "opinion presented as fact"
   ],
   "question_importance": {
-    "not_conclude": "important"
+    "not_conclude": "important",
+    "what_is_it": "important",
+    "why_it_happens": "optional"
   },
   "questions": [],
   "disclaimer": {

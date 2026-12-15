@@ -3,6 +3,9 @@
 The plan never introduces a factual claim: it only re-uses words already in the approved scene narration, the profile's visual
 vocabulary and fixed composition templates. Visuals that could themselves make a claim are marked evidence_sensitive, and failure
 words that the narration negates (or that a human editorial rule forbids) are put in must_not_show and kept out of every query.
+
+Countdown entries (format kind "entry") are planned as clip_entry: the subject is the named person or thing in the narration, and
+the queries ask for footage of that moment rather than a generic close-up.
 """
 
 from __future__ import annotations
@@ -17,14 +20,14 @@ from .models import now, visuals_dir, write_json
 
 PURPOSES = ("symptom_example", "physical_component", "mechanical_explanation", "diagnostic_action", "comparison", "misconception", "process",
             "environment", "historical_context", "scientific_concept", "technology_concept", "location", "data/statistic", "summary", "warning",
-            "transition")
+            "transition", "clip_entry")
 KIND_PURPOSE = {  # generic defaults; profiles override with visual_media.kind_purpose
     "hook": "environment", "context": "environment", "symptoms": "symptom_example", "answer": "summary", "explanation": "process",
     "mechanism": "mechanical_explanation", "cause": "process", "distinguish": "comparison", "evidence": "data/statistic",
     "misconception": "misconception", "mistakes": "misconception", "caveat": "comparison", "diagnosis": "diagnostic_action",
     "professional": "diagnostic_action", "steps": "process", "safety": "warning", "ending": "summary",
     # 2026-11-28 format kinds (core/formats.py): a countdown entry shows the item; news, story and commentary beats prefer moving pictures
-    "entry": "physical_component", "confirmed": "environment", "reported": "environment", "setup": "environment", "scene": "environment",
+    "entry": "clip_entry", "confirmed": "environment", "reported": "environment", "setup": "environment", "scene": "environment",
     "twist": "environment", "climax": "environment", "highlight": "environment",
 }
 PREFERRED = {
@@ -44,6 +47,8 @@ PREFERRED = {
     "summary": ["motion_graphic", "image", "video", "text_fallback"],
     "warning": ["image", "motion_graphic", "ai_image", "text_fallback"],
     "transition": ["video", "image", "motion_graphic", "text_fallback"],
+    # a countdown entry: real footage of the moment first, a still second, never a diagram
+    "clip_entry": ["video", "image", "ai_image", "motion_graphic", "text_fallback"],
 }
 EVIDENCE_SENSITIVE = {"physical_component", "mechanical_explanation", "diagnostic_action", "comparison", "misconception", "scientific_concept",
                       "historical_context", "warning", "data/statistic"}
@@ -61,6 +66,8 @@ when while where which what why how because about after before over under throug
 three can't don't doesn't isn't""".split())
 
 DEFAULT_STYLE = "realistic documentary photography, natural light"
+
+NAME_STOP = {"The", "This", "That", "He", "She", "They", "It", "And", "But", "Then", "One", "Two", "Top", "Why", "How", "When", "What"}
 
 
 def profile_visuals(profile: dict[str, Any] | None) -> dict[str, Any]:
@@ -80,12 +87,24 @@ def _vocab_hits(text: str, vocab: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if pos is not None:
             hits.append((pos, v))
     seen, out = set(), []
-    rank = {"part": 0, "tool": 0, "activity": 1, "place": 2, "concept": 2, "system": 3}
-    for _, v in sorted(hits, key=lambda x: (rank.get(x[1].get("kind", "part"), 1), x[0])):  # specific parts/tools before systems
+    rank = {"part": 0, "tool": 0, "person": 0, "activity": 1, "place": 2, "concept": 2, "system": 3}
+    for _, v in sorted(hits, key=lambda x: (rank.get(x[1].get("kind", "part"), 1), x[0])):  # specific parts/tools/people before systems
         if v["term"] not in seen:
             seen.add(v["term"])
             out.append(v)
     return out
+
+
+def _proper_names(text: str) -> list[str]:
+    """Capitalised name runs that are not sentence openers ('Jimmy Fallon', 'Oprah'). Sentence openers are skipped because a
+    sentence-initial capital is not evidence of a name."""
+    out: list[str] = []
+    for sent in re.split(r"(?<=[.!?])\s+", text or ""):
+        body = " ".join(sent.split()[1:])
+        for run in re.findall(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b", body):
+            if run.split()[0] not in NAME_STOP and len(run) > 2:
+                out.append(run)
+    return list(dict.fromkeys(out))[:2]
 
 
 def _fallback_subjects(text: str, limit: int = 2) -> list[str]:
@@ -99,6 +118,8 @@ def _fallback_subjects(text: str, limit: int = 2) -> list[str]:
 
 def classify_purpose(scene: dict[str, Any], kind: str, kind_map: dict[str, str], position: int, section_len: int) -> tuple[str, str]:
     text = scene.get("narration", "")
+    if kind == "entry":  # a countdown entry is always the moment itself, even when it quotes a number
+        return "clip_entry", "countdown entry"
     if STAT_RE.search(text):
         return "data/statistic", "statistic wording in narration"
     if WARN_RE.search(text):
@@ -133,7 +154,10 @@ def _queries(subjects: list[dict[str, Any]], fallback: list[str], purpose: str, 
     with_ctx = lambda s: s if (not ctx_word or ctx_word in s.split()) else f"{ctx_word} {s}"  # noqa: E731
     q: list[str] = []
     for i, s in enumerate(names):
-        if purpose in ("physical_component", "misconception", "mechanical_explanation"):
+        if purpose == "clip_entry":
+            name = subjects[i]["term"] if i < len(subjects) else s
+            q += [f"{name} interview", f"{name} interview funny moment"]
+        elif purpose in ("physical_component", "misconception", "mechanical_explanation"):
             q += [f"{with_ctx(s)} close up", f"{s} detail"]
         elif purpose == "diagnostic_action" and i < len(subjects) and subjects[i].get("kind") in ("place", "system", "concept", "activity"):
             q += [with_ctx(s)]
@@ -183,6 +207,7 @@ def _ai_prompt(subject: str, purpose: str, style: str, avoid: list[str], sensiti
         "comparison": "two clearly separated views side by side",
         "misconception": "neutral, undamaged view of the part",
         "warning": "calm, neutral view; no injury or drama",
+        "clip_entry": "the moment itself, mid-action, from a television-interview viewpoint",
     }.get(purpose, "clear, uncluttered view of the subject")
     dont = ["text", "letters or numbers", "logos or brand names", "watermarks"] + [f"anything {a}" for a in avoid]
     facts = ("Do not depict damage, failure, wear or a specific faulty part; show generic, non-branded, undamaged parts. " if sensitive else "")
@@ -226,6 +251,11 @@ def build_plan(root: Path, project: Any) -> dict[str, Any]:
         purpose, why = classify_purpose(sc, kind, kind_map, position, len(sec_scenes))
         subjects = _vocab_hits(text, vocab)
         subject_source = "scene narration"
+        if not subjects and not vocab:  # generic profiles: a named person or thing beats a narration word pair
+            names = _proper_names(text) or _proper_names(chapter.get("title", "")) or _proper_names(topic.get("idea") or topic.get("question", ""))
+            if names:
+                subjects = [{"term": nm, "kind": "person", "aliases": [nm, f"{nm} interview"]} for nm in names]
+                subject_source = "named person in narration"
         if not subjects and vocab:  # no vocabulary term in this scene: section title, then the topic (never invented subjects)
             subjects = _vocab_hits(chapter.get("title", ""), vocab)
             subject_source = "section title"

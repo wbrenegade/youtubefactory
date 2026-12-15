@@ -2,7 +2,11 @@
 
 Defaults never spend money: web search uses free provider APIs, AI images need --allow-ai, a --budget, and an enabled + configured
 provider. A provider that is unavailable (no key, disabled, network error) is reported and skipped; the run continues.
-Responses are cached in visuals/cache/ so reruns make no new requests."""
+Responses are cached in visuals/cache/ so reruns make no new requests.
+
+YouTube clips are opt-in (YTF_YOUTUBE_CLIPS=1). They carry their own per-provider score floor (curation.min_select_score_providers)
+because a clip's title rarely repeats the whole subject.
+"""
 
 from __future__ import annotations
 
@@ -159,9 +163,9 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
                     info = fetch(prov, c, vdir / "candidates" / sid, max_bytes)
                     final = score(c, r, info, s, policy=policy, trust=_trust(c, policy), used=used, prev_hashes=recent[-2:], history=history)
                     entry.update(download=info, final=final, asset=c.to_json())
-                    floor = min_sel
+                    floor = float((cur_cfg.get("min_select_score_providers") or {}).get(c.provider, min_sel))
                     if set(final.get("flags", [])) & set(cur_cfg.get("flagged_min_score_flags", [])):
-                        floor = max(min_sel, float(cur_cfg.get("flagged_min_score", min_sel)))
+                        floor = max(floor, float(cur_cfg.get("flagged_min_score", min_sel)))
                     if not final["rejected"] and final["score"] < floor:
                         final["notes"].append(f"score {final['score']} below the selection floor {floor} (quality over coverage"
                                               + ("; flagged assets must be otherwise excellent)" if floor > min_sel else ")"))
@@ -201,7 +205,7 @@ def gather(settings: Any, project: Any, *, images: bool = True, videos: bool = T
             queries = s["search_queries"][: int(policy.get("search", {}).get("queries_per_scene", 3))]
             if search_offline:  # re-rank what was already searched for this scene too (queries can change when the plan is rebuilt)
                 queries = list(dict.fromkeys(queries + prior_queries.get(s["scene_id"], [])))
-            for p in list(live):  # priority order: local -> pixabay -> wikimedia (secondary) -> stock
+            for p in list(live):  # priority order: local -> youtube -> pixabay -> wikimedia (secondary) -> stock
                 if resting.get(p.name, -1) > scene_no or (p.name in resting and not p.available()[0]):
                     continue   # rate limited: sit out a few scenes, and wait out the provider's own cooldown (Pixabay: 120 s)
                 if p.name == "wikimedia" and not _wikimedia_needed(cands, s, policy, rejected):
@@ -420,7 +424,7 @@ def _selected_record(c: Candidate, r: dict[str, Any], info: dict[str, Any], fina
     if c.media_type == "video":
         rm = c.raw_metadata or {}
         video = {"original_duration": rm.get("original_duration", c.duration), "resolution": f"{c.width}x{c.height}", "selected_variant": rm.get("selected_variant"),
-                 "audio": "muted in production (compositor drops the source audio)", "loop_ok": False}
+                 "audio": "muted in production (compositor drops the source audio)", "loop_ok": bool(rm.get("loop_ok", False))}
     return {**c.to_json(), **video, "flags": final.get("flags", []), "rights": r, "score": final["score"], "score_parts": final["parts"], "notes": final["notes"], "sha256": info["sha256"],
             "phash": info.get("phash"), "candidate_path": info["path"], "selected_path": str(dest), "motion": move if c.media_type == "image" else "none",
             "focus": (c.raw_metadata or {}).get("focus"), "relevance": relevance(c, s), "selected_at": now()}
