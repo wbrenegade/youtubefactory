@@ -133,7 +133,15 @@ def run_pipeline_v2(*, project_root: Path, content_path: Path, workers: int | No
         raise PipelineError("QC failed before rendering:\n  " + "\n  ".join(report.errors[:25]) + f"\nFull report: {qc_path}")
 
     print(f"[4/5] Rendering {renderer.frame_count} frames at {fps} fps ({renderer.total:.2f}s)")
-    encode_video(job=job, ffmpeg=ffmpeg, audio_path=narration_path, output_path=video_path, log_path=build_dir / "ffmpeg_encode.log", workers=workers)
+    mix_path = narration_path
+    if any((sc.get("media") or {}).get("kind") == "video" for sc in spec.get("scenes", [])):
+        from .visuals.audio_mix import build_audio_mix
+
+        mixed = build_audio_mix(spec, job, narration_path, build_dir / "mix_full.m4a", ffmpeg, ffprobe)
+        if mixed is not None:
+            mix_path = mixed
+            print("  clip audio mixed under the narration (narration ducks while a clip plays)")
+    encode_video(job=job, ffmpeg=ffmpeg, audio_path=mix_path, output_path=video_path, log_path=build_dir / "ffmpeg_encode.log", workers=workers)
 
     print("[5/5] Final QC (ffprobe, silence, blank frames)")
     check_video(report, ffmpeg=ffmpeg, ffprobe=ffprobe, video_path=video_path, expected_duration=renderer.total, fps=fps, fade_in=FADE_IN, fade_out=FADE_OUT)

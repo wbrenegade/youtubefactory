@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +20,14 @@ def attach_media(root: Path, project: Any, content: dict[str, Any]) -> dict[str,
     sb = project.path("storyboard.json")
     sha = hashlib.sha256(sb.read_bytes()).hexdigest() if sb.exists() else None
     if selection.get("storyboard_sha256") != sha or plan.get("storyboard_sha256") != sha:
-        report["skipped"].append("visual selection is stale (storyboard changed since gather-assets); rendering without media. Re-run visual-plan + gather-assets.")
-        return report
+        try:
+            same_scenes = [s["id"] for s in json.loads(sb.read_text(encoding="utf-8"))["scenes"]] == [s["scene_id"] for s in selection["scenes"]]
+        except Exception:  # noqa: BLE001
+            same_scenes = False
+        if not same_scenes:
+            report["skipped"].append("visual selection is stale AND the scene list changed; rendering without media. Re-run visual-plan + gather-assets.")
+            return report
+        report["skipped"].append("visual selection predates the current storyboard (scene list unchanged); media re-attached by scene id.")
     qc = compute(plan, selection, load_policy(root))
     report["qc"] = {k: v for k, v in qc.items() if k != "rows"}
     if qc["errors"]:
