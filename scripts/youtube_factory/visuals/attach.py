@@ -20,6 +20,11 @@ def attach_media(root: Path, project: Any, content: dict[str, Any]) -> dict[str,
     sb = project.path("storyboard.json")
     sha = hashlib.sha256(sb.read_bytes()).hexdigest() if sb.exists() else None
     if selection.get("storyboard_sha256") != sha or plan.get("storyboard_sha256") != sha:
+        from .youtube_clips import clips_enabled
+
+        if not clips_enabled():
+            report["skipped"].append("visual selection is stale (storyboard changed since gather-assets); rendering without media. Re-run visual-plan + gather-assets.")
+            return report
         try:
             same_scenes = [s["id"] for s in json.loads(sb.read_text(encoding="utf-8"))["scenes"]] == [s["scene_id"] for s in selection["scenes"]]
         except Exception:  # noqa: BLE001

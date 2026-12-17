@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import random
 import shutil
 import subprocess
@@ -461,6 +462,22 @@ class AttachAndQCTests(unittest.TestCase):
         rep2 = attach_media(self.root, self.p, c2)
         self.assertEqual(rep2["attached"], [])
         self.assertIn("stale", rep2["skipped"][0])
+
+    def test_scene_id_reattach_only_with_youtube_clips_enabled(self):
+        from unittest import mock
+
+        from scripts.youtube_factory.visuals.ai_plan import approve_package
+        from scripts.youtube_factory.visuals.attach import attach_media
+
+        self.approve_all()
+        approve_package(self.s, self.p, "Tyler")
+        sb = json.loads(self.p.path("storyboard.json").read_text(encoding="utf-8"))
+        sb["scenes"][0]["narration"] += " Changed."
+        self.p.path("storyboard.json").write_text(json.dumps(sb), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"YTF_YOUTUBE_CLIPS": "1"}):
+            rep = attach_media(self.root, self.p, self.content())
+        self.assertTrue(rep["attached"])
+        self.assertIn("re-attached by scene id", rep["skipped"][0])
 
     def test_tampered_or_bad_rights_selection_blocks(self):
         from scripts.youtube_factory.visuals.attach import attach_media

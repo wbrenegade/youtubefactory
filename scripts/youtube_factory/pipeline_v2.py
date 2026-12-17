@@ -134,7 +134,7 @@ def run_pipeline_v2(*, project_root: Path, content_path: Path, workers: int | No
 
     print(f"[4/5] Rendering {renderer.frame_count} frames at {fps} fps ({renderer.total:.2f}s)")
     mix_path = narration_path
-    if any((sc.get("media") or {}).get("kind") == "video" for sc in spec.get("scenes", [])):
+    if any((sc.get("media") or {}).get("kind") == "video" and (sc.get("media") or {}).get("provider") == "youtube" for sc in spec.get("scenes", [])):
         from .visuals.audio_mix import build_audio_mix
 
         mixed = build_audio_mix(spec, job, narration_path, build_dir / "mix_full.m4a", ffmpeg, ffprobe)

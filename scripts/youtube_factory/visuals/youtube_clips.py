@@ -16,6 +16,11 @@ from .providers import AssetProvider, ProviderUnavailable
 MIN_CLIP, MAX_CLIP = 5.0, 1800.0
 
 
+def clips_enabled() -> bool:
+    """The YouTube clip behaviours (provider, clip audio, scene-id re-attach) only run when this is on."""
+    return os.environ.get("YTF_YOUTUBE_CLIPS") == "1"
+
+
 def _ydl():
     try:
         import yt_dlp
@@ -32,7 +37,7 @@ class YouTubeClipProvider(AssetProvider):
     trust = 0.75
 
     def available(self) -> tuple[bool, str]:
-        if os.environ.get("YTF_YOUTUBE_CLIPS") != "1":
+        if not clips_enabled():
             return False, "disabled (set YTF_YOUTUBE_CLIPS=1)"
         if not shutil.which("ffmpeg"):
             return False, "ffmpeg not on PATH"

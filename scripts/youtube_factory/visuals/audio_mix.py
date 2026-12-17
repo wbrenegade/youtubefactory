@@ -39,6 +39,10 @@ def _gain(ffmpeg: str, path: Path, offset: float, take: float) -> float:
 def build_audio_mix(spec: dict, job: dict, narration_path: Path, out_path: Path, ffmpeg: str,
                     ffprobe: str = "ffprobe") -> Path | None:
     """None when the video has no clip with usable audio (the caller keeps the plain narration track)."""
+    from .youtube_clips import clips_enabled
+
+    if not clips_enabled():
+        return None  # stock and AI clips never bring their own audio; only YouTube clips do, and only when enabled
     scenes = job["scenes"]
     cursor, windows, inputs, filters = 0.0, [], ["-i", str(narration_path)], []
     filters.append("[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[nar0]")
@@ -49,7 +53,7 @@ def build_audio_mix(spec: dict, job: dict, narration_path: Path, out_path: Path,
         start = cursor
         cursor += dur
         path = media.get("path")
-        if media.get("kind") != "video" or not path or not Path(path).is_file():
+        if media.get("kind") != "video" or media.get("provider") != "youtube" or not path or not Path(path).is_file():
             continue
         if not _has_audio(ffprobe, Path(path)):
             continue
