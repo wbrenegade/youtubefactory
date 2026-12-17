@@ -17,7 +17,7 @@ from saas.db import current_revision, make_engine, upgrade
 from saas.models import Base
 
 PG = os.environ.get("YTF_TEST_POSTGRES_URL")
-HEAD = "0016_music"   # background music (2026-12-11), after 0015_formats_footage
+HEAD = "0017_user_clips"   # the customer's own clips (2026-12-17), after 0016_music
 
 
 class MigrationChecks:

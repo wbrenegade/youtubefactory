@@ -554,6 +554,8 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .footage-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .footage-row .lr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .footage-row progress { width: 120px; height: 8px; }
+.footage-row .clip-label { flex: 1.2; min-width: 0; padding: 4px 8px; border: 1px solid var(--line, #e3e5ea); border-radius: 8px; font: inherit; }
+.footage-row .lr-title:has(+ .clip-label) { flex: 0.8; }
 
 /* Search landing pages (/use-cases and one page per video type) */
 .hero.hero-single{grid-template-columns:minmax(0,1fr);max-width:860px}

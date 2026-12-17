@@ -1,4 +1,5 @@
-"""Customer footage for commentary videos (2026-11-28, Creator/Pro): e.g. the customer's own gameplay recording.
+"""Customer footage (2026-11-28, Creator/Pro): the customer's own recording for a commentary video (e.g. gameplay), or (2026-12-17)
+their own clips placed into a normal video, e.g. one per entry of a countdown (scripts/youtube_factory/user_clips.py).
 
 Uploads are chunked: the browser sends PART_SIZE pieces (each well under the edge proxy's 26 MB request limit) that go straight to
 object storage as a multipart upload, so a 2 GB file never sits in the web container's memory or its small /tmp. Each piece is
@@ -28,7 +29,8 @@ from .tenancy import TenantContext, get_owned
 
 MAX_BYTES = 2_000_000_000          # assets.size_bytes is a 32-bit integer
 MAX_SECONDS = 30 * 60
-MAX_PER_TOPIC = 3
+MAX_PER_TOPIC = 10                 # 2026-12-17: up from 3, so a "Top 10" can have a clip per entry
+MAX_LABEL = 120
 PART_SIZE = 16 * 1024 * 1024       # S3 parts must be >= 5 MiB (except the last); the edge proxy allows 26 MB per request
 CONSENT_TEXT = ("I recorded this footage myself, or I have the rights to use it in my videos. I won't upload footage copied from "
                 "other creators, streams, films or TV.")
@@ -46,7 +48,7 @@ def sniff_video(head: bytes, name: str = "") -> tuple[str, str]:
 
 
 def public_footage(f: FootageClip) -> dict[str, Any]:
-    return {"id": f.id, "topicId": f.topic_id, "name": f.name, "seconds": f.seconds, "sizeBytes": f.size_bytes, "status": f.status,
+    return {"id": f.id, "topicId": f.topic_id, "name": f.name, "label": f.label, "seconds": f.seconds, "sizeBytes": f.size_bytes, "status": f.status,
             "width": f.width, "height": f.height, "createdAt": f.created_at}
 
 
@@ -59,7 +61,8 @@ def footage_for_topic(s: Session, workspace_id: str, topic_id: str | None, *, re
     return list(s.scalars(q.order_by(FootageClip.created_at)))
 
 
-def start_upload(s: Session, platform: Platform, ctx: TenantContext, *, topic_id: str, name: str, size_bytes: int, consent: bool) -> FootageClip:
+def start_upload(s: Session, platform: Platform, ctx: TenantContext, *, topic_id: str, name: str, size_bytes: int, consent: bool,
+                 label: str | None = None) -> FootageClip:
     BL.can_upload_footage(s, platform, ctx.workspace_id).raise_if_denied()
     if not consent:
         raise HTTPException(status_code=422, detail="Confirm that you recorded this footage or have the rights to use it.")
@@ -69,13 +72,14 @@ def start_upload(s: Session, platform: Platform, ctx: TenantContext, *, topic_id
     if not 0 < int(size_bytes) <= MAX_BYTES:
         raise HTTPException(status_code=413, detail="Each video can be up to 2 GB. Trim it or export it at a lower quality.")
     if len(footage_for_topic(s, ctx.workspace_id, topic.id, ready_only=False)) >= MAX_PER_TOPIC:
-        raise HTTPException(status_code=409, detail=f"A topic can have up to {MAX_PER_TOPIC} videos. Remove one to add another.")
+        raise HTTPException(status_code=409, detail=f"A topic can have up to {MAX_PER_TOPIC} clips. Remove one to add another.")
     display = safe_display_name(name)
     ext = Path(display).suffix.lower().lstrip(".")
     ctype, dot = TYPES.get(ext, TYPES["mp4"])
     key = make_key(ctx.workspace_id, "footage", dot)
     upload_id = platform.storage.begin_multipart(key, ctype)
-    f = FootageClip(workspace_id=ctx.workspace_id, topic_id=topic.id, name=display, seconds=0.0, status="uploading", storage_key=key,
+    label = " ".join(str(label or "").split())[:MAX_LABEL] or None
+    f = FootageClip(workspace_id=ctx.workspace_id, topic_id=topic.id, name=display, label=label, seconds=0.0, status="uploading", storage_key=key,
                     content_type=ctype, size_bytes=int(size_bytes), upload_id=upload_id, parts=[], consent_at=platform.now(),
                     created_by=ctx.user_id, created_at=platform.now())
     s.add(f)
@@ -157,7 +161,12 @@ def delete_footage(s: Session, platform: Platform, ctx: TenantContext, footage_i
 
 def fetch_for_job(s: Session, platform: Platform, workspace_id: str, footage_ids: list[str], dest_dir: Path) -> list[Path]:
     """The topic's footage as local files for the worker (same tenant only), in upload order."""
-    out: list[Path] = []
+    return [path for _, path in fetch_clips_for_job(s, platform, workspace_id, footage_ids, dest_dir)]
+
+
+def fetch_clips_for_job(s: Session, platform: Platform, workspace_id: str, footage_ids: list[str], dest_dir: Path) -> list[tuple[FootageClip, Path]]:
+    """(row, local file) for each of the topic's ready clips (same tenant only), in upload order."""
+    out: list[tuple[FootageClip, Path]] = []
     for fid in footage_ids:
         f = s.get(FootageClip, fid)
         if f is None or f.workspace_id != workspace_id or f.deleted_at is not None or f.status != "ready" or not f.asset_id:
@@ -176,5 +185,5 @@ def fetch_for_job(s: Session, platform: Platform, workspace_id: str, footage_ids
                         break
                     out_fh.write(chunk)
             tmp.replace(dest)
-        out.append(dest)
+        out.append((f, dest))
     return out

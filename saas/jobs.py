@@ -235,6 +235,10 @@ class JobRun:
             self.footage_ids = [f.id for f in footage_for_topic(s, job.workspace_id, topic.id)] if topic else []
             self.requested_format = normalize(topic.format if topic else None, self.topic_title)
             self.format = effective_format(self.requested_format, has_footage=bool(self.footage_ids))
+            # 2026-12-17: the customer's clips in a normal video: "both" (theirs + FaceFree's picks) or "mine"; uploads alone mean "both"
+            self.clip_source = ((topic.clip_source if topic else None) or "both") if self.footage_ids and self.format != "commentary" else None
+            if self.clip_source and not BL.can_upload_footage(s, platform, job.workspace_id).ok:
+                self.clip_source = None   # plan changed since the clips were uploaded: FaceFree picks every clip, as for everyone else
             if self.format == "story" and not (topic and topic.voice):   # a story sounds best told slowly by the storyteller narrator
                 self.voice = self.voice if (ws and ws.voice) else (PREMIUM_STORY_DEFAULT if self.premium_voice else "kokoro:bm_fable")
                 self.pace = (topic.pace if topic else None) or "relaxed"
@@ -309,6 +313,24 @@ class JobRun:
                                  [str(exc)], return_credit=True) from exc
         self.log(f"Watching your footage: {len(data['highlights'])} highlight(s) picked")
         return data
+
+    def prepare_user_clips(self, settings: Any, project: Any) -> None:
+        """Normal videos with the customer's own clips: the files copied to the work dir and footage/clips.json written (user_clips.py).
+        Without clips (none uploaded, deleted, or no longer in the plan) any clips.json from an earlier attempt is removed."""
+        from scripts.youtube_factory.user_clips import prepare_clips
+
+        from .footage import fetch_clips_for_job
+
+        pairs = []
+        if self.clip_source:
+            with self.platform.db.session() as s:
+                pairs = [{"file": str(path), "label": f.label, "name": f.name}
+                         for f, path in fetch_clips_for_job(s, self.platform, self.workspace_id, self.footage_ids, Path(settings.root) / "footage" / project.slug)]
+            if not pairs:
+                self.log("Your clips for this topic were deleted, so FaceFree picks every clip")
+        data = prepare_clips(project, pairs, self.clip_source or "both", progress=self.log)
+        if not data:
+            self.clip_source = None
 
     def character_for(self, root: Path) -> dict[str, Any] | None:
         """The topic's recurring character with its reference image copied into the tenant work dir (Pro), or None."""
@@ -953,6 +975,8 @@ class FactoryPipelineEngine:
         if run.format == "commentary" and not project.path("script.json").exists():
             with run.stage("RESEARCHING", paid=True, repeatable=True):   # the "research" of a commentary video: watch the footage
                 run.prepare_footage(settings, project)
+        if run.format != "commentary":
+            run.prepare_user_clips(settings, project)
         events = _EventSink(run.log)
         policy = {"id": "saas-standard", "mode": "FULL_AUTOMATION", "domain": run.domain,
                   "gates": {"auto_script_approval": True, "stop_on_warning": True, "auto_visual_approval": True, "auto_ai_visual_approval": run.ai_visuals_allowed,
@@ -964,6 +988,8 @@ class FactoryPipelineEngine:
         def render_with_visuals(settings_: Any, project_: Any, progress: Callable[[str], None]) -> dict[str, Any]:
             vdir = project_.dir / "visuals"
             if run.format == "commentary":   # every scene plays the customer's own footage (footage.attach_footage at render time)
+                return Stages().render(settings_, project_, progress)
+            if run.clip_source == "mine":   # only the customer's clips (user_clips.attach_user_clips): no stock or AI search, no AI spend
                 return Stages().render(settings_, project_, progress)
             if not (vdir / "visual_approval.json").is_file() and not vdir.with_name("visuals_unused").exists():
                 with run.stage("VISUALS", paid=run.ai_visuals_allowed, repeatable=True):

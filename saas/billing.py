@@ -401,7 +401,7 @@ def can_upload_footage(s: Session, platform: Platform, workspace_id: str) -> Dec
     if not platform.flag(s, "footage"):
         return Decision(False, "Uploading your own footage isn't available yet.", "FEATURE_OFF")
     if not entitlements(platform, sub).features.get("footage"):
-        return Decision(False, "Commentary videos over your own footage are included in the Creator and Pro plans.", "PLAN")
+        return Decision(False, "Using your own clips and footage is included in the Creator and Pro plans.", "PLAN")
     return Decision(True)
 
 

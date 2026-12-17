@@ -693,6 +693,12 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
         from ..visuals.attach import attach_media
 
         content["media_report"] = attach_media(settings.root, project, content)
+    if not footage and project.path("footage/clips.json").exists():   # 2026-12-17: the customer's own clips (user_clips.py)
+        from ..user_clips import attach_user_clips
+
+        report = content.get("media_report") or {"attached": [], "skipped": [], "qc": None}
+        report["user_clips"] = attach_user_clips(project, content)
+        content["media_report"] = report
     if footage or (topic.get("domain") and (project.dir / "visuals" / "selection_report.json").exists()):
         if (content.get("thumbnail") or {}).get("engine") == "generic":
             from ..visuals.attach import cover_photo

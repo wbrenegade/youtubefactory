@@ -261,6 +261,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
   const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState(''), [style, setStyle] = useState('')
   const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [music, setMusic] = useState('')
   const [fmt, setFmt] = useState(''), [footage, setFootage] = useState<File[]>([]), [upProgress, setUpProgress] = useState<Record<string, number>>({})
+  const [clipSource, setClipSource] = useState(''), [myClips, setMyClips] = useState<ClipFile[]>([])
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const ready = (topics.data || []).filter((t) => t.status === 'ready')
   const wantsFootage = topicId ? ready.find((x) => x.id === topicId)?.detectedFormat === 'commentary' : (fmt === 'commentary' || (!fmt && GAMEPLAY_RE.test(text)))
@@ -276,13 +277,18 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
     setBusy(true); setMsg(''); setErr('')
     try {
       let id = topicId
-      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null, music: music || null } }); id = t.id; setTopicId(id) }
+      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null, music: music || null, clipSource: (!wantsFootage && myClips.length && clipSource) || null } }); id = t.id; setTopicId(id) }
+      else if (!wantsFootage && myClips.length && clipSource) await api(`/api/topics/${id}/clip-source`, { method: 'PUT', body: { clipSource } })
       if (wantsFootage) for (const file of footage) {
         setMsg(`Uploading ${file.name}…`)
         await uploadFootage(id, file, (share) => setUpProgress((p) => ({ ...p, [file.name]: share })))
       }
+      if (!wantsFootage && clipSource) for (const c of myClips) {
+        setMsg(`Uploading ${c.file.name}…`)
+        await uploadFootage(id, c.file, (share) => setUpProgress((p) => ({ ...p, [c.file.name]: share })), c.label)
+      }
       await api('/api/generate', { body: { topicId: id, channelId: channelId || null, requestId: requestId() } })
-      setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes(''); setFootage([]); setUpProgress({})
+      setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes(''); setFootage([]); setMyClips([]); setClipSource(''); setUpProgress({})
       onStarted?.(); void topics.reload(); void ws.reload()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -296,6 +302,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
       {yt && <label className="field">Post to<select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel: I’ll download it</option>{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
     </div>
     {wantsFootage && <FootagePicker files={footage} onFiles={setFootage} progress={upProgress} />}
+    {!wantsFootage && <ClipPicker source={clipSource} onSource={setClipSource} clips={myClips} onClips={setMyClips} progress={upProgress} />}
     {!topicId && (readyChars.length > 0 || clips.data?.allowed || true) && <details className="more-options"><summary><ChevronRight size={16} /> More options</summary><div className="form-stack">
       <FormatPicker value={fmt} onChange={setFmt} />
       {readyChars.length > 0 && <label>Character <span className="optional">Optional</span><select value={characterId} onChange={(e) => setCharacterId(e.target.value)}><option value="">No character</option>{readyChars.map((c: AnyRecord) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
@@ -371,8 +378,8 @@ function videoMeta(file: File): Promise<{ seconds: number; width?: number; heigh
 }
 
 /** Chunked upload: each piece goes straight to private storage, so big recordings never have to fit in one request. */
-async function uploadFootage(topicId: string, file: File, onProgress: (share: number) => void): Promise<AnyRecord> {
-  const start = await api('/api/uploads/footage', { body: { topicId, name: file.name, sizeBytes: file.size, consent: true } })
+async function uploadFootage(topicId: string, file: File, onProgress: (share: number) => void, label?: string): Promise<AnyRecord> {
+  const start = await api('/api/uploads/footage', { body: { topicId, name: file.name, sizeBytes: file.size, consent: true, label: label?.trim() || null } })
   for (let n = 1; n <= start.parts; n++) {
     const piece = file.slice((n - 1) * start.partSize, n * start.partSize)
     let tries = 0
@@ -383,6 +390,46 @@ async function uploadFootage(topicId: string, file: File, onProgress: (share: nu
     onProgress(n / start.parts)
   }
   return api(`/api/uploads/footage/${start.id}/complete`, { body: await videoMeta(file) })
+}
+
+// ---------------------------------------------------------------- the customer's own clips in a normal video (user_clips.py, 2026-12-17)
+type ClipFile = { file: File; label: string }
+const CLIP_SOURCE_HINT: Record<string, string> = {
+  '': 'FaceFree finds stock footage and pictures for every scene.',
+  both: 'Your clips play where they fit, and FaceFree fills the rest of the video with its own picks.',
+  mine: 'Only your clips are used. Parts of the video without one of your clips are shown as text cards.',
+}
+
+function ClipPicker({ source, onSource, clips, onClips, progress }: { source: string; onSource: (v: string) => void; clips: ClipFile[]; onClips: (c: ClipFile[]) => void; progress: Record<string, number> }) {
+  const f = useData<AnyRecord>('/api/formats')
+  const info = f.data?.footage
+  const [err, setErr] = useState(''), [consent, setConsent] = useState(false)
+  if (!info) return null
+  const add = (list: FileList | null) => {
+    setErr('')
+    const picked = Array.from(list || [])
+    const big = picked.find((x) => x.size > info.maxBytes)
+    if (big) { setErr(`${big.name} is ${fmtBytes(big.size)}. Each clip can be up to ${fmtBytes(info.maxBytes)}.`); return }
+    onClips([...clips, ...picked.map((file) => ({ file, label: '' }))].slice(0, info.maxPerTopic))
+  }
+  const relabel = (c: ClipFile, label: string) => onClips(clips.map((x) => x === c ? { ...x, label } : x))
+  return <fieldset className="footage-picker"><legend>Video clips</legend>
+    <label className="field"><span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Who picks the clips</span>
+      <select value={source} disabled={!info.allowed} onChange={(e) => onSource(e.target.value)}>
+        <option value="">FaceFree picks them</option>
+        <option value="both">My clips, and FaceFree fills the rest</option>
+        <option value="mine">Only my clips</option></select></label>
+    <span className="hint">{info.allowed ? CLIP_SOURCE_HINT[source] : <>{info.reason} <Link className="text-link" to="/app/settings">See plans</Link></>}</span>
+    {info.allowed && source && <>
+      <p className="hint">Add up to {info.maxPerTopic} clips (MP4, MOV, WebM or MKV, up to {fmtBytes(info.maxBytes)} each). Say what each one shows, like “#3” or “Fallon and Morgan Freeman”, and FaceFree puts it with the matching part of the video. Clips with no description go in the order you add them. Each clip keeps its own sound, quietly under the narrator.</p>
+      {clips.map((c) => <div key={c.file.name + c.file.size} className="footage-row"><Film size={16} /><span className="lr-title">{c.file.name}</span>
+        <input type="text" className="clip-label" maxLength={info.maxLabel || 120} value={c.label} placeholder="What it shows (optional)" aria-label={`What ${c.file.name} shows`} onChange={(e) => relabel(c, e.target.value)} />
+        <span className="hint">{fmtBytes(c.file.size)}</span>
+        {progress[c.file.name] !== undefined ? <progress max={1} value={progress[c.file.name]} aria-label={`Uploading ${c.file.name}`} /> : <button type="button" className="icon-button" aria-label={`Remove ${c.file.name}`} onClick={() => onClips(clips.filter((y) => y !== c))}><X size={14} /></button>}</div>)}
+      {clips.length < info.maxPerTopic && <label className="file-button"><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv" multiple disabled={!consent} onChange={(e) => { add(e.target.files); e.target.value = '' }} /><Film size={16} /> Add clips</label>}
+      <label className="check-line"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> <span>{info.consentText}</span></label>
+      {!clips.length && <span className="hint">No clips yet: without any, FaceFree picks every clip.</span>}
+      {err && <div className="error-box" role="alert">{err}</div>}</>}</fieldset>
 }
 
 function FootagePicker({ files, onFiles, progress }: { files: File[]; onFiles: (f: File[]) => void; progress: Record<string, number> }) {

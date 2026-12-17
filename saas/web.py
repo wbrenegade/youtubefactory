@@ -356,13 +356,15 @@ def create_app(platform: Platform) -> FastAPI:
         pace: str | None = Field(default=None, max_length=12)
         format: str | None = Field(default=None, max_length=16)
         music: str | None = Field(default=None, max_length=16)
+        clipSource: str | None = Field(default=None, max_length=8)
 
     def topic_json(t: Topic) -> dict[str, Any]:
         from scripts.youtube_factory.core.formats import normalize
 
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
                 "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "voice": t.voice, "pace": t.pace,
-                "format": t.format, "detectedFormat": normalize(t.format, t.title), "music": t.music}
+                "format": t.format, "detectedFormat": normalize(t.format, t.title), "music": t.music,
+                "clipSource": t.clip_source or "auto"}
 
     def checked_music(music: str | None) -> str | None:
         """None/"" = the workspace default; "auto" (by video type), "none", or one of music.MOODS."""
@@ -373,6 +375,15 @@ def create_app(platform: Platform) -> FastAPI:
         if music not in CHOICES:
             raise HTTPException(status_code=422, detail="Choose one of the listed music options.")
         return music
+
+    def checked_clip_source(s: Session, ctx: TenantContext, source: str | None) -> str | None:
+        """None/""/"auto" = FaceFree picks every clip; "both" = the customer's clips plus FaceFree's picks; "mine" = only theirs."""
+        if not source or source == "auto":
+            return None
+        if source not in ("both", "mine"):
+            raise HTTPException(status_code=422, detail="Choose one of the listed clip options.")
+        BL.can_upload_footage(s, platform, ctx.workspace_id).raise_if_denied()
+        return source
 
     def checked_format(fmt: str | None) -> str | None:
         """None/"" or "auto" = detect from the title; otherwise one of core/formats.FORMATS."""
@@ -449,14 +460,16 @@ def create_app(platform: Platform) -> FastAPI:
         voice, pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
         fmt = checked_format(body.format)
         music = checked_music(body.music)
+        clip_source = checked_clip_source(s, ctx, body.clipSource)
         same = s.scalar(select(Topic).where(Topic.workspace_id == ctx.workspace_id, Topic.title == title, Topic.domain == body.domain,
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
             same.character_id, same.clip_model, same.notes, same.style = character_id, clip_model, body.notes.strip() or same.notes, style
-            same.voice, same.pace, same.format, same.music = voice, pace, fmt, music
+            same.voice, same.pace, same.format, same.music, same.clip_source = voice, pace, fmt, music, clip_source
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace, format=fmt, music=music)
+                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace, format=fmt, music=music,
+                  clip_source=clip_source)
         s.add(t)
         s.flush()
         return topic_json(t)
@@ -580,7 +593,7 @@ def create_app(platform: Platform) -> FastAPI:
 
         allowed = BL.can_upload_footage(s, platform, ctx.workspace_id)
         return {"formats": [{"id": f, "name": LABELS[f]} for f in FORMATS], "footage": {"allowed": allowed.ok, "reason": allowed.reason,
-                "maxBytes": FT.MAX_BYTES, "maxSeconds": FT.MAX_SECONDS, "maxPerTopic": FT.MAX_PER_TOPIC, "partSize": FT.PART_SIZE,
+                "maxBytes": FT.MAX_BYTES, "maxSeconds": FT.MAX_SECONDS, "maxPerTopic": FT.MAX_PER_TOPIC, "partSize": FT.PART_SIZE, "maxLabel": FT.MAX_LABEL,
                 "consentText": FT.CONSENT_TEXT}}
 
     @r.put("/topics/{topic_id}/format")
@@ -589,6 +602,17 @@ def create_app(platform: Platform) -> FastAPI:
         if t.status != "ready":
             raise HTTPException(status_code=409, detail="This topic is already in production.")
         t.format = checked_format(body.format)
+        return topic_json(t)
+
+    class ClipSourceIn(BaseModel):
+        clipSource: str | None = Field(default=None, max_length=8)
+
+    @r.put("/topics/{topic_id}/clip-source")
+    def set_topic_clip_source(topic_id: str, body: ClipSourceIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        t = get_owned(s, Topic, topic_id, ctx)
+        if t.status != "ready":
+            raise HTTPException(status_code=409, detail="This topic is already in production.")
+        t.clip_source = checked_clip_source(s, ctx, body.clipSource)
         return topic_json(t)
 
     @r.get("/topics/{topic_id}/footage")
@@ -601,6 +625,7 @@ def create_app(platform: Platform) -> FastAPI:
         name: str = Field(default="footage.mp4", max_length=200)
         sizeBytes: int = Field(gt=0)
         consent: bool = False
+        label: str | None = Field(default=None, max_length=200)
 
     class FootageDoneIn(BaseModel):
         seconds: float = Field(default=0.0, ge=0)
@@ -610,7 +635,8 @@ def create_app(platform: Platform) -> FastAPI:
     @r.post("/uploads/footage", status_code=201)
     def footage_start(body: FootageStartIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         rate("upload", ctx.workspace_id)
-        f = FT.start_upload(s, platform, ctx, topic_id=body.topicId, name=body.name, size_bytes=body.sizeBytes, consent=body.consent)
+        f = FT.start_upload(s, platform, ctx, topic_id=body.topicId, name=body.name, size_bytes=body.sizeBytes, consent=body.consent,
+                           label=body.label)
         return {**FT.public_footage(f), "partSize": FT.PART_SIZE, "parts": FT.part_count(f.size_bytes)}
 
     @r.put("/uploads/footage/{footage_id}/parts/{n}")

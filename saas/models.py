@@ -207,10 +207,12 @@ class Topic(Base):
     pace: Mapped[str | None] = mapped_column(String(12))                    # revision 0014: relaxed | natural | brisk; NULL = workspace default
     format: Mapped[str | None] = mapped_column(String(16))                  # revision 0015: explainer|list|news|story|commentary; NULL = detect from title
     music: Mapped[str | None] = mapped_column(String(16))                   # revision 0016: "none" | a music.MOODS mood | "auto"; NULL = workspace default
+    clip_source: Mapped[str | None] = mapped_column(String(8))              # revision 0017: "both" | "mine" (the customer's clips); NULL = FaceFree picks
 
 
 class FootageClip(Base):
-    """A video file the customer uploaded for a commentary video (revision 0015, Creator/Pro), e.g. their own gameplay recording.
+    """A video file the customer uploaded (revision 0015, Creator/Pro): their own recording for a commentary video, or (2026-12-17) a clip
+    placed into a normal video (scripts/youtube_factory/user_clips.py).
     The file is an Asset (kind "footage"); FaceFree cuts highlights from it and narrates over them. consent_at: the customer confirmed
     they recorded it themselves or have the rights to use it."""
     __tablename__ = "footage_clips"
@@ -218,6 +220,7 @@ class FootageClip(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     topic_id: Mapped[str | None] = mapped_column(String(36), index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    label: Mapped[str | None] = mapped_column(String(120))                  # revision 0017: what the clip shows, e.g. "#3 Fallon and Morgan Freeman"
     asset_id: Mapped[str | None] = mapped_column(String(36))                # the Asset row, once the upload is complete
     seconds: Mapped[float] = mapped_column(Float, nullable=False)
     width: Mapped[int | None] = mapped_column(Integer)
