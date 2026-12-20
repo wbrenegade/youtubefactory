@@ -565,3 +565,21 @@ a.list-row:hover .lr-title{color:var(--cyan)}
 .usecase-card{color:inherit;transition:border-color .12s}.usecase-card:hover{border-color:var(--cyan)}
 .usecase-card p{color:var(--text-2);margin-top:6px}
 .footer-types{flex-basis:100%;order:-1;display:flex;flex-wrap:wrap;gap:8px 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+
+/* Edit Scene (2026-12-19) */
+.scenes-panel{display:flex;flex-direction:column;gap:12px}
+.scenes-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.scenes-running{display:flex;gap:8px;align-items:center}
+.scene-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.scene-row{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px}
+.scene-row.changed{border-color:var(--cyan)}
+.scene-row.removed{opacity:.55}.scene-row.removed .scene-narration{text-decoration:line-through}
+.scene-top{display:flex;gap:10px;align-items:center}
+.scene-time{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;color:var(--cyan);background:var(--surface-3);border:0;border-radius:var(--r-sm);padding:4px 8px;cursor:pointer;flex:none}
+.scene-time:disabled{cursor:default;color:var(--muted)}
+.scene-sum{display:flex;flex-direction:column;min-width:0;flex:1}.scene-sum b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scene-narration{margin:0;color:var(--text-2);font-size:14px;line-height:1.45}
+.scene-edit{padding-top:4px}
+.scene-pic{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px;display:flex;flex-direction:column;gap:6px;margin:0}
+.scene-pic legend{padding:0 4px;color:var(--text-2);font-size:14px}
+.scenes-save{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}

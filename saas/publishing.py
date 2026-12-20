@@ -200,6 +200,10 @@ def enqueue_publish(s: Session, platform: Platform, ctx: TenantContext, video_id
         raise HTTPException(status_code=409, detail="This video is already being posted.")
     if v.status != "ready" or not v.accepted_at:
         raise HTTPException(status_code=409, detail="Approve the video before posting it.")
+    from .scene_edit import open_edit_job
+
+    if open_edit_job(s, v) is not None:
+        raise HTTPException(status_code=409, detail="Your scene changes are still being made. Post the video once the edited version is ready.")
     if not v.channel_id:
         raise HTTPException(status_code=409, detail="Choose a connected channel for this video.")
     ch = get_owned(s, Channel, v.channel_id, ctx)

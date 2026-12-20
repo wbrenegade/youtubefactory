@@ -920,6 +920,48 @@ def create_app(platform: Platform) -> FastAPI:
                 "durationSeconds": v.duration_seconds, "containsSyntheticMedia": True, "madeForKids": kids,
                 "steps": [KIDS_STEP if kids and st.startswith("Set the audience") else st for st in UPLOAD_STEPS]}
 
+    # ---------------------------------------------------------------- Edit Scene (saas/scene_edit.py)
+    class SceneChangeIn(BaseModel):
+        id: str = Field(min_length=1, max_length=20, pattern=r"^scene_\d{1,4}$")
+        narration: str | None = Field(default=None, max_length=700)
+        headline: str | None = Field(default=None, max_length=32)
+        card: str | None = Field(default=None, max_length=72)
+        picture: str | None = Field(default=None, pattern=r"^(auto|none|mine)$")
+        imageUploadId: str | None = Field(default=None, max_length=40)
+        removed: bool | None = None
+        reset: bool | None = None
+
+    class SceneEditIn(BaseModel):
+        changes: list[SceneChangeIn] = Field(min_length=1, max_length=80)
+        requestId: str = Field(min_length=8, max_length=80)
+
+    class SceneLoadIn(BaseModel):
+        requestId: str = Field(min_length=8, max_length=80)
+
+    @r.get("/videos/{video_id}/scenes")
+    def video_scenes(video_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """The scenes of a finished video for the editor, how many edits are left, and the latest edit job."""
+        from . import scene_edit as SED
+
+        return SED.scenes_view(s, platform, ctx, video_id)
+
+    @r.post("/videos/{video_id}/scenes/load", status_code=202)
+    def video_scenes_load(video_id: str, body: SceneLoadIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """A video made before Edit Scene: read its scene list from the work files (no render, nothing charged)."""
+        from . import scene_edit as SED
+
+        rate("generate", ctx.workspace_id)
+        return SED.job_view(SED.request_scenes(s, platform, ctx, video_id, idempotency_key=body.requestId))
+
+    @r.post("/videos/{video_id}/scenes", status_code=202)
+    def video_scenes_edit(video_id: str, body: SceneEditIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Save scene changes and render the video again (no video credit used)."""
+        from . import scene_edit as SED
+
+        rate("generate", ctx.workspace_id)
+        changes = [c.model_dump(exclude_none=True) for c in body.changes]
+        return SED.job_view(SED.request_edit(s, platform, ctx, video_id, changes, idempotency_key=body.requestId))
+
     class ThumbnailIn(BaseModel):
         uploadId: str = Field(min_length=1, max_length=40)
 

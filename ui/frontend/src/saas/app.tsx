@@ -992,6 +992,108 @@ function ThumbnailPanel({ video, videoRef, onChanged }: { video: AnyRecord; vide
     {msg && <p className="hint" role="status">{msg}</p>}</div>
 }
 
+type SceneDraft = { narration?: string; headline?: string; card?: string; picture?: string; removed?: boolean; reset?: boolean; file?: File }
+const SCENE_OPEN = ['QUEUED', 'STARTING', 'NARRATION', 'RENDERING', 'QC']
+const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length
+
+/** Edit Scene: change what a scene says or shows, then render the video again (no video credit; the edited video is approved again). */
+function ScenesPanel({ video, videoRef, onRendered }: { video: AnyRecord; videoRef: RefObject<HTMLVideoElement | null>; onRendered: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [poll, setPoll] = useState(0)
+  const data = useData<AnyRecord>(open ? `/api/videos/${video.id}/scenes` : '', poll)
+  const [drafts, setDrafts] = useState<Record<string, SceneDraft>>({}), [editing, setEditing] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
+  const d = data.data
+  const job = d?.job
+  const running = !!job && SCENE_OPEN.includes(job.state)
+  const wasRunning = useRef(false)
+  useEffect(() => { setPoll(running ? 4000 : 0) }, [running])
+  useEffect(() => {
+    if (wasRunning.current && !running && job) {
+      if (job.state === 'READY' && !job.snapshotOnly) { setDrafts({}); setEditing(''); setMsg('Your edited video is ready. Watch it, then approve it again.'); onRendered() }
+      else if (job.state !== 'READY') setMsg(job.message || 'The changes could not be made. The video was left as it was.')
+    }
+    wasRunning.current = running
+  }, [running, job?.state])
+  const set = (id: string, patch: SceneDraft) => setDrafts((all) => ({ ...all, [id]: { ...all[id], ...patch, reset: false } }))
+  const undo = (sc: AnyRecord) => setDrafts((all) => { const next = { ...all }; if (sc.edited) next[sc.id] = { reset: true }; else delete next[sc.id]; return next })
+  const changed = Object.keys(drafts).length
+  const seek = (t?: number | null) => { const el = videoRef.current; if (el && t != null) { el.currentTime = t; el.scrollIntoView({ behavior: 'smooth', block: 'center' }) } }
+  const load = async () => { setMsg(''); try { await api(`/api/videos/${video.id}/scenes/load`, { body: { requestId: requestId() } }); void data.reload() } catch (e) { setMsg((e as Error).message) } }
+  const save = async () => {
+    if (!changed || !confirm(`Render the video again with ${changed} changed scene${changed === 1 ? '' : 's'}? It takes a while, and you approve the edited video again before posting it. This uses one of ${d?.editsLeft} edits left for this video, not a video credit.`)) return
+    setBusy(true); setMsg('')
+    try {
+      const changes: AnyRecord[] = []
+      for (const [id, dr] of Object.entries(drafts)) {
+        if (dr.reset) { changes.push({ id, reset: true }); continue }
+        const { file, ...rest } = dr
+        const ch: AnyRecord = { id, ...rest }
+        if (file) ch.imageUploadId = await uploadImage(file)
+        changes.push(ch)
+      }
+      await api(`/api/videos/${video.id}/scenes`, { body: { requestId: requestId(), changes } })
+      setEditing(''); void data.reload()
+    } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  }
+  if (!open) return <div className="panel scenes-panel"><h2>Edit scenes</h2><p className="hint">Change what a scene says or shows: the narration, the headline, the card text or the picture. Then FaceFree renders the video again.</p>
+    <div><button type="button" className="button" onClick={() => setOpen(true)}><Clapperboard size={15} /> Edit scenes</button></div></div>
+  const scenes: AnyRecord[] = d?.scenes || []
+  const missingPicture = scenes.some((sc) => { const dr = drafts[sc.id]; return !!dr && !dr.reset && dr.picture === 'mine' && !dr.file && sc.picture !== 'mine' })
+  return <div className="panel scenes-panel"><div className="scenes-head"><h2>Edit scenes</h2><button type="button" className="button ghost small" onClick={() => setOpen(false)} aria-label="Close the scene editor"><X size={15} /></button></div>
+    {!d ? <Loading error={data.error} /> : <>
+      {!d.editable && <div className="info-box">{d.reason}</div>}
+      {running && <div className="info-box scenes-running"><LoaderCircle size={15} className="spin" /> {job.snapshotOnly ? 'Getting the scenes ready…' : `Rendering your changes: ${job.label}. This page updates by itself, and the current video stays until the new one is ready.`}</div>}
+      {d.editable && !d.scenes && !running && <div className="form-stack"><p className="hint">This video was made before scene editing existed. Load its scenes first (free, takes a minute).</p><div><button type="button" className="button" onClick={() => void load()}><RefreshCw size={15} /> Load scenes</button></div></div>}
+      {!!scenes.length && <>
+        <p className="hint">{d.editsLeft} of {d.maxEdits} edits left for this video. Edits don’t use a video credit. Click a time to jump there in the player.</p>
+        <ol className="scene-list">{scenes.map((sc) => {
+          const dr = drafts[sc.id] || {}
+          const val = (k: 'narration' | 'headline' | 'card') => (dr.reset ? undefined : dr[k]) ?? sc[k] ?? ''
+          const pic = dr.reset ? 'auto' : dr.picture ?? sc.picture
+          const removed = dr.reset ? false : dr.removed ?? sc.removed
+          const isOpen = editing === sc.id
+          const words = wordCount(val('narration'))
+          return <li key={sc.id} className={`scene-row${removed ? ' removed' : ''}${drafts[sc.id] ? ' changed' : ''}`}>
+            <div className="scene-top">
+              <button type="button" className="scene-time" disabled={sc.start == null} onClick={() => seek(sc.start)} title="Jump to this scene"><Play size={12} /> {sc.start != null ? fmtDuration(sc.start) || '0:00' : `#${sc.n}`}</button>
+              <div className="scene-sum"><b>{val('headline') || `Scene ${sc.n}`}</b><span className="hint">{[sc.chapter, removed ? 'removed' : drafts[sc.id] ? 'changed, not rendered yet' : sc.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</span></div>
+              {d.editable && !running && <button type="button" className="button small" onClick={() => setEditing(isOpen ? '' : sc.id)}>{isOpen ? 'Done' : 'Edit'}</button>}
+            </div>
+            {!isOpen && <p className="scene-narration">{val('narration')}</p>}
+            {isOpen && <div className="form-stack scene-edit">
+              <label>Narration <span className="optional">{words}/90 words</span><textarea rows={3} maxLength={700} value={val('narration')} onChange={(e) => set(sc.id, { narration: e.target.value })} /></label>
+              <label>Headline <span className="optional">Up to 32 characters</span><input maxLength={32} value={val('headline')} onChange={(e) => set(sc.id, { headline: e.target.value })} /></label>
+              {sc.cardEditable ? <label>Card text <span className="optional">Up to 72 characters</span><input maxLength={72} value={val('card')} onChange={(e) => set(sc.id, { card: e.target.value })} /></label>
+                : <span className="hint">This scene shows a diagram, so its text can’t be changed here. You can show your own picture instead.</span>}
+              <fieldset className="scene-pic"><legend>Picture</legend>
+                <label className="check-line"><input type="radio" name={`pic-${sc.id}`} checked={pic === 'auto'} onChange={() => set(sc.id, { picture: 'auto', file: undefined })} /> FaceFree’s pick{sc.hasPicture ? '' : ' (this scene has none, so it shows the card)'}</label>
+                <label className="check-line"><input type="radio" name={`pic-${sc.id}`} checked={pic === 'none'} onChange={() => set(sc.id, { picture: 'none', file: undefined })} /> No picture, just the card</label>
+                <label className="check-line"><input type="radio" name={`pic-${sc.id}`} checked={pic === 'mine'} onChange={() => set(sc.id, { picture: 'mine' })} /> My own picture</label>
+                {pic === 'mine' && <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
+                  const f = e.target.files?.[0]; if (!f) return
+                  if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) { setMsg('Choose a PNG, JPG or WebP image.'); return }
+                  if (f.size > MAX_THUMB_UPLOAD) { setMsg('That image is over 25 MB. Choose a smaller one.'); return }
+                  set(sc.id, { picture: 'mine', file: f })
+                }} />}
+                {pic === 'mine' && !dr.file && sc.picture !== 'mine' && <span className="hint">Choose the image to show in this scene.</span>}
+                <span className="hint">Only use pictures you own or have the rights to.</span>
+              </fieldset>
+              <div className="btn-row">
+                <button type="button" className={`button small${removed ? '' : ' danger'}`} onClick={() => set(sc.id, { removed: !removed })}>{removed ? <><RotateCcw size={14} /> Keep this scene</> : <><Trash2 size={14} /> Remove this scene</>}</button>
+                {(drafts[sc.id] || sc.edited) && <button type="button" className="button small ghost" onClick={() => undo(sc)}><RotateCcw size={14} /> Put back the original</button>}
+              </div>
+            </div>}
+          </li>
+        })}</ol>
+        {d.editable && <div className="scenes-save"><span className="hint">{changed ? `${changed} scene${changed === 1 ? '' : 's'} changed.` : 'No changes yet.'} Only changed scenes get new narration.</span>
+          <div className="btn-row">{changed > 0 && <button type="button" className="button ghost" disabled={busy} onClick={() => { setDrafts({}); setEditing('') }}>Discard</button>}
+            <button type="button" className="button primary" disabled={!changed || busy || running || !d.editsLeft || missingPicture} onClick={() => void save()}>{busy ? <LoaderCircle size={15} className="spin" /> : <Wand2 size={15} />} Render with changes</button></div></div>}
+      </>}
+      {msg && <p className="hint" role="status">{msg}</p>}
+    </>}
+  </div>
+}
+
 function VideoProgress({ d, yt }: { d: AnyRecord; yt: boolean }) {
   const made = ['ready', 'approved', 'publishing', 'published', 'publish_unknown'].includes(d.status)
   const approved = d.accepted || ['publishing', 'published'].includes(d.status)
@@ -1035,6 +1137,7 @@ function VideoPage({ onChange }: { onChange?: () => void }) {
       <span className="hero-actions"><VideoActions video={d} onChange={() => { void v.reload(); onChange?.() }} onDeleted={() => navigate('/app/videos')} /></span></div><h1>{d.title}</h1><VideoProgress d={d} yt={yt} /></div>
     <div className="ready-layout"><div className="ready-main"><div className="player-card">{d.videoUrl ? <StableVideo url={d.videoUrl} poster={d.thumbnailUrl || undefined} videoRef={playerRef} /> : <div className="player-empty"><div><Film size={28} /><p>{notReady}</p></div></div>}</div>
       {d.status === 'ready' && d.videoUrl && <ThumbnailPanel video={d} videoRef={playerRef} onChanged={() => void v.reload()} />}
+      {d.status === 'ready' && d.videoUrl && <ScenesPanel video={d} videoRef={playerRef} onRendered={() => { void v.reload(); onChange?.() }} />}
       {d.accepted && ['ready', 'published'].includes(d.status) && <DownloadPanel id={id} />}</div>
       <div className="panel action-panel"><h2>{d.status === 'published' ? 'Posted to YouTube' : d.status === 'ready' ? (d.accepted ? (yt ? 'Post to YouTube' : 'Approved') : 'Review this video') : d.status === 'publish_unknown' ? 'Upload uncertain' : videoStatus(d)[0]}</h2>
         {d.status === 'published' && <p>It’s on YouTube. <a className="text-link" href={`https://youtu.be/${d.youtubeVideoId}`} target="_blank" rel="noreferrer"><Youtube size={15} /> View on YouTube</a></p>}

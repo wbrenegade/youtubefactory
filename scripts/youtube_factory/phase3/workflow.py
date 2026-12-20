@@ -699,6 +699,12 @@ def render_content_for(settings: Settings, project: Project, board: dict[str, An
         report = content.get("media_report") or {"attached": [], "skipped": [], "qc": None}
         report["user_clips"] = attach_user_clips(project, content)
         content["media_report"] = report
+    if project.path("scene_edits.json").exists():   # 2026-12-19 Edit Scene: the customer's own changes, render-only (scene_edits.py)
+        from ..scene_edits import apply_scene_edits
+
+        edited = apply_scene_edits(project, content)
+        if edited and content.get("media_report") is not None:
+            content["media_report"]["scene_edits"] = edited
     if footage or (topic.get("domain") and (project.dir / "visuals" / "selection_report.json").exists()):
         if (content.get("thumbnail") or {}).get("engine") == "generic":
             from ..visuals.attach import cover_photo
@@ -729,7 +735,10 @@ def _make_shorts(project: Project, video: Path, manifest: dict[str, Any], board:
         return []
 
 
-def render(settings: Settings, project: Project, *, workers: int | None = None, retries: int = 1, progress: Any = print) -> dict[str, Any]:
+def render(settings: Settings, project: Project, *, workers: int | None = None, retries: int = 1, progress: Any = print,
+           reuse_unchanged_from: Path | None = None) -> dict[str, Any]:
+    """reuse_unchanged_from (2026-12-19, Edit Scene): a copy of the previous render's manifest; scenes whose words did not change
+    keep their audio from it, so only edited scenes are voiced again."""
     from ..pipeline_v2 import run_pipeline_v2
 
     log = project.logger()
@@ -759,7 +768,7 @@ def render(settings: Settings, project: Project, *, workers: int | None = None, 
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            result = run_pipeline_v2(project_root=settings.root, content_path=content_path, workers=workers)
+            result = run_pipeline_v2(project_root=settings.root, content_path=content_path, workers=workers, reuse_unchanged_from=reuse_unchanged_from)
             break
         except PipelineError as exc:
             last = exc

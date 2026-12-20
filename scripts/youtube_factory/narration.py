@@ -450,6 +450,80 @@ def narrate_scenes(
     raise PipelineError("All narration engines failed:\n" + "\n".join(errors))
 
 
+def narrate_changed_scenes(*, video_spec: dict[str, Any], project_root: Path, audio_dir: Path, text_dir: Path, manifest_path: Path,
+                           log: Any = print) -> list[SceneNarration]:
+    """Edit Scene (2026-12-19): reuse each scene's audio from the previous render when its id, its sentences and its place (first,
+    last) are unchanged and the narrator is the same; voice only the other scenes. Anything that can't be matched for certain falls
+    back to voicing the whole video (narrate_scenes), so new words are never paired with old audio."""
+    import json
+    import shutil
+
+    try:
+        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        manifest = {}
+    primary = str((video_spec.get("tts") or {}).get("engine", "kokoro"))
+    old = manifest.get("scenes") or []
+    if not old or str(manifest.get("narration_engine", "")) != primary:
+        return narrate_scenes(video_spec=video_spec, project_root=project_root, audio_dir=audio_dir, text_dir=text_dir, log=log)
+    scenes = video_spec["scenes"]
+    by_id = {s["id"]: (i, s) for i, s in enumerate(old)}
+
+    def reusable(index: int, scene: dict[str, Any]) -> dict[str, Any] | None:
+        hit = by_id.get(scene["id"])
+        if hit is None:
+            return None
+        oi, src = hit
+        same_place = (oi == 0) == (index == 0) and (oi == len(old) - 1) == (index == len(scenes) - 1)
+        if not same_place or split_sentences(scene["narration"]) != [x["text"] for x in src.get("sentences", [])]:
+            return None
+        wav = Path(src.get("audio_path") or "")
+        if not wav.is_file():
+            return None
+        audio, rate = read_wav_mono(wav)
+        return src if abs(audio.size / rate - float(src.get("duration_seconds") or -1)) <= 0.002 else None
+
+    plan = [reusable(i, sc) for i, sc in enumerate(scenes)]
+    todo = [i for i, src in enumerate(plan) if src is None]
+    if len(todo) == len(scenes):
+        return narrate_scenes(video_spec=video_spec, project_root=project_root, audio_dir=audio_dir, text_dir=text_dir, log=log)
+    tts_config = video_spec.get("tts", {})
+    pauses = PauseConfig(**{k: float(v) for k, v in tts_config.get("pauses", {}).items() if k in PauseConfig.__dataclass_fields__})
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    text_dir.mkdir(parents=True, exist_ok=True)
+    log(f"Narration: {len(scenes) - len(todo)} scene(s) keep their audio, {len(todo)} voiced again with {primary}")
+    engine = None
+    if todo:
+        try:
+            engine = build_engine(tts_config, project_root, primary)
+            if hasattr(engine, "prepare"):
+                engine.prepare([s for i in todo for s in split_sentences(scenes[i]["narration"])])
+        except PipelineError as exc:
+            log(f"WARNING: narration engine '{primary}' failed ({exc}); voicing the whole video again")
+            return narrate_scenes(video_spec=video_spec, project_root=project_root, audio_dir=audio_dir, text_dir=text_dir, log=log)
+    out: list[SceneNarration] = []
+    for i, (scene, src) in enumerate(zip(scenes, plan)):
+        if src is None:
+            try:
+                out.append(_narrate_scene(engine, scene, i, len(scenes), pauses, audio_dir, text_dir, log))
+            except PipelineError as exc:   # the same narrator must speak every scene: start over with the normal fallback chain
+                log(f"WARNING: narration engine '{primary}' failed ({exc}); voicing the whole video again")
+                return narrate_scenes(video_spec=video_spec, project_root=project_root, audio_dir=audio_dir, text_dir=text_dir, log=log)
+            continue
+        wav_path = audio_dir / f"{scene['id']}.wav"
+        if Path(src["audio_path"]).resolve() != wav_path.resolve():
+            shutil.copy2(src["audio_path"], wav_path)
+        audio, rate = read_wav_mono(wav_path)
+        spans = [SentenceSpan(float(x["start"]), float(x["end"]), x["text"]) for x in src["sentences"]]
+        (text_dir / f"{scene['id']}.txt").write_text("\n".join(x.text for x in spans) + "\n", encoding="utf-8")
+        speech_only = np.concatenate([audio[int(x.start * rate) : int(x.end * rate)] for x in spans])
+        stats = {"sample_rate": float(rate), "rms_dbfs": round(20 * np.log10(max(1e-9, float(np.sqrt(np.mean(speech_only**2))))), 2),
+                 "longest_internal_silence_s": round(longest_silence_seconds(speech_only, rate), 3),
+                 "words_per_minute": round(len(scene["narration"].split()) / max(0.1, sum(x.end - x.start for x in spans)) * 60.0, 1)}
+        out.append(SceneNarration(scene["id"], wav_path, audio.size / rate, spans, primary, stats))
+    return out
+
+
 def reuse_narration(*, manifest_path: Path, video_spec: dict[str, Any], audio_dir: Path, text_dir: Path, log: Any = print) -> list[SceneNarration]:
     """Reuse a previous render's per-scene WAVs and sentence timings unchanged (no TTS).
 

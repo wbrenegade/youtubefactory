@@ -130,6 +130,8 @@ def retry_job(s: Session, platform: Platform, ctx: TenantContext, job_id: str) -
         raise HTTPException(status_code=409, detail="Only stopped jobs can be retried.")
     if job.kind == "publish":
         raise HTTPException(status_code=409, detail="Uploads with an uncertain result are never retried automatically. Check YouTube first.")
+    if job.kind == "edit":
+        raise HTTPException(status_code=409, detail="Open the video and save your scene changes again.")
     if job.credit_state not in ("reserved", "committed"):
         (BL.can_make_cartoon if job.kind == "cartoon" else BL.can_generate_video)(s, platform, ctx.workspace_id).raise_if_denied()
     job.state, job.lease_owner, job.lease_expires_at, job.paid_stage_in_flight = "QUEUED", None, None, None
@@ -186,6 +188,7 @@ class EngineOutput:
     metadata_path: Path | None = None   # factory metadata.json (titles, description with chapters/sources, tags) for the download package
     captions_path: Path | None = None   # captions.srt timed from the narration (2026-11-18)
     shorts: list[tuple[Path, str]] = field(default_factory=list)   # (vertical mp4, title) cut from the video (2026-11-19)
+    scenes_path: Path | None = None   # the scene list Edit Scene shows (2026-12-19, scene_edits.scene_list)
 
 
 class Engine(Protocol):
@@ -445,7 +448,7 @@ class JobRun:
 
 # ---------------------------------------------------------------- queue + worker
 
-PINNED_KINDS = ("generate", "cartoon")   # these keep work files (project folders, half-made episodes) on the server that ran them
+PINNED_KINDS = ("generate", "cartoon", "edit")   # these keep or use work files (project folders, half-made episodes) on the server that ran them
 
 
 def pinned_host(job: GenerationJob) -> str | None:
@@ -521,7 +524,7 @@ class DBJobQueue:
                     if kind in PINNED_KINDS:
                         s.refresh(job)
                         meta = dict((job.cost_estimate or {}).get("meta") or {})
-                        if takeover:   # the old server's files can't be reached: begin this video again from the start
+                        if takeover and kind != "edit":   # the old server's files can't be reached: begin this video again from the start
                             meta = {k: v for k, v in meta.items() if k == "cartoon_episode_id"}
                             job.completed_stages = []
                             s.add(JobEvent(job_id=job_id, workspace_id=ws, state="STARTING", attempt_id=attempt_id, worker_id=worker_id,
@@ -656,6 +659,10 @@ class Worker:
                     from .characters import execute_character_job
 
                     execute_character_job(self.platform, job_id, attempt_id, self.worker_id)
+                elif kind == "edit":   # Edit Scene: render a finished video again with the customer's changes (saas/scene_edit.py)
+                    from .scene_edit import execute_edit
+
+                    execute_edit(self.platform, job_id, attempt_id, self.worker_id)
                 elif kind == "cartoon":
                     from .cartoons import CartoonEngine
 
@@ -735,6 +742,8 @@ class Worker:
                     if Path(short_path).is_file():
                         a = store_file(s, p.storage, workspace_id=job.workspace_id, kind="short", src=Path(short_path), content_type="video/mp4", ext=".mp4", video_id=job.video_id)
                         a.original_name = (short_title or "")[:200] or None
+                if out.scenes_path and Path(out.scenes_path).is_file():
+                    store_file(s, p.storage, workspace_id=job.workspace_id, kind="scenes", src=Path(out.scenes_path), content_type="application/json", ext=".json", video_id=job.video_id)
                 v = s.get(Video, job.video_id)
                 v.video_asset_id, v.thumbnail_asset_id = vid.id, thumb.id if thumb else None
                 v.duration_seconds, v.status = out.duration_seconds, "ready"
@@ -1062,9 +1071,16 @@ class FactoryPipelineEngine:
             run.record_cost("voice_clone", round(float(voice["total_usd"]), 6))
         rfr = project.path("ready_for_review")
         report = project.read("render_report.json") or {}
+        scenes = None
+        try:   # what Edit Scene shows; a failure here never stops the video
+            from scripts.youtube_factory.scene_edits import scene_list
+
+            scenes = project.write("ready_for_review/scenes.json", scene_list(project, root))
+        except Exception as exc:  # noqa: BLE001
+            run.log(f"scene list skipped: {str(exc)[:160]}")
         return EngineOutput(rfr / "video.mp4", rfr / "thumbnail.png" if (rfr / "thumbnail.png").is_file() else None, report.get("duration_seconds"),
                             title=(project.read("topic.json") or {}).get("question"), metadata_path=rfr / "metadata.json",
-                            captions_path=rfr / "captions.srt", shorts=factory_shorts(rfr / "shorts"))
+                            captions_path=rfr / "captions.srt", shorts=factory_shorts(rfr / "shorts"), scenes_path=scenes)
 
 
 def factory_shorts(folder: Path) -> list[tuple[Path, str]]:

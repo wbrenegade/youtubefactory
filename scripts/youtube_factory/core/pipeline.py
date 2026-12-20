@@ -102,14 +102,15 @@ def _checks(settings: Settings, project: Project, progress: Callable[[str], None
     return summary
 
 
-def _render(settings: Settings, project: Project, progress: Callable[[str], None]) -> dict[str, Any]:
+def _render(settings: Settings, project: Project, progress: Callable[[str], None], **render_kw: Any) -> dict[str, Any]:
+    """render_kw: passed to workflow.render (Edit Scene passes reuse_unchanged_from)."""
     from ..phase3.workflow import render
 
     ensure_metadata(settings, project)
     topic = project.read("topic.json")
     profile = load_profile(settings.root, topic["domain"]) if topic.get("domain") else None
     with apply_theme(settings.root, select_theme(settings.root, topic, profile)):
-        return render(settings, project)
+        return render(settings, project, **render_kw)
 
 
 @dataclass

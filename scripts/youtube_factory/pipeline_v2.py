@@ -36,7 +36,7 @@ def unresolved_placeholders(spec: dict[str, Any]) -> list[str]:
 
 
 def run_pipeline_v2(*, project_root: Path, content_path: Path, workers: int | None = None, reuse_narration_from: Path | None = None,
-                    output_root: Path | None = None, fixture_mode: bool = False) -> PipelineV2Result:
+                    output_root: Path | None = None, fixture_mode: bool = False, reuse_unchanged_from: Path | None = None) -> PipelineV2Result:
     """output_root (Phase 8): where videos/thumbnails/audio/logs are written (default: project_root, i.e. production).
     fixture_mode: allows TEST placeholders for layout validation; production renders refuse unresolved placeholders."""
     try:
@@ -74,6 +74,11 @@ def run_pipeline_v2(*, project_root: Path, content_path: Path, workers: int | No
     print("[1/5] Narration")
     if reuse_narration_from is not None:
         narrations = reuse_narration(manifest_path=reuse_narration_from, video_spec=spec, audio_dir=audio_dir, text_dir=text_dir)
+    elif reuse_unchanged_from is not None:   # Edit Scene: only the scenes whose words changed are voiced again
+        from .narration import narrate_changed_scenes
+
+        narrations = narrate_changed_scenes(video_spec=spec, project_root=project_root, audio_dir=audio_dir, text_dir=text_dir,
+                                            manifest_path=reuse_unchanged_from)
     else:
         narrations = narrate_scenes(video_spec=spec, project_root=project_root, audio_dir=audio_dir, text_dir=text_dir)
     engine = narrations[0].engine

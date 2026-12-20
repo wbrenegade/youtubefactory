@@ -38,6 +38,7 @@ class Platform:
     email_provider: Any = None          # None: built from settings (saas/email.py); tests inject a fake transport
     image_transport: Any = None         # None: real OpenAI image requests (characters); tests inject a fake transport
     cartoon_engine_factory: Callable[[], Any] | None = None   # None: the real Cartoon Studio engine (saas/cartoons.py); tests inject a fake
+    edit_engine_factory: Callable[[], Any] | None = None      # None: the real Edit Scene engine (saas/scene_edit.py); tests inject a fake
     episode_planner: Any = None         # None: the metered model plans series episodes (saas/series.py); tests inject a fake
 
     def __post_init__(self) -> None:
