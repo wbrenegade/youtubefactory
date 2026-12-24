@@ -15,7 +15,7 @@ function useData<T = AnyRecord>(path: string, pollMs = 0) {
 const useYouTubeConnect = () => useConfig()?.flags?.youtube_connect !== false
 
 const DOMAINS: [string, string][] = [['general_education', 'General education'], ['automotive', 'Automotive'], ['technology', 'Technology'], ['science', 'Science'],
-  ['history', 'History'], ['home_repair', 'Home repair'], ['personal_finance', 'Personal finance'], ['gaming', 'Gaming'], ['entertainment', 'Entertainment']]
+  ['history', 'History'], ['home_repair', 'Home repair'], ['personal_finance', 'Personal finance'], ['gaming', 'Gaming'], ['entertainment', 'Entertainment'], ['real_events', 'Real events and true crime']]
 const DOMAIN_LABEL: Record<string, string> = Object.fromEntries(DOMAINS)
 
 // ---------------------------------------------------------------- small shared pieces

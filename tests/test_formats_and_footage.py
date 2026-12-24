@@ -113,6 +113,45 @@ class ListResearchTests(unittest.TestCase):
         self.assertIn("variety.com", prof["source_policy"]["trusted_search_domains"])
 
 
+class RealEventsTests(unittest.TestCase):
+    """2026-12-23: "Top 5 craziest police chases" stopped with no verified facts: wrong profile (science/reference sites), "chases" cut
+    to "chas" so no article about a "chase" counted as relevant, and every "in 1994" claim held as context-specific."""
+
+    def test_real_incidents_use_the_real_events_profile(self) -> None:
+        from scripts.youtube_factory.core.classify import refine_domain
+
+        for t in ("Top 5 craziest police chases", "Top 10 biggest heists", "Top 5 prison escapes", "Worst plane crashes", "How did the bank robbery end?"):
+            self.assertEqual(refine_domain("general_education", t), "real_events", t)
+        self.assertEqual(refine_domain("automotive", "Top 5 craziest car chases"), "real_events")
+        self.assertEqual(refine_domain("history", "Top 5 prison escapes"), "history")   # a picked type is kept
+        for t in ("Best car chase scenes in movies", "Top 5 heist movies", "How do police chases work?", "Why do cats chase lasers?",
+                  "How do I escape a rip current?", "What causes plane crashes?"):
+            self.assertNotEqual(refine_domain("general_education", t), "real_events", t)
+
+    def test_a_chase_article_is_relevant(self) -> None:
+        from scripts.youtube_factory.core.profiles import load_profile
+        from scripts.youtube_factory.phase5.relevance import assess_relevance, topic_concepts
+
+        page = "The police chase was shown live. Officers followed the white Bronco along the freeway until the chase ended. " * 10
+        for pid in ("real_events", "general_education"):
+            a = assess_relevance(page, title="The police chase that stopped America", url="https://www.latimes.com/x",
+                                 idea="Top 5 craziest police chases", profile=load_profile(ROOT, pid), questions=[], tier="B")
+            self.assertTrue(a["usable"], (pid, a["reasons"]))
+        pursuit = assess_relevance(page.replace("chase", "pursuit"), title="Pursuit", url="https://x.org/a", idea="Top 5 craziest police chases",
+                                   profile=load_profile(ROOT, "real_events"), questions=[], tier="B")
+        self.assertTrue(pursuit["usable"], pursuit["reasons"])
+        self.assertNotIn("care", topic_concepts("Why do cars rust?", {})[0]["terms"])
+
+    def test_when_and_where_it_happened_does_not_hold_a_claim(self) -> None:
+        from scripts.youtube_factory.core.profiles import load_profile
+        from scripts.youtube_factory.phase5.pack import specific_context_reasons
+
+        claim = "In 1994, police in California followed O.J. Simpson's white Bronco for about 60 miles."
+        held = lambda pid: specific_context_reasons(claim, claim, "B", "latimes.com", True, [], load_profile(ROOT, pid)["specific_context"])[0]  # noqa: E731
+        self.assertEqual(held("real_events"), [])
+        self.assertTrue(held("general_education"))
+
+
 class WriterFormatTests(unittest.TestCase):
     targets = {"min": 900, "max": 1100, "minutes": [7, 9], "wpm": 130}
 

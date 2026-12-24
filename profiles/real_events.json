@@ -1,0 +1,490 @@
+{
+  "id": "real_events",
+  "label": "Real events and true crime",
+  "description": "Real incidents people remember: police chases, heists, prison escapes, crimes, crashes, rescues, disasters, hoaxes and mysteries.",
+  "channel": "",
+  "default_theme": "clean_documentary",
+  "classifier": {
+    "keywords": {
+      "police chase": 6,
+      "police chases": 6,
+      "car chase": 6,
+      "car chases": 6,
+      "high-speed chase": 6,
+      "police pursuit": 6,
+      "manhunt": 6,
+      "fugitive": 5,
+      "fugitives": 5,
+      "heist": 6,
+      "heists": 6,
+      "bank robbery": 6,
+      "bank robberies": 6,
+      "bank robbers": 6,
+      "prison escape": 6,
+      "prison escapes": 6,
+      "prison break": 5,
+      "prison breaks": 6,
+      "true crime": 6,
+      "serial killer": 6,
+      "serial killers": 6,
+      "cold case": 6,
+      "cold cases": 6,
+      "kidnapping": 5,
+      "kidnappings": 5,
+      "plane crash": 5,
+      "plane crashes": 5,
+      "shipwreck": 4,
+      "shipwrecks": 4,
+      "survival stories": 5,
+      "unsolved mysteries": 6,
+      "con artist": 5,
+      "con artists": 5,
+      "hoax": 4,
+      "hoaxes": 4
+    },
+    "patterns": []
+  },
+  "source_policy": {
+    "tiers": {
+      "A": {
+        "description": "law enforcement, courts, accident investigators, government archives and public broadcasters",
+        "domain_suffixes": [
+          ".gov",
+          ".edu"
+        ],
+        "domains": [
+          "fbi.gov",
+          "justice.gov",
+          "ntsb.gov",
+          "archives.gov",
+          "loc.gov",
+          "nationalarchives.gov.uk",
+          "gov.uk",
+          "interpol.int",
+          "pbs.org"
+        ]
+      },
+      "B": {
+        "description": "established news organisations, local broadcasters that covered the event, and reference works",
+        "domains": [
+          "apnews.com",
+          "reuters.com",
+          "bbc.com",
+          "bbc.co.uk",
+          "npr.org",
+          "nytimes.com",
+          "washingtonpost.com",
+          "latimes.com",
+          "theguardian.com",
+          "usatoday.com",
+          "cnn.com",
+          "nbcnews.com",
+          "cbsnews.com",
+          "abcnews.go.com",
+          "abc7.com",
+          "ktla.com",
+          "nbclosangeles.com",
+          "foxla.com",
+          "chicagotribune.com",
+          "sfchronicle.com",
+          "miamiherald.com",
+          "dallasnews.com",
+          "time.com",
+          "theatlantic.com",
+          "newyorker.com",
+          "smithsonianmag.com",
+          "britannica.com",
+          "history.com",
+          "nationalgeographic.com",
+          "independent.co.uk",
+          "telegraph.co.uk",
+          "cbc.ca",
+          "abc.net.au",
+          "guinnessworldrecords.com",
+          "motortrend.com",
+          "caranddriver.com"
+        ]
+      },
+      "C": {
+        "description": "magazines and secondary press",
+        "domains": [
+          "people.com",
+          "rollingstone.com",
+          "vanityfair.com",
+          "esquire.com",
+          "gq.com",
+          "mentalfloss.com",
+          "businessinsider.com",
+          "insider.com",
+          "newsweek.com",
+          "foxnews.com",
+          "nypost.com",
+          "today.com",
+          "biography.com",
+          "atlasobscura.com",
+          "allthatsinteresting.com",
+          "jalopnik.com",
+          "thedrive.com",
+          "sky.com",
+          "news.sky.com",
+          "vice.com",
+          "slate.com",
+          "vox.com"
+        ]
+      },
+      "D": {
+        "description": "discovery only",
+        "domains": [
+          "reddit.com",
+          "quora.com",
+          "youtube.com",
+          "youtu.be",
+          "facebook.com",
+          "tiktok.com",
+          "x.com",
+          "twitter.com",
+          "medium.com",
+          "blogspot.com",
+          "wordpress.com",
+          "wikipedia.org",
+          "wikihow.com",
+          "amazon.com"
+        ],
+        "url_patterns": [
+          "/forums?/",
+          "/threads?/",
+          "/community/",
+          "/discussion",
+          "//forums?\\.",
+          "//community\\."
+        ],
+        "unlisted_url_patterns": [
+          "/blog/",
+          "/answers/",
+          "/questions?/",
+          "blog\\."
+        ]
+      }
+    },
+    "trusted_search_domains": [
+      "fbi.gov",
+      "justice.gov",
+      "pbs.org",
+      "apnews.com",
+      "reuters.com",
+      "bbc.com",
+      "bbc.co.uk",
+      "npr.org",
+      "nytimes.com",
+      "washingtonpost.com",
+      "latimes.com",
+      "theguardian.com",
+      "usatoday.com",
+      "cnn.com",
+      "nbcnews.com",
+      "cbsnews.com",
+      "abcnews.go.com",
+      "abc7.com",
+      "ktla.com",
+      "nbclosangeles.com",
+      "foxla.com",
+      "chicagotribune.com",
+      "sfchronicle.com",
+      "miamiherald.com",
+      "dallasnews.com",
+      "time.com",
+      "theatlantic.com",
+      "newyorker.com",
+      "smithsonianmag.com",
+      "britannica.com",
+      "history.com",
+      "nationalgeographic.com",
+      "independent.co.uk",
+      "telegraph.co.uk",
+      "cbc.ca",
+      "abc.net.au",
+      "guinnessworldrecords.com",
+      "motortrend.com"
+    ]
+  },
+  "preferred_source_types": [
+    "established news organisations",
+    "local newspapers and broadcasters that covered the event",
+    "official police, court and investigation records"
+  ],
+  "disallowed_source_types": [
+    "gossip blogs presented as fact",
+    "forums",
+    "Reddit",
+    "social posts",
+    "content farms"
+  ],
+  "claim_strictness": {
+    "min_quote_words": 7,
+    "min_support_overlap": 0.5,
+    "max_added_terms": 2,
+    "max_added_share": 0.2,
+    "numbers_must_be_quoted": true
+  },
+  "safety": {
+    "safety_section_required": false,
+    "notes": "",
+    "consequence_terms": {}
+  },
+  "specific_context": {
+    "label": "context-specific",
+    "vehicle_rules": false,
+    "numeric_values_specific": false,
+    "claim_patterns": [
+      "\\bin (some|certain) (countries|states|regions|cases)\\b",
+      "\\bas of (19|20)\\d\\d\\b"
+    ],
+    "source_hosts": [],
+    "note": "A real event happens in one year and one place: 'in 1994' or 'in California' says when and where it happened, it does not restrict the claim (same as history). Study and population checks still apply.",
+    "generic_scope_off": [
+      "year-specific",
+      "country-specific"
+    ]
+  },
+  "script": {
+    "persona": "the lead writer for a documentary channel about real incidents: chases, heists, escapes, crimes, crashes and rescues",
+    "reviewer": "skeptical senior news editor",
+    "tone": "gripping, factual, respectful",
+    "writer_rules": "Tell what happened in order: who, when, where, how it ended. Someone who was not convicted is a suspect or was accused; say so. Do not glorify crime or give how-to detail, and treat victims with respect. Never invent quotes, thoughts or dialogue.",
+    "required_section_kinds": [
+      "hook",
+      "ending"
+    ],
+    "min_explanation_sections": 2,
+    "extra_review_categories": [
+      "accusation presented as proven guilt",
+      "crime glorified or victims mocked"
+    ]
+  },
+  "visuals": {
+    "preferred_types": [
+      "fullscreen_headline",
+      "timeline",
+      "map_callout",
+      "sequence",
+      "comparison",
+      "quote_card"
+    ],
+    "avoid_types": []
+  },
+  "prohibited_generalizations": [
+    "an accusation or arrest presented as proven guilt",
+    "a theory about an unsolved case presented as fact",
+    "an invented or paraphrased quote presented as exact"
+  ],
+  "question_importance": {
+    "not_conclude": "important",
+    "what_is_it": "important",
+    "why_it_happens": "optional"
+  },
+  "questions": [],
+  "disclaimer": {
+    "needed": false,
+    "text": ""
+  },
+  "branding": {
+    "channel_name": "REAL EVENTS (test branding)",
+    "brand_label": "REAL EVENTS",
+    "visual_theme": "clean_documentary",
+    "thumbnail_style": "subject_headline",
+    "default_metadata_style": "generic_educational",
+    "production_ready": false,
+    "note": "Automotive: the real channel. Others: neutral TEST branding proving the layer varies by profile; not final channel names."
+  },
+  "metadata": {
+    "category_id": "24",
+    "tags": "from_idea_and_narration",
+    "max_tags": 12,
+    "chapters": true,
+    "list_sources": true,
+    "disclosures": {
+      "synthetic_narration": "Narrated with a synthetic (text-to-speech) voice.",
+      "contains_synthetic_media": false
+    },
+    "title_patterns": [
+      "{idea}",
+      "{idea_short}: What Really Happened",
+      "{idea_short}: The True Stories"
+    ]
+  },
+  "publishing": {
+    "production_ready": false,
+    "youtube_channel_id": "",
+    "youtube_channel_title": "",
+    "youtube_category_id": "24",
+    "youtube_credentials_profile": "",
+    "publish_default_privacy": "private",
+    "contains_synthetic_media": false,
+    "notify_subscribers": true,
+    "note": "No production channel yet: videos can be made and reviewed, publishing is blocked."
+  },
+  "fact_terms": {
+    "match": "word",
+    "terms": [
+      "arrested",
+      "convicted",
+      "sentenced",
+      "charged",
+      "killed",
+      "injured",
+      "escaped",
+      "stolen",
+      "robbed",
+      "pursuit",
+      "chase",
+      "officers",
+      "suspect",
+      "police",
+      "fbi",
+      "crashed",
+      "rescued",
+      "survivors",
+      "jury",
+      "trial",
+      "prison"
+    ],
+    "patterns": [
+      "\\b(?:19|20)\\d\\d\\b",
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:mph|km/h|miles|kilometers|million|billion)\\b"
+    ]
+  },
+  "narration": {
+    "voice": "am_michael",
+    "speed": 1.0,
+    "sentence_pause": 0.32,
+    "section_pause": 0.3,
+    "lead_in": 0.3,
+    "first_lead_in": 0.55,
+    "tail": 0.55,
+    "last_tail": 1.1,
+    "normalization": {
+      "integrated_lufs": -16,
+      "true_peak_db": -1.5,
+      "loudness_range": 11
+    },
+    "note": "Real events default: the documentary narrator."
+  },
+  "relevance": {
+    "note": "Vocabulary for source relevance. Idea words activate the groups that contain them.",
+    "concept_groups": [
+      [
+        "chase",
+        "chases",
+        "chased",
+        "chasing",
+        "pursuit",
+        "pursuits",
+        "pursued",
+        "manhunt"
+      ],
+      [
+        "police",
+        "officers",
+        "cops",
+        "patrol",
+        "sheriff",
+        "troopers",
+        "highway patrol",
+        "lapd"
+      ],
+      [
+        "heist",
+        "heists",
+        "robbery",
+        "robberies",
+        "robbed",
+        "robbers",
+        "theft",
+        "thieves",
+        "stolen"
+      ],
+      [
+        "escape",
+        "escapes",
+        "escaped",
+        "escapee",
+        "breakout",
+        "fugitive",
+        "fugitives",
+        "jailbreak"
+      ],
+      [
+        "prison",
+        "jail",
+        "penitentiary",
+        "inmate",
+        "inmates"
+      ],
+      [
+        "crime",
+        "crimes",
+        "criminal",
+        "criminals",
+        "murder",
+        "murders",
+        "killer",
+        "killers",
+        "killing"
+      ],
+      [
+        "kidnapping",
+        "kidnappings",
+        "kidnapped",
+        "abduction",
+        "abducted",
+        "ransom"
+      ],
+      [
+        "crash",
+        "crashes",
+        "crashed",
+        "wreck",
+        "collision",
+        "accident"
+      ],
+      [
+        "plane",
+        "airplane",
+        "aircraft",
+        "flight",
+        "airliner"
+      ],
+      [
+        "rescue",
+        "rescues",
+        "rescued",
+        "survival",
+        "survived",
+        "survivors"
+      ],
+      [
+        "disaster",
+        "disasters",
+        "catastrophe",
+        "tragedy"
+      ],
+      [
+        "mystery",
+        "mysteries",
+        "unsolved",
+        "cold case",
+        "disappearance",
+        "disappeared",
+        "vanished"
+      ],
+      [
+        "hoax",
+        "hoaxes",
+        "con artist",
+        "scam",
+        "fraud",
+        "impostor"
+      ]
+    ]
+  }
+}

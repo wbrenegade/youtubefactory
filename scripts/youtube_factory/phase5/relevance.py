@@ -79,12 +79,23 @@ def _term_re(term: str) -> re.Pattern[str]:
     return re.compile(r"(?<![a-z0-9])(?:" + "|".join(alts) + r")(?:s|es|ed|ing|er|ers)?(?![a-z0-9])", re.I)
 
 
+def _silent_e(idea: str) -> dict[str, str]:
+    """{normalized term: the word with its silent e}: "chases" is cut to "chas", which never matched "chase" (2026-12-23: every
+    police-chase article was skipped). Only for words cut at -es/-ed/-ing, so "cars" still never matches "care"."""
+    out = {}
+    for w in re.findall(r"[a-z]{5,}", idea.lower()):
+        n = _norm(w)
+        if w in (n + "es", n + "ed", n + "ing"):   # "crashe" is no word and never matches
+            out[n] = n + "e"
+    return out
+
+
 def topic_concepts(idea: str, profile: dict[str, Any]) -> list[dict[str, Any]]:
     """One concept per idea term: the term plus every profile concept group that contains it."""
     groups = [list(map(str.lower, g)) for g in (profile.get("relevance") or {}).get("concept_groups", [])]
-    out = []
+    out, silent_e = [], _silent_e(idea)
     for term in idea_terms(idea):
-        variants = {term}
+        variants = {term} | ({silent_e[term]} if term in silent_e else set())
         for g in groups:
             if any(_norm(x) == term or x == term for x in g):
                 variants |= set(g)

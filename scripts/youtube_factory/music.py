@@ -45,7 +45,7 @@ SPEC: dict[str, dict[str, Any]] = {
 # "auto": the bed a video type gets, then a topic profile's own leaning for explainers
 FORMAT_MOOD = {"explainer": "documentary", "list": "upbeat", "news": "tense", "story": "mystery", "commentary": "none"}
 DOMAIN_MOOD = {"personal_finance": "calm", "science": "inspiring", "technology": "inspiring", "history": "documentary",
-               "entertainment": "upbeat", "gaming": "upbeat", "home_repair": "calm", "automotive": "documentary", "cars": "upbeat"}
+               "entertainment": "upbeat", "gaming": "upbeat", "home_repair": "calm", "automotive": "documentary", "cars": "upbeat", "real_events": "tense"}
 
 
 def pick_mood(fmt: str | None, domain: str | None = None) -> str:

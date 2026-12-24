@@ -127,11 +127,31 @@ ENT_TOPIC_RE = re.compile(
     r"oprah|ellen|fallon|kimmel|graham norton|letterman|conan|hot ones|kardashians?|taylor swift|beyonc[eé])\b", re.I)
 
 
+# 2026-12-23: "Top 5 craziest police chases" left on the default was researched with science/reference sites and stopped with no
+# verified facts. Real incidents go to the "real_events" profile (news archives, police and court records). Film and game
+# questions keep their own profiles, and "how/why does it work" questions stay explainers.
+EVENT_TOPIC_RE = re.compile(
+    r"\b((police|cop|car|high[- ]speed|freeway|highway) (chases?|pursuits?)|manhunts?|fugitives?|heists?|(bank|train|jewel\w*|art|armou?red \w+) (robber\w*|thefts?|thieves)|"
+    r"robberies|(prison|jail|alcatraz) (escapes?|breaks?|breakouts?)|escaped? (from )?(prison|jail|alcatraz)|true crime|serial killers?|murders?|murder (cases?|mysteries)|"
+    r"cold cases?|unsolved (\w+ )?(cases?|mysteries|crimes?|disappearances?)|kidnappings?|disappearances|(plane|train|airline) (crash(es)?|hijackings?)|hijackings?|"
+    r"shipwrecks?|survival stories|rescue (missions?|stories)|hostage (situations?|crisis|crises)|con artists?|hoaxes|mobsters?|mafia|"
+    r"(craziest|wildest|dumbest|famous|notorious|infamous|worst|biggest) (\w+ )?(criminals?|crimes?|arrests?|scams?|disasters?))\b", re.I)
+NOT_EVENT_RE = re.compile(r"^\s*(how (do|does|can|to)|why (do|does|are|is)|what (is|are|causes?))\b|\b(movies?|films?|scenes?|tv|shows?|series|songs?|games?|books?|novels?)\b", re.I)
+
+
+def is_event_topic(idea: str) -> bool:
+    """A topic about real incidents (chases, heists, escapes, crimes, crashes, rescues)."""
+    t = idea.replace("’", "'")
+    return bool(EVENT_TOPIC_RE.search(t)) and not NOT_EVENT_RE.search(t)
+
+
 def refine_domain(domain: str, idea: str) -> str:
     """The profile a video is actually made with. "automotive" stays only for repair topics; other car topics use "cars".
     A clearly car-related topic left on the "general_education" default is treated as if Automotive had been picked."""
     if domain == FALLBACK and GAME_TOPIC_RE.search(idea.replace("’", "'")):   # 2026-11-28: "Make a GTA6 gameplay video" left on the default
         return "gaming"
+    if domain in (FALLBACK, "automotive") and is_event_topic(idea):   # "Craziest car chases" is news history, not a car question
+        return "real_events"
     if domain == FALLBACK and ENT_TOPIC_RE.search(idea.replace("’", "'")):
         return "entertainment"
     if domain == FALLBACK and CAR_TOPIC_RE.search(idea.replace("’", "'")):
