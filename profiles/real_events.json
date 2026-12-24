@@ -227,8 +227,19 @@
   },
   "safety": {
     "safety_section_required": false,
-    "notes": "",
-    "consequence_terms": {}
+    "notes": "consequence_evidence: other words in the evidence that report the same harm ('caught fire' supports 'burning', 'died' supports 'killed'); they never flag a script by themselves. 'Shocked the nation' and 'sparked a debate' are not hazards. (2026-12-24)",
+    "consequence_terms": {
+      "shock": "electric shocks?|electrocut(?:e|ed|ion|ing)",
+      "spark": "sparks? (?:flew|flying|fly)"
+    },
+    "consequence_evidence": {
+      "burn": "fires?|ablaze|flames?",
+      "fire": "burned|burning|burnt|ablaze|flames?",
+      "kill": "died|dies|dead|deadly|deaths?|fatal(?:ly|ity|ities)?|murder(?:s|ed)?",
+      "injur": "wounded|wounds?|hurt",
+      "damag": "destroy(?:s|ed|ing)?|wreck(?:ed|age)",
+      "explo": "blew up|blown up|bomb(?:s|ed|ing|ings)?"
+    }
   },
   "specific_context": {
     "label": "context-specific",
@@ -334,18 +345,10 @@
       "escaped",
       "stolen",
       "robbed",
-      "pursuit",
-      "chase",
-      "officers",
-      "suspect",
-      "police",
-      "fbi",
       "crashed",
       "rescued",
       "survivors",
-      "jury",
-      "trial",
-      "prison"
+      "jury"
     ],
     "patterns": [
       "\\b(?:19|20)\\d\\d\\b",

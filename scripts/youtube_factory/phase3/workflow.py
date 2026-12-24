@@ -366,15 +366,18 @@ def narration_text(project: Project) -> str:
 
 
 FLAG_SENTENCE_RE = re.compile(r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*$""")   # the quoted sentence a check flag ends with
+FLAG_CONCEPTS_RE = re.compile(r"\[(?:'[^']*'(?:, )?)+\]")   # ['burn'] in an on-screen safety flag
 FLAG_NUMBER_RE = re.compile(r"'(\d+(?:\.\d+)?) [^']+'")
 REPAIR_CORRECTION = ("rewrite this sentence so every fact and every number is stated exactly as in the verified evidence it cites, "
                      "or remove it if the evidence does not support it")
 
 
-def blocking_findings(flags: list[Any], revised: dict[str, Any], kinds: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+def blocking_findings(flags: list[Any], revised: dict[str, Any], kinds: tuple[str, ...] = (), domain: str | None = None, root: Path | None = None) -> list[dict[str, Any]]:
     """Revision findings (multipass pass-4 format) for the sentences that blocking check flags point at. A flag that names no sentence
     of the draft (layout, citation ids...) is left for the checks; numbers in on-screen cards follow the narration."""
     import ast
+
+    from .checks import consequences, lexicon_for
 
     sentences = [(sec["id"], st["text"]) for sec in revised.get("sections", []) for st in sec.get("sentences", [])]
     found: dict[str, list[str]] = {}
@@ -395,6 +398,13 @@ def blocking_findings(flags: list[Any], revised: dict[str, Any], kinds: tuple[st
             sec = str(f.where).split("/")[0]
             if n:
                 hits = [t for sid, t in sentences if sid == sec and re.search(rf"(?<![\d.]){re.escape(n.group(1))}(?![\d])", t)]
+        if not hits and f.kind == "onscreen_safety_rationale":
+            # 2026-12-24 (job "Top 5 craziest police chases"): this flag quotes the card, not a sentence, so neither the repair nor the
+            # cut could act on it and the video stopped. The cards are built from the narration: take the sentences with that word.
+            m = FLAG_CONCEPTS_RE.search(f.message)
+            concepts = set(ast.literal_eval(m.group(0))) if m else set()
+            sec = str(f.where).split("/")[0]
+            hits = [t for sid, t in sentences if sid == sec and concepts & set(consequences(t, lexicon_for(domain, root)))]
         for t in hits:
             found.setdefault(t, [])
             if f.message not in found[t]:
@@ -416,7 +426,8 @@ def repair_blocking_flags(settings: Settings, project: Project, *, allow_paid: b
     plan, revised = project.read("multipass/plan.json"), project.read("multipass/revised.json")
     if not plan or not revised:
         return {"findings": 0, "cost_usd": 0.0, "reason": "no multipass draft to revise"}
-    findings = blocking_findings(project.flags(), revised)
+    findings = blocking_findings(project.flags(), revised, domain=(project.read("topic.json") or {}).get("domain"),
+                                 root=settings.root)
     if not findings:
         return {"findings": 0, "cost_usd": 0.0, "reason": "no blocking flag points at a sentence"}
     topic_data = project.read("topic.json")
@@ -472,7 +483,7 @@ def drop_blocking_sentences(settings: Settings, project: Project, *, progress: A
     plan, revised, topic_data = project.read("multipass/plan.json"), project.read("multipass/revised.json"), project.read("topic.json") or {}
     if not plan or not revised or not topic_data.get("domain"):
         return {"dropped": 0, "reason": "no generic multipass draft"}
-    findings = blocking_findings(project.flags(), revised, kinds)
+    findings = blocking_findings(project.flags(), revised, kinds, domain=topic_data["domain"], root=settings.root)
     bad = {f["sentence"].strip() for f in findings}
     if not bad:
         return {"dropped": 0, "reason": "no blocking flag points at a sentence"}

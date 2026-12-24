@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +45,7 @@ class Lexicon:
     match: str  # "substring" (automotive, the original behavior) | "word"
     patterns: tuple[re.Pattern[str], ...]
     consequence: dict[str, re.Pattern[str]]
+    same_harm: dict[str, re.Pattern[str]] = field(default_factory=dict)
 
     def fact_hits(self, text: str) -> list[str]:
         lower = text.lower()
@@ -53,6 +54,10 @@ class Lexicon:
         else:
             hits = [t for t in self.terms if re.search(r"(?<![\w-])" + re.escape(t) + r"(?![\w-])", lower)]
         return hits + [m.group(0) for rx in self.patterns for m in [rx.search(lower)] if m]
+
+    def supported(self, evidence: str) -> set[str]:
+        """Consequences the evidence reports, also in other words for the same harm (profile safety.consequence_evidence)."""
+        return set(self.consequences(evidence)) | {c for c, rx in self.same_harm.items() if rx.search(evidence)}
 
     def consequences(self, text: str) -> list[str]:
         text = QUOTED_TITLE.sub(" ", text)
@@ -74,7 +79,9 @@ def lexicon_for(profile_id: str | None, root: Path | None = None) -> Lexicon:
         _LEXICONS[key] = Lexicon(
             profile=pid, terms=tuple(str(t).lower() for t in ft.get("terms", [])), match=ft.get("match", "word"),
             patterns=tuple(re.compile(x, re.I) for x in ft.get("patterns", [])),
-            consequence={c: re.compile(r"(?<![\w-])(?:" + rx + r")(?![\w-])", re.I) for c, rx in cons.items()})
+            consequence={c: re.compile(r"(?<![\w-])(?:" + rx + r")(?![\w-])", re.I) for c, rx in cons.items()},
+            same_harm={c: re.compile(r"(?<![\w-])(?:" + rx + r")(?![\w-])", re.I)
+                       for c, rx in (prof.get("safety") or {}).get("consequence_evidence", {}).items()})
     return _LEXICONS[key]
 
 
@@ -375,7 +382,7 @@ def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automo
                 if not ids:
                     add("block", "unsupported_safety", ref, f"safety statement without evidence: {text[:80]!r}")
                 elif RATIONALE_CUE.search(text) or consequences(text, lexicon):
-                    missing = [c for c in consequences(text, lexicon) if c not in consequences(ev, lexicon)]
+                    missing = [c for c in consequences(text, lexicon) if c not in lexicon.supported(ev)]
                     if missing:
                         add("block", "unsupported_safety_rationale", ref, f"safety reason {missing} is not in the cited evidence: {text[:80]!r}")
             tagged = s.get("procedure", "none")
@@ -416,7 +423,7 @@ def sentence_checks(script: dict[str, Any], pack: EvidencePack, add: Any, automo
             add("block", "onscreen_number", where, f"on-screen text shows '{num[0]} {num[1]}' not found in the scene's cited evidence")
         if vis.get("type") == "image_placeholder":
             add("block", "placeholder_visual", where, "image/footage placeholder must be replaced with a licensed asset or a diagram before rendering")
-        missing = [c for c in consequences(screen, lexicon) if c not in consequences(ev, lexicon)]
+        missing = [c for c in consequences(screen, lexicon) if c not in lexicon.supported(ev)]
         if missing:
             add("block", "onscreen_safety_rationale", where, f"on-screen text adds a safety reason {missing} that the cited evidence does not support: {screen[:120]!r}")
 

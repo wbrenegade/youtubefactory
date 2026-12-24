@@ -152,6 +152,31 @@ class RealEventsTests(unittest.TestCase):
         self.assertTrue(held("general_education"))
 
 
+    def test_a_burning_car_is_supported_by_caught_fire(self) -> None:
+        from scripts.youtube_factory.phase3.checks import consequences, lexicon_for
+
+        lex = lexicon_for("real_events")
+        self.assertEqual(consequences("turned a police SUV into a burning escape scene", lex), ["burn"])
+        self.assertIn("burn", lex.supported("their police SUV, which caught on fire"))
+        self.assertIn("kill", lex.supported("Two suspects died in the crash"))
+        self.assertNotIn("burn", lex.supported("Two suspects died in the crash"))
+        self.assertEqual(consequences("The chase shocked the nation and sparked a deadly debate", lex), [])
+        self.assertNotIn("burn", lexicon_for("automotive").supported("it caught on fire"))   # other profiles unchanged
+
+    def test_an_onscreen_word_flag_finds_its_sentence(self) -> None:
+        """The flag quotes the card, so neither the repair nor the cut could act and the video stopped."""
+        from types import SimpleNamespace
+
+        from scripts.youtube_factory.phase3.workflow import blocking_findings
+
+        flag = SimpleNamespace(severity="block", kind="onscreen_safety_rationale", where="s5/scene5",
+                               message="on-screen text adds a safety reason ['burn'] that the cited evidence does not support: '#3 The Chase | Four officers'")
+        draft = {"sections": [{"id": "s4", "sentences": [{"text": "He was burned elsewhere."}]},
+                              {"id": "s5", "sentences": [{"text": "Four officers were hurt."}, {"text": "Two men were burned in the crash."}]}]}
+        found = blocking_findings([flag], draft, domain="real_events")
+        self.assertEqual([f["sentence"] for f in found], ["Two men were burned in the crash."])
+
+
 class WriterFormatTests(unittest.TestCase):
     targets = {"min": 900, "max": 1100, "minutes": [7, 9], "wpm": 130}
 
