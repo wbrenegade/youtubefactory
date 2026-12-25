@@ -759,6 +759,10 @@ def render(settings: Settings, project: Project, *, workers: int | None = None, 
     meta = project.read("metadata.json") or {}
     content = render_content_for(settings, project, board, video_id=project.video_id)  # Phase 8.4: same builder as the layout preflight
     media_report = content.get("media_report")
+    if media_report is not None and not media_report.get("attached") and (project.dir / "visuals" / "selection_report.json").exists():
+        why = media_report.get("skipped") or ["no scene had a usable selected asset"]
+        raise PipelineError("visual media is selected but NOTHING attached; a text-only video would render.\n  " + "\n  ".join(why[:10])
+                            + "\n  fix: factory.py check <slug>, then gather-assets <slug> --offline, approve, visual-review --approve, approve-visuals")
     if media_report and (media_report.get("qc") or {}).get("errors"):  # Phase 10: rights/provenance problems never reach a video
         raise PipelineError("Visual media QC failed (rights/provenance):\n  " + "\n  ".join(media_report["qc"]["errors"][:25]))
     if media_report:

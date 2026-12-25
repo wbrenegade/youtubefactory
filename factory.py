@@ -449,9 +449,17 @@ def cmd_gather_assets(settings, args) -> int:
     plan = load_plan(project)
     print(f"gather-assets: images={images} videos={videos} local={local} web={args.web} pixabay={getattr(args, "pixabay", False) or args.web} ai={'yes, budget $%.2f' % args.budget if args.allow_ai else 'no'}"
           + ("" if plan else " (no visual plan yet: building it)"))
+    from scripts.youtube_factory.visuals.vision_check import VisionChecker
+
+    verify = VisionChecker(settings, project, offline=bool(getattr(args, "offline", False)),
+                           topic=str((project.read("topic.json") or {}).get("question") or ""))
     r = gather(settings, project, images=images, videos=videos, web=args.web, local=local, allow_ai=args.allow_ai, budget=float(args.budget or 0.0),
-               offline=bool(getattr(args, "offline", False)), pixabay=bool(getattr(args, "pixabay", False)), cache_only=bool(getattr(args, "cache_only", False)))
+               offline=bool(getattr(args, "offline", False)), pixabay=bool(getattr(args, "pixabay", False)), cache_only=bool(getattr(args, "cache_only", False)),
+               verify=verify)
     print(status_text(project, r["qc"], r["manifest"], r["providers"]))
+    vs = verify.summary()
+    print(f"vision check: {vs['checked']} verdict(s) known, {vs['rejected']} rejected, {vs['calls_this_run']} call(s) this run, ${vs['usd_this_run']:.4f}"
+          + (f" - {vs['disabled']}" if vs["disabled"] else ""))
     return 0
 
 
@@ -848,7 +856,7 @@ def cmd_render(settings, args) -> int:
     project = _project(settings, args.slug)
     topic = project.read("topic.json")
     theme = select_theme(settings.root, topic, load_profile(settings.root, topic["domain"]) if topic.get("domain") else None)  # legacy -> automotive_dark (unchanged)
-    with apply_theme(settings.root, theme):
+    with apply_theme(settings.root, theme, topic.get("design")):
         report = render(settings, project, workers=args.workers)
     print(json.dumps({k: report[k] for k in ("video", "thumbnail", "duration_seconds", "narration_engine", "qc_passed", "chapters")}, indent=2))
     print("Not uploaded. Publishing is manual.")

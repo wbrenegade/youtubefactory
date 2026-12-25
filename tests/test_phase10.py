@@ -450,7 +450,7 @@ class AttachAndQCTests(unittest.TestCase):
         self.approve_all()
         from scripts.youtube_factory.visuals.ai_plan import approve_package
 
-        approve_package(self.s, self.p, "Tyler")  # Phase 10.4: final visual-package approval gates attachment
+        approve_package(self.s, self.p, "Tyler")
         c = self.content()
         rep = attach_media(self.root, self.p, c)
         self.assertTrue(rep["attached"])
@@ -458,11 +458,14 @@ class AttachAndQCTests(unittest.TestCase):
         sb = json.loads(self.p.path("storyboard.json").read_text(encoding="utf-8"))
         sb["scenes"][0]["narration"] += " Changed."
         self.p.path("storyboard.json").write_text(json.dumps(sb), encoding="utf-8")
-        c2 = self.content()
-        rep2 = attach_media(self.root, self.p, c2)
-        self.assertEqual(rep2["attached"], [])
-        self.assertIn("stale", rep2["skipped"][0])
-
+        with mock.patch.dict(os.environ, {"YTF_YOUTUBE_CLIPS": "1"}):  # clips re-link by scene id
+            rep2 = attach_media(self.root, self.p, self.content())
+        self.assertTrue(rep2["attached"])
+        self.assertIn("scene list unchanged", rep2["skipped"][0])
+        with mock.patch.dict(os.environ, {"YTF_YOUTUBE_CLIPS": "0"}):  # stock and clips off: strict again
+            rep3 = attach_media(self.root, self.p, self.content())
+        self.assertEqual(rep3["attached"], [])
+        self.assertIn("stale", rep3["skipped"][0])
     def test_scene_id_reattach_only_with_youtube_clips_enabled(self):
         from unittest import mock
 

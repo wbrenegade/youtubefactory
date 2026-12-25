@@ -29,6 +29,10 @@ def attach_media(root: Path, project: Any, content: dict[str, Any]) -> dict[str,
             same_scenes = [s["id"] for s in json.loads(sb.read_text(encoding="utf-8"))["scenes"]] == [s["scene_id"] for s in selection["scenes"]]
         except Exception:  # noqa: BLE001
             same_scenes = False
+        try:  # same scenes in the same order: the picks are still keyed to the right scene, so re-link them
+            same_scenes = [s["id"] for s in json.loads(sb.read_text(encoding="utf-8"))["scenes"]] == [s["scene_id"] for s in selection["scenes"]]
+        except Exception:  # noqa: BLE001
+            same_scenes = False
         if not same_scenes:
             report["skipped"].append("visual selection is stale AND the scene list changed; rendering without media. Re-run visual-plan + gather-assets.")
             return report
