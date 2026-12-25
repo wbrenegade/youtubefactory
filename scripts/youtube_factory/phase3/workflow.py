@@ -746,6 +746,14 @@ def _make_shorts(project: Project, video: Path, manifest: dict[str, Any], board:
         return []
 
 
+def _no_media_at_all(media_report: dict[str, Any] | None, content: dict[str, Any]) -> bool:
+    """True when neither the factory's picks nor the customer's own clips or pictures are in the video. A customer who took the
+    pictures off themselves (Edit Scene) still has them listed as attached, so their choice is not an error."""
+    if media_report is None or media_report.get("attached") or (media_report.get("user_clips") or {}).get("attached"):
+        return False
+    return not any(sc.get("media") for sc in content.get("scenes", []))
+
+
 def render(settings: Settings, project: Project, *, workers: int | None = None, retries: int = 1, progress: Any = print,
            reuse_unchanged_from: Path | None = None) -> dict[str, Any]:
     """reuse_unchanged_from (2026-12-19, Edit Scene): a copy of the previous render's manifest; scenes whose words did not change
@@ -759,7 +767,7 @@ def render(settings: Settings, project: Project, *, workers: int | None = None, 
     meta = project.read("metadata.json") or {}
     content = render_content_for(settings, project, board, video_id=project.video_id)  # Phase 8.4: same builder as the layout preflight
     media_report = content.get("media_report")
-    if media_report is not None and not media_report.get("attached") and (project.dir / "visuals" / "selection_report.json").exists():
+    if (project.dir / "visuals" / "selection_report.json").exists() and _no_media_at_all(media_report, content):
         why = media_report.get("skipped") or ["no scene had a usable selected asset"]
         raise PipelineError("visual media is selected but NOTHING attached; a text-only video would render.\n  " + "\n  ".join(why[:10])
                             + "\n  fix: factory.py check <slug>, then gather-assets <slug> --offline, approve, visual-review --approve, approve-visuals")

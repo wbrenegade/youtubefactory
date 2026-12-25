@@ -111,6 +111,40 @@ class AttachTests(unittest.TestCase):
         self.assertFalse(self.p.path(CLIPS_FILE).exists())
 
 
+class NothingAttachedTests(unittest.TestCase):
+    """render() refuses a video whose selected media all failed to attach, but the customer's own clips and pictures count as media."""
+
+    def run_render(self, report: dict | None, scenes: list[dict]) -> str:
+        from scripts.youtube_factory.phase3 import workflow as W
+        from scripts.youtube_factory.phase3.project import Project
+
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        p = Project(tmp, "nothing_attached")
+        (p.dir / "visuals").mkdir(parents=True)
+        (p.dir / "visuals" / "selection_report.json").write_text("{}", encoding="utf-8")
+        p.write("topic.json", {"question": "q"})
+        p.write("storyboard.json", {"scenes": []})
+        with mock.patch.object(Project, "check_render_allowed", return_value={"reviewer": "test", "approved_at": "2026-12-25"}), \
+                mock.patch.object(W, "render_content_for", return_value={"scenes": scenes, "media_report": report}), \
+                mock.patch("scripts.youtube_factory.pipeline_v2.run_pipeline_v2", side_effect=RuntimeError("reached the renderer")):
+            try:
+                W.render(mock.MagicMock(root=tmp), p, progress=lambda m: None)
+            except Exception as exc:  # noqa: BLE001
+                return str(exc)
+        return ""
+
+    def test_only_a_video_with_no_media_at_all_is_stopped(self) -> None:
+        empty = {"attached": [], "skipped": ["scene_001: not approved"], "qc": None}
+        self.assertIn("NOTHING attached", self.run_render(empty, [{"id": "scene_001"}]))
+        for name, report, scenes in (
+                ("customer clips", {**empty, "user_clips": {"attached": ["scene_001"]}}, [{"id": "scene_001", "media": {"kind": "video"}}]),
+                ("own picture from Edit Scene", empty, [{"id": "scene_001", "media": {"kind": "image"}}]),
+                ("customer took the pictures off", {**empty, "attached": ["scene_001"]}, [{"id": "scene_001"}])):
+            with self.subTest(name):
+                self.assertIn("reached the renderer", self.run_render(report, scenes))
+
+
 class ClipApiTests(unittest.TestCase):
     def setUp(self) -> None:
         from saas_helpers import SaasEnv
