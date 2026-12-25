@@ -109,8 +109,40 @@ def _render(settings: Settings, project: Project, progress: Callable[[str], None
     ensure_metadata(settings, project)
     topic = project.read("topic.json")
     profile = load_profile(settings.root, topic["domain"]) if topic.get("domain") else None
-    with apply_theme(settings.root, select_theme(settings.root, topic, profile)):
+    theme = select_theme(settings.root, topic, profile)
+    design = usable_design(settings, project, theme, topic.get("design"), progress)
+    with apply_theme(settings.root, theme, design):
         return render(settings, project, **render_kw)
+
+
+# What to give up, in order, when a custom design would fail the layout checks for this script (long words in a wide font, say)
+DESIGN_FALLBACKS: tuple[tuple[str, ...], ...] = ((), ("titleSize", "captionSize"), ("titlePosition",), ("titleFont", "bodyFont"))
+
+
+def usable_design(settings: Settings, project: Project, theme: str, design: dict[str, Any] | None, progress: Callable[[str], None]) -> dict[str, Any] | None:
+    """The customer's design with anything that does not fit this script left out: a design never stops a video.
+    The colours always stay (core/design.py already made them readable). Uses the renderer's own layout QC; free and local."""
+    if not design:
+        return None
+    from ..phase3.scriptgen import word_targets
+    from ..phase3.workflow import layout_preflight
+
+    board = project.read("storyboard.json")
+    wpm = ((project.read("script.json") or {}).get("targets") or word_targets(settings.root))["wpm"]
+    left_out: list[str] = []
+    for drop in DESIGN_FALLBACKS:
+        left_out += [k for k in drop if k in design]
+        trial = {k: v for k, v in design.items() if k not in left_out}
+        if drop and not any(k in design for k in drop):
+            continue
+        with apply_theme(settings.root, theme, trial):
+            errors = layout_preflight(settings, project, board, wpm)
+        if not errors:
+            break
+        project.logger().warning("custom design without %s fails layout: %s", left_out or "changes", errors[:5])
+    if left_out:
+        progress(f"Your design was adjusted to fit this video's text (left out: {', '.join(left_out)}).")
+    return trial
 
 
 @dataclass

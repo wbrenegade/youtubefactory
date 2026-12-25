@@ -70,6 +70,8 @@ class Workspace(Base):
     pace: Mapped[str | None] = mapped_column(String(12))
     # rev 0016: background music new videos get unless a topic picks: "none" | a music.MOODS mood; NULL = "auto" (by video type)
     music: Mapped[str | None] = mapped_column(String(16))
+    # rev 0018: saved video designs {"saved": [{id, name, style, design}], "defaultId"}
+    designs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class WorkspaceMembership(Base):
@@ -208,6 +210,7 @@ class Topic(Base):
     format: Mapped[str | None] = mapped_column(String(16))                  # revision 0015: explainer|list|news|story|commentary; NULL = detect from title
     music: Mapped[str | None] = mapped_column(String(16))                   # revision 0016: "none" | a music.MOODS mood | "auto"; NULL = workspace default
     clip_source: Mapped[str | None] = mapped_column(String(8))              # revision 0017: "both" | "mine" (the customer's clips); NULL = FaceFree picks
+    design: Mapped[dict[str, Any] | None] = mapped_column(JSON)            # revision 0018: own colours/fonts/layout (core/design.py); NULL = the look as is
 
 
 class FootageClip(Base):

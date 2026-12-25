@@ -65,7 +65,9 @@ NEUTRAL_STYLE: dict[str, Any] = {"transition": "fade", "motion_scale": 1.0,
                                  # section tag, fonts (file names found under /usr/share/fonts or YTF_FONT_DIRS) and the cover layout.
                                  # These defaults draw exactly what FaceFree drew before.
                                  "side": "left", "radius": 22, "border": "line", "caption": "box", "topbar": "segments", "kicker": "pill",
-                                 "fonts": {}, "uppercase_titles": False, "cover": "classic"}
+                                 "fonts": {}, "uppercase_titles": False, "cover": "classic",
+                                 # 2026-12-24 custom designs (core/design.py)
+                                 "light": False, "title_scale": 1.0, "caption_scale": 1.0, "grid": True, "chapter_label": True}
 _STYLE_CACHE: list[Any] = [None, NEUTRAL_STYLE]
 
 
@@ -121,8 +123,11 @@ def activate_from_env() -> bool:
 
 
 @contextmanager
-def apply_theme(root: Path, theme_id: str) -> Iterator[dict[str, Any]]:
-    theme = load_theme(root, theme_id)
+def apply_theme(root: Path, theme_id: str, design: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
+    """design: the customer's own colours, fonts and layout on top of the look (core/design.py)."""
+    from .design import themed
+
+    theme = themed(load_theme(root, theme_id), design)
     palette = {k: tuple(v) for k, v in theme["palette"].items()}
     saved = _patch(palette)
     previous_env = os.environ.get(ENV_PALETTE)

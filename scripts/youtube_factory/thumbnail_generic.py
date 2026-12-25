@@ -131,6 +131,22 @@ def _art(c: Canvas, style: str, cfg: dict[str, Any]) -> dict[str, Rect]:
 
 
 def render_thumbnail_generic(video_spec: dict[str, Any], output_path: Path) -> dict[str, Any]:
+    """The cover in the active look's colours. A custom design on a light or mid-tone background brings its own darker cover colours
+    (core/design.py "cover_palette"), because the headline is white."""
+    from .core.themes import active_style
+
+    cover = {k: tuple(v) for k, v in (active_style().get("cover_palette") or {}).items() if hasattr(gfx, k)}
+    before = {k: getattr(gfx, k) for k in cover}
+    try:
+        for k, v in cover.items():
+            setattr(gfx, k, v)
+        return _render_cover(video_spec, output_path)
+    finally:
+        for k, v in before.items():
+            setattr(gfx, k, v)
+
+
+def _render_cover(video_spec: dict[str, Any], output_path: Path) -> dict[str, Any]:
     cfg = dict(video_spec.get("thumbnail", {}))
     style = str(cfg.get("style", "subject_headline"))
     errors: list[str] = []

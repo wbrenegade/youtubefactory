@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Layers, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Mic, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Shuffle, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
+import { AUTO_LOOK, LookPicker, lookBody, type Look } from './design'
 import { Brand, PlanCards, useConfig } from './root'
 
 function useData<T = AnyRecord>(path: string, pollMs = 0) {
@@ -258,7 +259,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
   const topics = useData<AnyRecord[]>('/api/topics'), channels = useData<AnyRecord[]>(yt ? '/api/channels' : ''), ws = useData<AnyRecord>('/api/workspace')
   const chars = useData<AnyRecord>('/api/characters'), clips = useData<AnyRecord>('/api/clips')
   const [text, setText] = useState(''), [topicId, setTopicId] = useState(params.get('topic') || ''), [domain, setDomain] = useState('general_education'), [channelId, setChannelId] = useState('')
-  const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState(''), [style, setStyle] = useState('')
+  const [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [notes, setNotes] = useState(''), [look, setLook] = useState<Look>(AUTO_LOOK)
   const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [music, setMusic] = useState('')
   const [fmt, setFmt] = useState(''), [footage, setFootage] = useState<File[]>([]), [upProgress, setUpProgress] = useState<Record<string, number>>({})
   const [clipSource, setClipSource] = useState(''), [myClips, setMyClips] = useState<ClipFile[]>([])
@@ -277,7 +278,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
     setBusy(true); setMsg(''); setErr('')
     try {
       let id = topicId
-      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null, music: music || null, clipSource: (!wantsFootage && myClips.length && clipSource) || null } }); id = t.id; setTopicId(id) }
+      if (!id) { const t = await api('/api/topics', { body: { title: text.trim(), domain, notes, characterId: characterId || null, clipModel: clipModel || null, ...lookBody(look), voice: voice || null, pace: pace || null, format: fmt || null, music: music || null, clipSource: (!wantsFootage && myClips.length && clipSource) || null } }); id = t.id; setTopicId(id) }
       else if (!wantsFootage && myClips.length && clipSource) await api(`/api/topics/${id}/clip-source`, { method: 'PUT', body: { clipSource } })
       if (wantsFootage) for (const file of footage) {
         setMsg(`Uploading ${file.name}…`)
@@ -310,7 +311,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
         <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
       <VoicePicker voice={voice} pace={pace} onVoice={setVoice} onPace={setPace} />
       <MusicPicker value={music} onChange={setMusic} />
-      <StylePicker value={style} onChange={setStyle} />
+      <LookPicker value={look} onChange={setLook} />
       <label>Notes for the writer <span className="optional">Optional</span><textarea rows={2} value={notes} placeholder="Angle, audience, things to cover or avoid" onChange={(e) => setNotes(e.target.value)} /></label></div></details>}
     {usage && !usage.access?.canGenerate && <div className="warn-box">{usage.access?.reason || 'You can’t make a new video right now.'} <Link className="text-link" to="/app/settings">See plans</Link></div>}
     {err && <div className="error-box" role="alert">{err}</div>}{msg && <div className="ok-box" role="status">{msg}</div>}
@@ -453,21 +454,6 @@ function FootagePicker({ files, onFiles, progress }: { files: File[]; onFiles: (
     <label className="check-line"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> <span>{info.consentText}</span></label>
     {!files.length && <span className="hint">No footage yet: without it, this is made as an “everything we know” video.</span>}
     {err && <div className="error-box" role="alert">{err}</div>}</fieldset>
-}
-
-// ---------------------------------------------------------------- video look (themes/*.json)
-function StylePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const styles = useData<AnyRecord>('/api/styles')
-  const list: AnyRecord[] = styles.data?.styles || []
-  const swatch = (c: AnyRecord) => <span className="style-swatch" aria-hidden="true" style={{ background: `linear-gradient(160deg, ${c.background}, ${c.background2 || c.background})` }}><i style={{ background: c.accent }} /><i style={{ background: c.accent2 }} /><i style={{ background: c.text }} /></span>
-  return <fieldset className="style-picker"><legend>Look <span className="optional">Optional</span></legend>
-    <div className="style-grid" role="radiogroup" aria-label="Video look">
-      <button type="button" role="radio" aria-checked={!value} className={`style-option ${!value ? 'on' : ''}`} onClick={() => onChange('')}>
-        <span className="style-swatch auto" aria-hidden="true"><Shuffle size={16} /></span><span className="style-name">Switch it up</span></button>
-      {list.map((x) => <button type="button" role="radio" key={x.id} aria-checked={value === x.id} title={x.description} className={`style-option ${value === x.id ? 'on' : ''}`} onClick={() => onChange(x.id)}>
-        {swatch(x.colors)}<span className="style-name">{x.name}</span></button>)}
-    </div>
-    <span className="hint">{value ? (list.find((x) => x.id === value)?.description || '') : 'Each video gets a different colour scheme and editing style from your last few.'}</span></fieldset>
 }
 
 // ---------------------------------------------------------------- narrator voice (saas/voices.py)
@@ -647,12 +633,12 @@ function VoiceSettings() {
 
 // ---------------------------------------------------------------- topics
 function NewTopic({ onCreated }: { onCreated?: () => void }) {
-  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [style, setStyle] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  const [title, setTitle] = useState(''), [domain, setDomain] = useState('general_education'), [notes, setNotes] = useState(''), [characterId, setCharacterId] = useState(''), [clipModel, setClipModel] = useState(''), [look, setLook] = useState<Look>(AUTO_LOOK), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const [voice, setVoice] = useState(''), [pace, setPace] = useState(''), [fmt, setFmt] = useState(''), [music, setMusic] = useState('')
   const chars = useData<AnyRecord>('/api/characters')
   const ready = chars.data?.allowed ? (chars.data.characters || []).filter((c: AnyRecord) => c.status === 'ready') : []
   const clips = useData<AnyRecord>('/api/clips')
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, style: style || null, voice: voice || null, pace: pace || null, format: fmt || null, music: music || null } }); setTitle(''); setNotes(''); setStyle(''); setVoice(''); setPace(''); setFmt(''); setMusic(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); try { await api('/api/topics', { body: { title, domain, notes, characterId: characterId || null, clipModel: clipModel || null, ...lookBody(look), voice: voice || null, pace: pace || null, format: fmt || null, music: music || null } }); setTitle(''); setNotes(''); setLook(AUTO_LOOK); setVoice(''); setPace(''); setFmt(''); setMusic(''); setMsg('Saved. It’s in your topic list.'); onCreated?.() } catch (e2) { setMsg((e2 as Error).message) } finally { setBusy(false) } }
   return <form className="form-stack" onSubmit={submit}><label>Topic or question<input value={title} minLength={8} maxLength={240} placeholder="Why does my car shake at 60 mph?" onChange={(e) => setTitle(e.target.value)} required /></label>
     <label>Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
     <FormatPicker value={fmt} onChange={setFmt} />
@@ -662,7 +648,7 @@ function NewTopic({ onCreated }: { onCreated?: () => void }) {
       <span className="hint">{clips.data.allowance.remaining} of {clips.data.allowance.limit} clips left this month. Up to {clips.data.maxClipsPerVideo} AI images per video are animated into {clips.data.models?.[0]?.seconds ?? 5}-second clips.</span></label>}
     <VoicePicker voice={voice} pace={pace} onVoice={setVoice} onPace={setPace} />
     <MusicPicker value={music} onChange={setMusic} />
-    <StylePicker value={style} onChange={setStyle} />
+    <LookPicker value={look} onChange={setLook} />
     <label>Notes for the writer <span className="optional">Optional</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><button className="button primary" disabled={busy}>Save topic</button>{msg && <p className="hint" role="status">{msg}</p>}</form>
 }
 
@@ -678,7 +664,7 @@ function TopicsPage() {
       <div className="panel"><div className="panel-head"><h2>Your topics</h2></div>
         {!topics.data ? <Loading error={topics.error} /> : !topics.data.length ? <Empty icon={<Lightbulb size={22} />} title="No topics yet"><p>Save questions your audience asks. Each one becomes a video.</p></Empty>
           : <div className="list">{topics.data.map((t) => { const [l, tone] = TOPIC_STATUS[t.status] || [t.status, '']
-            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.detectedFormat && t.detectedFormat !== 'explainer' ? (FORMAT_NAME[t.detectedFormat] || t.detectedFormat) : '', t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.style ? `${String(t.style).replace(/_/g, ' ')} look` : '', t.voice ? (String(t.voice).startsWith('clone:') ? 'your voice' : `${(String(t.voice).split(':')[1] || '').split('_')[1] || 'chosen'} voice`) : '', t.pace ? `${t.pace} pace` : '', t.music ? (t.music === 'none' ? 'no music' : t.music === 'auto' ? '' : `${t.music} music`) : ''].filter(Boolean).join(', ')
+            const extras = [DOMAIN_LABEL[t.domain] || t.domain, t.detectedFormat && t.detectedFormat !== 'explainer' ? (FORMAT_NAME[t.detectedFormat] || t.detectedFormat) : '', t.characterId && names[t.characterId] ? `with ${names[t.characterId]}` : '', t.clipModel ? (t.clipModel === 'none' ? 'no clips' : `${t.clipModel} clips`) : '', t.design ? 'your own design' : t.style ? `${String(t.style).replace(/_/g, ' ')} look` : '', t.voice ? (String(t.voice).startsWith('clone:') ? 'your voice' : `${(String(t.voice).split(':')[1] || '').split('_')[1] || 'chosen'} voice`) : '', t.pace ? `${t.pace} pace` : '', t.music ? (t.music === 'none' ? 'no music' : t.music === 'auto' ? '' : `${t.music} music`) : ''].filter(Boolean).join(', ')
             return <div key={t.id} className="list-row"><span className="lr-main"><span className="lr-title" title={t.title}>{t.title}</span><span className="lr-sub">{extras}</span></span><span className={`pill ${tone}`}>{l}</span>
               {t.status === 'ready' && <><Link className="button small" to={`/app?topic=${t.id}`}><Sparkles size={14} /> Make video</Link><button className="icon-button" aria-label={`Delete ${t.title}`} title="Delete" onClick={() => void del(t.id)}><Trash2 size={16} /></button></>}</div> })}</div>}</div></div></div>
 }
@@ -1309,7 +1295,7 @@ function SeriesCard({ s, channel, warning, onChange }: { s: AnyRecord; channel?:
     <div className="series-progress">{s.count ? <><div className="meter"><i style={{ width: `${pct}%` }} /></div><span>{s.made} of {s.count} videos</span></>
       : <span><b>{s.made}</b> video{s.made === 1 ? '' : 's'} so far · keeps going until you stop it</span>}</div>
     {s.statusReason && <div className={s.statusReason.startsWith('Series finished') ? 'info-box' : 'warn-box'}>{s.statusReason}</div>}
-    <div className="when-chips">{[s.autoTitle ? 'Titles by FaceFree' : 'Your title pattern', s.autoDescription ? 'Descriptions by FaceFree' : 'Your description', s.autoThumbnail ? 'Covers by FaceFree' : 'Your cover image',
+    <div className="when-chips">{[s.autoTitle ? 'Titles by FaceFree' : 'Your title pattern', s.autoDescription ? 'Descriptions by FaceFree' : 'Your description', s.autoThumbnail ? 'Covers by FaceFree' : 'Your cover image', s.design ? 'Your own design' : s.style ? 'One look for every video' : 'Looks switch automatically',
       s.autoPublish ? 'Posts automatically' : 'Waits for your approval'].map((t) => <span key={t} className="when-chip">{t}</span>)}</div>
     {s.enabled && !!s.upcoming?.length && <div><div className="sub-label">Next posts</div><div className="when-chips">{s.upcoming.map((u: string) => <span key={u} className="when-chip">{fmtWhen(u, s.schedule.timezone)}</span>)}</div></div>}
     {!!s.episodes?.length && <div><div className="sub-label">Episodes</div><div className="list">{s.episodes.slice(0, 12).map((e: AnyRecord) => <div key={e.episode} className="list-row">
@@ -1326,6 +1312,7 @@ function SeriesCard({ s, channel, warning, onChange }: { s: AnyRecord; channel?:
 function SeriesEdit({ s, onDone }: { s: AnyRecord; onDone: (msg?: string) => void }) {
   const [f, setF] = useState({ theme: s.theme || '', keepGoing: !s.count, count: s.count || Math.max(10, s.made + 5), autoTitle: s.autoTitle, titleTemplate: s.titleTemplate,
     autoDescription: s.autoDescription, description: s.description, autoThumbnail: s.autoThumbnail })
+  const [look, setLook] = useState<Look>({ style: s.style || '', design: s.design || null })
   const [cover, setCover] = useState<File | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }))
   const save = async (e: FormEvent) => {
@@ -1333,7 +1320,7 @@ function SeriesEdit({ s, onDone }: { s: AnyRecord; onDone: (msg?: string) => voi
     try {
       const coverUploadId = cover ? await uploadImage(cover) : undefined
       const { keepGoing, count, ...rest } = f
-      await api(`/api/series/${s.id}`, { method: 'PATCH', body: { ...rest, ...(keepGoing ? { keepGoing: true } : { count }), coverUploadId } })
+      await api(`/api/series/${s.id}`, { method: 'PATCH', body: { ...rest, ...lookBody(look), ...(keepGoing ? { keepGoing: true } : { count }), coverUploadId } })
       onDone('Series settings saved. They apply to the videos made from now on.')
     } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
   }
@@ -1341,6 +1328,7 @@ function SeriesEdit({ s, onDone }: { s: AnyRecord; onDone: (msg?: string) => voi
     <label>What the series is about<textarea rows={2} value={f.theme} minLength={3} maxLength={500} onChange={(e) => set('theme', e.target.value)} required /></label>
     <SeriesLength keepGoing={f.keepGoing} count={f.count} min={Math.max(1, s.made)} onChange={(k, c) => setF((x) => ({ ...x, keepGoing: k, count: c }))} />
     <SeriesMetaFields f={f} set={set} cover={cover} setCover={setCover} hasCover={!!s.coverUrl} coverUrl={s.coverUrl} />
+    <LookPicker value={look} onChange={setLook} />
     {err && <div className="error-box">{err}</div>}
     <button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />} Save settings</button></form>
 }
@@ -1371,7 +1359,7 @@ function NewSeries({ channels, warning, defaultTitle, onSaved }: { channels: Any
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   const blank = { channelId: '', name: '', theme: '', keepGoing: false, count: 10, often: 'day1' as Often, times: DEFAULT_TIMES, days: ['MON'], timezone: tz,
     autoPublish: false, autoTitle: true, titleTemplate: defaultTitle, autoDescription: true, description: '', autoThumbnail: true, start: true }
-  const [f, setF] = useState(blank), [cover, setCover] = useState<File | null>(null)
+  const [f, setF] = useState(blank), [cover, setCover] = useState<File | null>(null), [look, setLook] = useState<Look>(AUTO_LOOK)
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }))
   const perDay = f.often === 'day2' ? 2 : f.often === 'day3' ? 3 : 1
@@ -1384,7 +1372,7 @@ function NewSeries({ channels, warning, defaultTitle, onSaved }: { channels: Any
       await api('/api/series', { body: { channelId: f.channelId, name: f.name, theme: f.theme, count: f.keepGoing ? null : f.count,
         schedule: seriesSchedule(f.often, f.times, f.days, f.timezone), autoPublish: f.autoPublish, acknowledgeAutoPublish: f.autoPublish,
         autoTitle: f.autoTitle, titleTemplate: f.titleTemplate, autoDescription: f.autoDescription, description: f.description, autoThumbnail: f.autoThumbnail,
-        coverUploadId, start: f.start } })
+        coverUploadId, start: f.start, ...lookBody(look) } })
       setF({ ...blank, channelId: f.channelId }); setCover(null)
       onSaved(f.start ? `“${f.name}” is running. The first video is made ahead of its first post.` : `“${f.name}” is saved. Switch it on when you are ready.`)
     } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
@@ -1403,6 +1391,7 @@ function NewSeries({ channels, warning, defaultTitle, onSaved }: { channels: Any
       onChange={(e) => set('times', f.times.map((x, j) => (j === i ? e.target.value : x)))} />)}</div></div>
       <label>Timezone<input list="series-tz" value={f.timezone} onChange={(e) => set('timezone', e.target.value)} required /><datalist id="series-tz">{zones().map((z) => <option key={z} value={z} />)}</datalist></label></div>
     <SeriesMetaFields f={f} set={set} cover={cover} setCover={setCover} />
+    <LookPicker value={look} onChange={setLook} />
     <label>When a video is ready<select value={f.autoPublish ? 'auto' : 'wait'} onChange={(e) => set('autoPublish', e.target.value === 'auto')}>
       <option value="wait">Wait for my approval, then post on schedule</option><option value="auto">Post automatically on schedule</option></select></label>
     {f.autoPublish && <div className="warn-box">{warning}</div>}

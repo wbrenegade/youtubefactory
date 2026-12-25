@@ -92,6 +92,8 @@ def build_background() -> Image.Image:
 
     tint = Image.new("RGBA", (WIDTH, HEIGHT), tuple(active_style().get("glow") or (30, 90, 150)) + (255,))   # a theme may colour the glow
     img = Image.composite(tint, img, glow_layer.point(lambda v: v // 3))
+    if active_style().get("light"):
+        return img   # dark edges look dirty on a light background
     vignette = Image.new("L", (WIDTH // 4, HEIGHT // 4), 0)
     ImageDraw.Draw(vignette).rectangle((0, 0, WIDTH // 4, HEIGHT // 4), outline=255, width=60)
     vignette = vignette.filter(ImageFilter.GaussianBlur(50)).resize((WIDTH, HEIGHT), Image.BICUBIC)
@@ -113,8 +115,21 @@ def text_sprite(fitted: FittedText, color: tuple[int, ...], *, align: str = "lef
     h = int(math.ceil(fitted.height + pad * 2 + fitted.line_height * 0.1))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    rect = draw_text_lines(d, fitted, (pad, pad), color, align=align, box_width=box_width, shadow=(0, 0, 0, 150))
+    rect = draw_text_lines(d, fitted, (pad, pad), color, align=align, box_width=box_width, shadow=None if _light() else (0, 0, 0, 150))
     return img, rect.offset(-pad, -pad)
+
+
+def _light() -> bool:
+    """True for a custom design on a light background: dark text without shadows, light caption boxes."""
+    from .core.themes import active_style
+
+    return bool(active_style().get("light"))
+
+
+def _on_accent(color: tuple[int, ...], dark: tuple[int, int, int]) -> tuple[int, int, int]:
+    from .core.design import on_accent
+
+    return on_accent(color[:3], dark)
 
 
 def chip_sprite(text: str, color: tuple[int, int, int], size: int) -> Image.Image:
@@ -133,7 +148,7 @@ def chip_sprite(text: str, color: tuple[int, int, int], size: int) -> Image.Imag
     ink = rgba(color)
     if kind == "tag":    # solid square-cornered tag with dark text
         d.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=4 * scale, fill=rgba(color))
-        ink = (10, 10, 14, 255)
+        ink = _on_accent(color, (10, 10, 14)) + (255,)
     elif kind == "text":
         d.rounded_rectangle((0, h * scale - 5 * scale, 46 * scale, h * scale - 1), radius=2 * scale, fill=rgba(color))
     else:
@@ -157,6 +172,8 @@ class SceneRuntime:
         from .core.themes import active_style
 
         self.look = active_style()
+        if self.layout == "split" and self.look.get("side") == "top" and not any(str(p.get("text", "")).strip() for p in scene.get("key_points", [])):
+            self.layout = "wide"   # title above a full-width card (scenes with a point list need the column)
         zones = LAYOUTS["split_right" if self.layout == "split" and self.look.get("side") == "right" else self.layout]
         self.text_zone: Rect = zones["text"]
         self.stage_rect: Rect = zones["stage"]
@@ -208,7 +225,7 @@ class SceneRuntime:
         img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((0, 0, w - 1, h - 1), radius=max(6, min(28, int(self.look.get("radius", 22)))), fill=rgba(self.stage.accent))
-        d.text((w / 2, h / 2), text, font=fnt, fill=(12, 14, 18, 255), anchor="mm")
+        d.text((w / 2, h / 2), text, font=fnt, fill=_on_accent(self.stage.accent, (12, 14, 18)) + (255,), anchor="mm")
         x, y = int(self.stage_rect.x0 + 28), int(self.stage_rect.y0 + 28)
         self.sprites.append(Sprite(img, x, y, 0.0))
         self._register_screen("rank", text, Rect(x, y, x + w, y + h), self.stage_rect, True)
@@ -220,7 +237,8 @@ class SceneRuntime:
             accent = (255, 176, 32)    # news: unconfirmed reports in amber
         elif scene.get("tag") == "confirmed":
             accent = (64, 214, 120)    # news: officially confirmed in green
-        kicker = str(scene.get("kicker", "")).upper()
+        kicker = "" if self.look.get("kicker") == "none" else str(scene.get("kicker", "")).upper()
+        self._title = float(self.look.get("title_scale", 1.0))
         points = [p for p in scene.get("key_points", []) if str(p.get("text", "")).strip()]
         headline = str(scene["headline"]).upper() if self.look.get("uppercase_titles") else scene["headline"]
         if self.layout == "split":
@@ -236,7 +254,7 @@ class SceneRuntime:
         for scale in (1.0, 0.92, 0.85, 0.78, 0.72):
             items: list[tuple[str, Any, float]] = []
             chip = chip_sprite(kicker, accent, int(26 * scale)) if kicker else None
-            head = fit_text(headline, family="display", max_width=zone.w, max_height=240 * scale, max_size=int(96 * scale), min_size=48, max_lines=2)
+            head = fit_text(headline, family="display", max_width=zone.w, max_height=240 * scale, max_size=int(96 * scale * self._title), min_size=48, max_lines=2)
             sub = fit_text(subhead, family="body_semibold", max_width=zone.w, max_height=150 * scale, max_size=int(40 * scale), min_size=26, max_lines=3, variation="Regular", leading=0.98)
             pts = [fit_text(str(p["text"]), family="body", max_width=zone.w - 74, max_height=100 * scale, max_size=int(34 * scale), min_size=24, max_lines=2, variation="Regular", leading=0.98) for p in points]
             gaps = {"chip": 26 * scale, "head": 18 * scale, "sub": 40 * scale, "rule": 34 * scale, "pt": 26 * scale}
@@ -270,7 +288,7 @@ class SceneRuntime:
             marker = Image.new("RGBA", (88, 88), (0, 0, 0, 0))
             md = ImageDraw.Draw(marker)
             md.ellipse((4, 4, 84, 84), fill=accent + (255,))
-            md.text((44, 46), str(i + 1), font=font("display", 48, "Bold"), fill=(8, 12, 16, 255), anchor="mm")
+            md.text((44, 46), str(i + 1), font=font("display", 48, "Bold"), fill=_on_accent(accent, (8, 12, 16)) + (255,), anchor="mm")
             marker = marker.resize((44, 44), Image.LANCZOS)
             first_line_mid = fitted.line_height / 2
             self.sprites.append(Sprite(marker, int(zone.x0), int(y + first_line_mid - 22 + 2), appear))
@@ -283,7 +301,7 @@ class SceneRuntime:
         backdrop = Image.new("L", (int(zone.w + 240) // 4, int(zone.h + 200) // 4), 0)
         ImageDraw.Draw(backdrop).rounded_rectangle((10, 10, backdrop.width - 10, backdrop.height - 10), radius=30, fill=170)
         backdrop = backdrop.filter(ImageFilter.GaussianBlur(14)).resize((int(zone.w + 240), int(zone.h + 200)), Image.BICUBIC)
-        shade = Image.new("RGBA", backdrop.size, (4, 7, 14, 0))
+        shade = Image.new("RGBA", backdrop.size, (BG_TOP if _light() else (4, 7, 14)) + (0,))
         shade.putalpha(backdrop)
         self.sprites.append(Sprite(shade, int(zone.x0 - 120), int(zone.y0 - 100), 0.0, slide=0, fade=0.6))
         y = zone.y0
@@ -292,7 +310,7 @@ class SceneRuntime:
             self.sprites.append(Sprite(chip, int(zone.x0), int(y), 0.1))
             self._register_screen("kicker", kicker, Rect(zone.x0, y, zone.x0 + chip.width, y + chip.height), zone, True, 0.1)
             y += chip.height + 22
-        head = fit_text(headline, family="display", max_width=zone.w, max_height=zone.y1 - y - 70, max_size=headline_max, min_size=56, max_lines=2)
+        head = fit_text(headline, family="display", max_width=zone.w, max_height=zone.y1 - y - 70, max_size=int(headline_max * self._title), min_size=56, max_lines=2)
         img, r = text_sprite(head, INK)
         self.sprites.append(Sprite(img, int(zone.x0 - 8), int(y - 8), 0.25))
         self._register_screen("headline", headline, r.offset(zone.x0, y), zone, head.fits, 0.25)
@@ -310,7 +328,7 @@ class SceneRuntime:
             self._register_screen("kicker", kicker, Rect(zone.x0, y, zone.x0 + chip.width, y + chip.height), zone, True, 0.1)
             y += chip.height + 14
         left_w = zone.w * 0.56
-        head = fit_text(headline, family="display", max_width=left_w, max_height=zone.y1 - y, max_size=84, min_size=48, max_lines=1)
+        head = fit_text(headline, family="display", max_width=left_w, max_height=zone.y1 - y, max_size=int(84 * self._title), min_size=48, max_lines=1)
         img, r = text_sprite(head, INK)
         self.sprites.append(Sprite(img, int(zone.x0 - 8), int(y - 8), 0.2))
         self._register_screen("headline", headline, r.offset(zone.x0, y), zone, head.fits, 0.2)
@@ -330,7 +348,7 @@ class SceneRuntime:
             self.sprites.append(Sprite(chip, int(x), int(cy), 0.1))
             self._register_screen("kicker", kicker, Rect(x, cy, x + chip.width, cy + chip.height), zone, True, 0.1)
             x += chip.width + 26
-        head = fit_text(headline, family="display", max_width=zone.x1 - x, max_height=zone.h, max_size=58, min_size=40, max_lines=1)
+        head = fit_text(headline, family="display", max_width=zone.x1 - x, max_height=zone.h, max_size=int(58 * self._title), min_size=40, max_lines=1)
         y = zone.y0 + (zone.h - head.height) / 2
         img, r = text_sprite(head, INK)
         self.sprites.append(Sprite(img, int(x - 8), int(y - 8), 0.2))
@@ -351,10 +369,13 @@ class SceneRuntime:
             starts.append(sentences[k].start + (sentences[k].end - sentences[k].start) * frac)
         end_all = min(self.timing.duration - 0.05, sentences[-1].end + 0.35)
         zone = CAPTION_ZONE
+        light = _light()
+        words = tuple(INK) if light else tuple(WHITE)
+        size = float(self.look.get("caption_scale", 1.0))
         for i, text in enumerate(captions):
             start = max(0.05, starts[i] - 0.1)
             end = (starts[i + 1] - 0.12) if i + 1 < n else end_all
-            fitted = fit_text(text, family="body_semibold", max_width=zone.w - 120, max_height=zone.h - 36, max_size=42, min_size=30, max_lines=2, variation="Regular", leading=0.98)
+            fitted = fit_text(text, family="body_semibold", max_width=zone.w - 120, max_height=zone.h - 36, max_size=int(42 * size), min_size=min(30, int(42 * size)), max_lines=2, variation="Regular", leading=0.98)
             kind = self.look.get("caption", "box")
             if kind == "bar":     # a full-width strip across the caption zone
                 box_w, box_h = int(zone.w), int(fitted.height + 36)
@@ -363,15 +384,15 @@ class SceneRuntime:
                 d.rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), fill=caption_fill)
                 d.rectangle((0, 0, box_w * 2 - 1, 5), fill=self.stage.accent + (255,))
                 img = img.resize((box_w, box_h), Image.LANCZOS)
-                draw_text_lines(ImageDraw.Draw(img), fitted, ((box_w - fitted.width) / 2, 18), WHITE, align="center", box_width=fitted.width)
+                draw_text_lines(ImageDraw.Draw(img), fitted, ((box_w - fitted.width) / 2, 18), words, align="center", box_width=fitted.width)
             elif kind == "clean":   # no box: bold text with a dark outline
                 box_w, box_h = int(fitted.width + 40), int(fitted.height + 30)
                 img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
                 d = ImageDraw.Draw(img)
                 for line_i, line in enumerate(fitted.lines):
                     lw = measure(line, fitted.font)[2]
-                    d.text((box_w / 2 - lw / 2, 15 + line_i * fitted.line_height), line, font=fitted.font, fill=WHITE + (255,) if len(WHITE) == 3 else WHITE,
-                           stroke_width=max(3, fitted.size // 10), stroke_fill=(0, 0, 0, 235))
+                    d.text((box_w / 2 - lw / 2, 15 + line_i * fitted.line_height), line, font=fitted.font, fill=words + (255,),
+                           stroke_width=max(3, fitted.size // 10), stroke_fill=(tuple(BG_TOP) if light else (0, 0, 0)) + (235,))
             else:
                 box_w = int(fitted.width + 84)
                 box_h = int(fitted.height + 36)
@@ -380,7 +401,7 @@ class SceneRuntime:
                 d.rounded_rectangle((0, 0, box_w * 2 - 1, box_h * 2 - 1), radius=28, fill=caption_fill)
                 d.rounded_rectangle((20, 26, 28, box_h * 2 - 26), radius=4, fill=self.stage.accent + (255,))
                 img = img.resize((box_w, box_h), Image.LANCZOS)
-                draw_text_lines(ImageDraw.Draw(img), fitted, (50, 16), WHITE, align="center", box_width=fitted.width)
+                draw_text_lines(ImageDraw.Draw(img), fitted, (50, 16), words, align="center", box_width=fitted.width)
             x = int(WIDTH / 2 - box_w / 2)
             y = int(zone.y1 - box_h)
             self.captions.append(Sprite(img, x, y, start, end, slide=0, fade=0.18))
@@ -401,11 +422,12 @@ class SceneRuntime:
         else:
             self.bar_index, self.bar_count, self.bar_fill = self.index, self.count, (0.0, 1.0)
         num = f"{self.bar_index + 1:02d} / {self.bar_count:02d}"
-        d.text((0, TOPBAR.h / 2), num, font=f_num, fill=CYAN + (255,), anchor="lm")
         nw = measure(num, f_num)[2]
-        d.line([(nw + 20, TOPBAR.h / 2 - 12), (nw + 20, TOPBAR.h / 2 + 12)], fill=DIM + (255,), width=2)
-        d.text((nw + 40, TOPBAR.h / 2), label, font=f_lab, fill=MUTED + (255,), anchor="lm")
-        self._register_screen("topbar", f"{num} {label}", Rect(TOPBAR.x0, TOPBAR.y0 + 18, TOPBAR.x0 + nw + 40 + measure(label, f_lab)[2], TOPBAR.y1 - 18), TOPBAR, True)
+        if self.look.get("chapter_label", True):
+            d.text((0, TOPBAR.h / 2), num, font=f_num, fill=CYAN + (255,), anchor="lm")
+            d.line([(nw + 20, TOPBAR.h / 2 - 12), (nw + 20, TOPBAR.h / 2 + 12)], fill=DIM + (255,), width=2)
+            d.text((nw + 40, TOPBAR.h / 2), label, font=f_lab, fill=MUTED + (255,), anchor="lm")
+            self._register_screen("topbar", f"{num} {label}", Rect(TOPBAR.x0, TOPBAR.y0 + 18, TOPBAR.x0 + nw + 40 + measure(label, f_lab)[2], TOPBAR.y1 - 18), TOPBAR, True)
         self.topbar = img
         gap = 10 if self.bar_count <= 12 else 6
         seg_w = min(72.0, (560 - gap * (self.bar_count - 1)) / self.bar_count)
@@ -566,19 +588,23 @@ class SceneRuntime:
         progress = clamp01(t / max(0.01, self.timing.duration))
         local = self.bar_fill[0] + (self.bar_fill[1] - self.bar_fill[0]) * progress
         bar = self.look.get("topbar", "segments")
-        if bar == "line":   # one thin line across the whole width at the very top
+        # drawn on an RGBA frame, a see-through fill replaces the pixels and its alpha is lost in the video: mix the faint track colour instead
+        track = tuple(mix(BG_TOP, (0, 0, 0) if self.look.get("light") else (255, 255, 255), 0.17)) + (255,)
+        if bar == "none":
+            pass
+        elif bar == "line":   # one thin line across the whole width at the very top
             done = (self.bar_index + local) / max(1, self.bar_count)
-            d.rectangle((0, 0, WIDTH, 5), fill=(255, 255, 255, 30))
+            d.rectangle((0, 0, WIDTH, 5), fill=track)
             d.rectangle((0, 0, int(WIDTH * done), 5), fill=BLUE + (245,))
         else:
             for i, (x, w) in enumerate(self.seg_geom):
                 fill = 1.0 if i < self.bar_index else (local if i == self.bar_index else 0.0)
                 if bar == "dots":
                     cx, cy, r = x + w / 2, TOPBAR.cy, 7 if i == self.bar_index else 5
-                    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(BLUE + (240,)) if fill > 0 else (255, 255, 255, 46))
+                    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(BLUE + (240,)) if fill > 0 else track)
                     continue
                 y = TOPBAR.cy - 3
-                d.rounded_rectangle((x, y, x + w, y + 6), radius=3, fill=(255, 255, 255, 34))
+                d.rounded_rectangle((x, y, x + w, y + 6), radius=3, fill=track)
                 if fill > 0:
                     d.rounded_rectangle((x, y, x + max(6, w * fill), y + 6), radius=3, fill=BLUE + (240,))
         for sprite in self.captions:

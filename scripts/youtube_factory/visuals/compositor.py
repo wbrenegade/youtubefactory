@@ -161,8 +161,12 @@ _OVERLAYS: dict[tuple[int, int, int, int], Image.Image] = {}
 
 
 def full_overlay(w: int, h: int, top: int, bottom: int) -> Image.Image:
-    """Dark gradients behind the top bar/title (above `top`) and the captions (below `bottom`) of a full-frame picture."""
-    key = (w, h, top, bottom)
+    """Dark gradients (a light design: its background colour) behind the top bar/title (above `top`) and the captions (below `bottom`) of a full-frame picture."""
+    from .. import renderer_v2 as R
+    from ..core.themes import active_style
+
+    shade = tuple(R.BG_TOP) if active_style().get("light") else (0, 0, 0)
+    key = (w, h, top, bottom, shade)
     if key not in _OVERLAYS:
         col = Image.new("L", (1, h), 0)
         for y in range(h):
@@ -172,7 +176,7 @@ def full_overlay(w: int, h: int, top: int, bottom: int) -> Image.Image:
             elif y > bottom - 80:
                 a = 0.82 * ((y - (bottom - 80)) / (h - (bottom - 80))) ** 0.9
             col.putpixel((0, y), int(255 * min(1.0, a)))
-        _OVERLAYS[key] = Image.merge("RGBA", (*[Image.new("L", (w, h), 0)] * 3, col.resize((w, h))))
+        _OVERLAYS[key] = Image.merge("RGBA", (*[Image.new("L", (w, h), v) for v in shade], col.resize((w, h))))
     return _OVERLAYS[key]
 
 

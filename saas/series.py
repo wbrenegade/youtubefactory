@@ -100,6 +100,12 @@ def normalize_settings(body: dict[str, Any], existing: dict[str, Any] | None = N
         cfg["titleTemplate"] = clean_text(body["titleTemplate"], 100) or DEFAULT_TITLE
     if body.get("description") is not None:
         cfg["description"] = str(body["description"]).replace("<", "").replace(">", "")[:4500]
+    if "style" in body:      # the look every episode uses (checked by the caller); None = FaceFree switches looks
+        cfg["style"] = body["style"] or None
+    if "design" in body:     # and the customer's own colours, fonts and layout on top of it
+        from scripts.youtube_factory.core.design import normalize
+
+        cfg["design"] = normalize(body["design"])
     if not cfg.get("autoTitle") and "{topic}" not in cfg.get("titleTemplate", "") and "{n}" not in cfg.get("titleTemplate", ""):
         raise ValueError("Your title pattern needs {n} or {topic} so every video gets a different title.")
     if not cfg.get("autoDescription") and not cfg.get("description", "").strip():
@@ -149,11 +155,13 @@ def next_topic(s: Session, p: AutomationProfile, channel: Channel) -> Topic:
     """The episode for the next slot: an earlier planned episode whose video was dropped, else a new placeholder the worker plans."""
     again = s.scalar(select(Topic).where(Topic.workspace_id == p.workspace_id, Topic.series_id == p.id, Topic.status == "ready")
                      .order_by(Topic.episode).limit(1))
+    look = {"style": (p.series or {}).get("style"), "design": (p.series or {}).get("design")}
     if again is not None:
+        again.style, again.design = look["style"], look["design"]   # the series settings as they are now
         return again
     last = s.scalar(select(func.max(Topic.episode)).where(Topic.workspace_id == p.workspace_id, Topic.series_id == p.id)) or 0
     t = Topic(workspace_id=p.workspace_id, title=f"{p.name}: episode {last + 1}"[:240], domain=channel.domain_profile or "general_education",
-              source=PENDING, status="ready", series_id=p.id, episode=last + 1)
+              source=PENDING, status="ready", series_id=p.id, episode=last + 1, **look)
     s.add(t)
     s.flush()
     return t

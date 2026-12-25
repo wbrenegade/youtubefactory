@@ -352,6 +352,7 @@ def create_app(platform: Platform) -> FastAPI:
         characterId: str | None = Field(default=None, max_length=40)
         clipModel: str | None = Field(default=None, max_length=16)
         style: str | None = Field(default=None, max_length=40)
+        design: dict[str, Any] | None = None
         voice: str | None = Field(default=None, max_length=60)
         pace: str | None = Field(default=None, max_length=12)
         format: str | None = Field(default=None, max_length=16)
@@ -362,7 +363,7 @@ def create_app(platform: Platform) -> FastAPI:
         from scripts.youtube_factory.core.formats import normalize
 
         return {"id": t.id, "title": t.title, "domain": t.domain, "notes": t.notes, "status": t.status, "source": t.source, "createdAt": t.created_at,
-                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "voice": t.voice, "pace": t.pace,
+                "characterId": t.character_id, "clipModel": t.clip_model, "style": t.style, "design": t.design, "voice": t.voice, "pace": t.pace,
                 "format": t.format, "detectedFormat": normalize(t.format, t.title), "music": t.music,
                 "clipSource": t.clip_source or "auto"}
 
@@ -396,7 +397,9 @@ def create_app(platform: Platform) -> FastAPI:
         return fmt
 
     def video_styles() -> list[dict[str, Any]]:
-        """The looks a customer can pick (themes/*.json): id, name and the colours to preview it with."""
+        """The looks a customer can pick (themes/*.json): id, name, the colours to preview it with and the design the editor starts from."""
+        from scripts.youtube_factory.core.design import design_of
+
         out = []
         for p in sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.json")):
             d = json.loads(p.read_text(encoding="utf-8"))
@@ -407,7 +410,8 @@ def create_app(platform: Platform) -> FastAPI:
             label = str(d.get("label") or p.stem)
             out.append({"id": d.get("id") or p.stem, "name": label.split(" (")[0],
                         "description": label.split(" (", 1)[1].rstrip(")") if " (" in label else "",
-                        "colors": {"background": hexc("BG_TOP"), "background2": hexc("BG_BOTTOM"), "panel": hexc("PANEL"), "accent": hexc("BLUE"), "accent2": hexc("CYAN"), "text": hexc("INK")}})
+                        "colors": {"background": hexc("BG_TOP"), "background2": hexc("BG_BOTTOM"), "panel": hexc("PANEL"), "accent": hexc("BLUE"), "accent2": hexc("CYAN"), "text": hexc("INK")},
+                        "design": design_of(d)})
         return out
 
     def checked_style(style: str | None) -> str | None:
@@ -418,9 +422,91 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=422, detail="Choose one of the listed styles.")
         return style
 
+    def checked_design(design: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The customer's own colours, fonts and layout, cleaned (core/design.normalize)."""
+        from scripts.youtube_factory.core.design import normalize
+
+        try:
+            return normalize(design)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     @r.get("/styles")
     def styles(ctx: TenantContext = Depends(ctx_dep)) -> dict[str, Any]:
-        return {"styles": video_styles()}
+        from scripts.youtube_factory.core.design import BODY_FONTS, FONTS
+
+        return {"styles": video_styles(), "fonts": [{"id": k, "name": f[0], "css": f[1], "body": k in BODY_FONTS} for k, f in FONTS.items()]}
+
+    # ---------------------------------------------------------------- custom designs (scripts/youtube_factory/core/design.py)
+    MAX_DESIGNS = 20
+
+    class DesignIn(BaseModel):
+        style: str | None = Field(default=None, max_length=40)
+        design: dict[str, Any] | None = None
+
+    class SavedDesignIn(DesignIn):
+        name: str = Field(min_length=1, max_length=40)
+        makeDefault: bool = False
+
+    class DefaultDesignIn(BaseModel):
+        id: str | None = Field(default=None, max_length=40)
+
+    def designs_json(ws: Workspace) -> dict[str, Any]:
+        d = ws.designs or {}
+        return {"saved": d.get("saved") or [], "defaultId": d.get("defaultId"), "max": MAX_DESIGNS}
+
+    @r.post("/designs/preview")
+    def preview_design(body: DesignIn, ctx: TenantContext = Depends(ctx_dep)) -> dict[str, Any]:
+        """The colours the video will use: picked ones that would be hard to read are adjusted. Stores nothing."""
+        from scripts.youtube_factory.core.design import preview_colors
+        from scripts.youtube_factory.core.themes import DEFAULT_THEME, load_theme
+
+        theme = load_theme(Path(__file__).resolve().parents[1], checked_style(body.style) or DEFAULT_THEME)
+        return {"colors": preview_colors(theme, checked_design(body.design))}
+
+    @r.get("/designs")
+    def list_designs(ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        return designs_json(s.get(Workspace, ctx.workspace_id))
+
+    @r.post("/designs", status_code=201)
+    def save_design(body: SavedDesignIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Saves a design under a name; the same name again replaces it."""
+        import uuid
+
+        name, design = " ".join(body.name.split()), checked_design(body.design)
+        if not name:
+            raise HTTPException(status_code=422, detail="Give the design a name.")
+        if not design:
+            raise HTTPException(status_code=422, detail="Change something in the design first.")
+        ws = s.scalar(select(Workspace).where(Workspace.id == ctx.workspace_id).with_for_update())
+        d = designs_json(ws)
+        old = next((x for x in d["saved"] if x["name"].casefold() == name.casefold()), None)
+        if old is None and len(d["saved"]) >= MAX_DESIGNS:
+            raise HTTPException(status_code=409, detail=f"You can save up to {MAX_DESIGNS} designs. Delete one first.")
+        item = {"id": old["id"] if old else uuid.uuid4().hex[:12], "name": name, "style": checked_style(body.style), "design": design}
+        ws.designs = {"saved": [item if x["id"] == item["id"] else x for x in d["saved"]] + ([] if old else [item]),
+                      "defaultId": item["id"] if body.makeDefault else d["defaultId"]}
+        return {**designs_json(ws), "id": item["id"]}
+
+    @r.put("/designs/default")
+    def set_default_design(body: DefaultDesignIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """The design new videos use when nothing is picked for them; null = FaceFree switches looks."""
+        ws = s.scalar(select(Workspace).where(Workspace.id == ctx.workspace_id).with_for_update())
+        d = designs_json(ws)
+        if body.id and body.id not in {x["id"] for x in d["saved"]}:
+            raise HTTPException(status_code=404, detail="Not found.")
+        ws.designs = {"saved": d["saved"], "defaultId": body.id or None}
+        return designs_json(ws)
+
+    @r.delete("/designs/{design_id}")
+    def delete_design(design_id: str, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
+        """Videos and series that use it keep their own copy."""
+        ws = s.scalar(select(Workspace).where(Workspace.id == ctx.workspace_id).with_for_update())
+        d = designs_json(ws)
+        if design_id not in {x["id"] for x in d["saved"]}:
+            raise HTTPException(status_code=404, detail="Not found.")
+        ws.designs = {"saved": [x for x in d["saved"] if x["id"] != design_id], "defaultId": None if d["defaultId"] == design_id else d["defaultId"]}
+        return designs_json(ws)
 
     def clip_models() -> dict[str, Any]:
         from scripts.youtube_factory.visuals.ai_clips import clip_cfg
@@ -456,7 +542,7 @@ def create_app(platform: Platform) -> FastAPI:
             raise HTTPException(status_code=422, detail="Choose a supported topic profile.")
         title, character_id = " ".join(body.title.split()), owned_character_id(s, ctx, body.characterId)
         clip_model = checked_clip_model(s, ctx, body.clipModel)
-        style = checked_style(body.style)
+        style, design = checked_style(body.style), checked_design(body.design)
         voice, pace = VO.checked_voice(s, platform, ctx.workspace_id, body.voice), VO.checked_pace(body.pace)
         fmt = checked_format(body.format)
         music = checked_music(body.music)
@@ -465,10 +551,11 @@ def create_app(platform: Platform) -> FastAPI:
                                             Topic.status == "ready").limit(1))
         if same is not None:   # a double-clicked Save (or the same idea typed twice): keep one unused topic
             same.character_id, same.clip_model, same.notes, same.style = character_id, clip_model, body.notes.strip() or same.notes, style
+            same.design = design
             same.voice, same.pace, same.format, same.music, same.clip_source = voice, pace, fmt, music, clip_source
             return topic_json(same)
         t = Topic(workspace_id=ctx.workspace_id, title=title, domain=body.domain, notes=body.notes.strip() or None, created_by=ctx.user_id,
-                  character_id=character_id, clip_model=clip_model, style=style, voice=voice, pace=pace, format=fmt, music=music,
+                  character_id=character_id, clip_model=clip_model, style=style, design=design, voice=voice, pace=pace, format=fmt, music=music,
                   clip_source=clip_source)
         s.add(t)
         s.flush()
@@ -498,13 +585,14 @@ def create_app(platform: Platform) -> FastAPI:
 
     class TopicStyleIn(BaseModel):
         style: str | None = Field(default=None, max_length=40)
+        design: dict[str, Any] | None = None
 
     @r.put("/topics/{topic_id}/style")
     def set_topic_style(topic_id: str, body: TopicStyleIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         t = get_owned(s, Topic, topic_id, ctx)
         if t.status != "ready":
             raise HTTPException(status_code=409, detail="This topic is already in production.")
-        t.style = checked_style(body.style)
+        t.style, t.design = checked_style(body.style), checked_design(body.design)
         return topic_json(t)
 
     # ---------------------------------------------------------------- background music (scripts/youtube_factory/music.py)
@@ -1359,6 +1447,8 @@ def create_app(platform: Platform) -> FastAPI:
         autoDescription: bool = True
         description: str | None = Field(default=None, max_length=4500)
         autoThumbnail: bool = True
+        style: str | None = Field(default=None, max_length=40)
+        design: dict[str, Any] | None = None
         coverUploadId: str | None = Field(default=None, max_length=40)
         autoPublish: bool = False
         acknowledgeAutoPublish: bool = False
@@ -1375,6 +1465,8 @@ def create_app(platform: Platform) -> FastAPI:
         autoDescription: bool | None = None
         description: str | None = Field(default=None, max_length=4500)
         autoThumbnail: bool | None = None
+        style: str | None = Field(default=None, max_length=40)
+        design: dict[str, Any] | None = None
         coverUploadId: str | None = Field(default=None, max_length=40)
         autoPublish: bool | None = None
         acknowledgeAutoPublish: bool = False
@@ -1401,7 +1493,7 @@ def create_app(platform: Platform) -> FastAPI:
         out.update({"theme": cfg.get("theme"), "count": cfg.get("targetCount"), "made": SR.episodes_made(s, p), "remaining": SR.remaining(s, p),
                     "autoTitle": cfg.get("autoTitle", True), "titleTemplate": cfg.get("titleTemplate") or SR.DEFAULT_TITLE,
                     "autoDescription": cfg.get("autoDescription", True), "description": cfg.get("description") or "",
-                    "autoThumbnail": cfg.get("autoThumbnail", True), "episodes": episodes,
+                    "autoThumbnail": cfg.get("autoThumbnail", True), "style": cfg.get("style"), "design": cfg.get("design"), "episodes": episodes,
                     "coverUrl": signed_url(platform.settings, platform.storage, cover, now=platform.now().timestamp())
                     if cover is not None and cover.workspace_id == p.workspace_id and cover.deleted_at is None else None})
         return out
@@ -1434,7 +1526,8 @@ def create_app(platform: Platform) -> FastAPI:
         try:
             schedule = SR.normalize_schedule(body.schedule.model_dump(), today=platform.now().date().isoformat())
             cfg = SR.normalize_settings({"theme": body.theme, "count": body.count, "autoTitle": body.autoTitle, "titleTemplate": body.titleTemplate,
-                                         "autoDescription": body.autoDescription, "description": body.description, "autoThumbnail": body.autoThumbnail})
+                                         "autoDescription": body.autoDescription, "description": body.description, "autoThumbnail": body.autoThumbnail,
+                                         "style": checked_style(body.style), "design": body.design})
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if not cfg["autoThumbnail"]:
@@ -1461,7 +1554,9 @@ def create_app(platform: Platform) -> FastAPI:
         if not p.series:
             raise HTTPException(status_code=404, detail="Not found.")
         changes = body.model_dump(exclude_unset=True)
-        upd: dict[str, Any] = {k: changes[k] for k in ("theme", "autoTitle", "titleTemplate", "autoDescription", "description", "autoThumbnail") if k in changes}
+        upd: dict[str, Any] = {k: changes[k] for k in ("theme", "autoTitle", "titleTemplate", "autoDescription", "description", "autoThumbnail", "design") if k in changes}
+        if "style" in changes:
+            upd["style"] = checked_style(changes["style"])
         if changes.get("keepGoing"):
             upd["count"] = None
         elif changes.get("count") is not None:

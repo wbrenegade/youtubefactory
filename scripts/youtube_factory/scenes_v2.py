@@ -79,6 +79,10 @@ class StageScene:
 
     def draw_background(self, c: Canvas) -> None:
         c.rect((0, 0, self.W, self.H), fill=rgba(CARD))
+        from .core.themes import active_style
+
+        if not active_style().get("grid", True):
+            return
         step = 48
         for x in range(0, int(self.W) + step, step):
             c.line([(x, 0), (x, self.H)], rgba((70, 92, 108), 0.10 if x % (step * 4) else 0.2), 1, joint=None)

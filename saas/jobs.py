@@ -221,8 +221,14 @@ class JobRun:
 
             self.character = character_for_job(platform, s, job.workspace_id, topic.character_id if topic else None) if self.ai_visuals_allowed else None
             self.clip_model = (topic.clip_model if topic else None) or None
-            self.style = (topic.style if topic else None) or None   # NULL: FaceFree picks a look the workspace has not used lately
             ws = s.get(Workspace, job.workspace_id)
+            self.style = (topic.style if topic else None) or None   # NULL: FaceFree picks a look the workspace has not used lately
+            self.design = (topic.design if topic else None) or None   # the customer's own colours, fonts and layout on top of it
+            if not self.style and not self.design:   # nothing picked for this video: the workspace's default design, if it has one
+                saved = (ws.designs if ws else None) or {}
+                mine = next((d for d in saved.get("saved") or [] if d.get("id") == saved.get("defaultId")), None)
+                if mine:
+                    self.style, self.design = mine.get("style") or None, mine.get("design") or None
             self.voice = (topic.voice if topic else None) or (ws.voice if ws else None) or None   # NULL: the default narrator
             self.pace = (topic.pace if topic else None) or (ws.pace if ws else None) or None
             from scripts.youtube_factory.core.voices import PREMIUM_DEFAULT, PREMIUM_STORY_DEFAULT, is_premium
@@ -981,6 +987,8 @@ class FactoryPipelineEngine:
         # the narrator is chosen when the video is made, so a retried video uses the current voice settings
         project.write("topic.json", {**project.read("topic.json"), "narration": run.narration_for(root, project)})
         project.write("topic.json", run.with_music(project.read("topic.json")))
+        project.write("topic.json", {**project.read("topic.json"), "design": run.design,   # kept with the project: Edit Scene renders with it too
+                                     **({"theme": run.style} if run.style and (root / "themes" / f"{run.style}.json").is_file() else {})})
         if run.format == "commentary" and not project.path("script.json").exists():
             with run.stage("RESEARCHING", paid=True, repeatable=True):   # the "research" of a commentary video: watch the footage
                 run.prepare_footage(settings, project)
