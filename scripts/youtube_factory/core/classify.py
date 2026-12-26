@@ -136,13 +136,22 @@ EVENT_TOPIC_RE = re.compile(
     r"cold cases?|unsolved (\w+ )?(cases?|mysteries|crimes?|disappearances?)|kidnappings?|disappearances|(plane|train|airline) (crash(es)?|hijackings?)|hijackings?|"
     r"shipwrecks?|survival stories|rescue (missions?|stories)|hostage (situations?|crisis|crises)|con artists?|hoaxes|mobsters?|mafia|"
     r"(craziest|wildest|dumbest|famous|notorious|infamous|worst|biggest) (\w+ )?(criminals?|crimes?|arrests?|scams?|disasters?))\b", re.I)
+# 2026-12-25: "Top 5 road rage moments caught on camera" was researched as general education: local TV news, which is where such
+# incidents are reported, counted as low-trust there and its claims were held. Needs a word for the incidents themselves, so
+# "Dangers of road rage" stays an explainer and "Funniest animals caught on camera" is not news.
+_INCIDENT = (r"(moments?|incidents?|cases?|attacks?|encounters?|confrontations?|fights?|shootings?|stories|crash(es)?|collisions?|wrecks?|accidents?|"
+             r"arrests?|crimes?|robber(y|ies)|robbers?|thefts?|thieves|thief|burglar\w*|carjack\w*|assaults?|hit[- ]and[- ]runs?|road rage)")
+CAMERA_EVENT_RE = re.compile(
+    r"\broad[- ]rage (\w+ ){0,2}" + _INCIDENT + r"\b|\broad[- ]rage\b.*\bcaught on\b|\b(craziest|wildest|worst|scariest|most \w+) road[- ]rage\b|"
+    r"\bdash ?-?cam (\w+ ){0,2}" + _INCIDENT + r"\b|\b(crash(es)?|collisions?|wrecks?|accidents?|arrests?|crimes?|robber(y|ies)|robbers?|thefts?|thieves|burglar\w*|"
+    r"carjack\w*|assaults?|shootings?|hit[- ]and[- ]runs?)\b.*\bcaught on (\w+ )?(camera|cam|dash ?-?cam|bodycam|video|tape|cctv)\b", re.I)
 NOT_EVENT_RE = re.compile(r"^\s*(how (do|does|can|to)|why (do|does|are|is)|what (is|are|causes?))\b|\b(movies?|films?|scenes?|tv|shows?|series|songs?|games?|books?|novels?)\b", re.I)
 
 
 def is_event_topic(idea: str) -> bool:
     """A topic about real incidents (chases, heists, escapes, crimes, crashes, rescues)."""
     t = idea.replace("’", "'")
-    return bool(EVENT_TOPIC_RE.search(t)) and not NOT_EVENT_RE.search(t)
+    return bool(EVENT_TOPIC_RE.search(t) or CAMERA_EVENT_RE.search(t)) and not NOT_EVENT_RE.search(t)
 
 
 def refine_domain(domain: str, idea: str) -> str:

@@ -128,6 +128,30 @@ class RealEventsTests(unittest.TestCase):
                   "How do I escape a rip current?", "What causes plane crashes?"):
             self.assertNotEqual(refine_domain("general_education", t), "real_events", t)
 
+    def test_incidents_caught_on_camera_use_the_real_events_profile(self) -> None:
+        """2026-12-25: "Top 5 road rage moments caught on camera" stopped with 3 verified facts as general education."""
+        from scripts.youtube_factory.core.classify import classify, refine_domain
+        from scripts.youtube_factory.core.profiles import load_profile
+        from scripts.youtube_factory.phase5.relevance import assess_relevance
+
+        for t in ("Top 5 road rage moments caught on camera", "Craziest road rage incidents", "Top 5 dashcam crashes", "Worst dash cam accidents",
+                  "Robberies caught on camera", "Top 10 car thefts caught on video", "Road rage caught on camera"):
+            self.assertEqual(refine_domain("general_education", t), "real_events", t)
+            self.assertEqual(refine_domain("automotive", t), "real_events", t)
+        self.assertEqual(classify(ROOT, "Top 5 road rage incidents").domain, "real_events")
+        for t in ("How to avoid road rage", "Why do people get road rage?", "The dangers of road rage", "Best dash cams of 2026", "What is a dash cam?",
+                  "Funniest animals caught on camera", "Ghosts caught on camera", "Funniest bloopers caught on camera", "Road rage scenes in movies"):
+            self.assertNotEqual(refine_domain("general_education", t), "real_events", t)
+        prof = load_profile(ROOT, "real_events")
+        policy = prof["source_policy"]
+        self.assertIn("abc7chicago.com", policy["tiers"]["B"]["domains"])
+        self.assertLessEqual(len(policy["trusted_search_domains"]), 100)   # the search tool's limit
+        self.assertEqual(len(policy["trusted_search_domains"]), len(set(policy["trusted_search_domains"])))
+        page = "Police said the road rage incident began at a light. The Audi driver struck the Camry and drove off while a witness recorded. " * 8
+        a = assess_relevance(page, title="Road rage in Rogers Park", url="https://abc7chicago.com/post/x", idea="Top 5 road rage moments caught on camera",
+                             profile=prof, questions=[], tier="B")
+        self.assertTrue(a["usable"], a["reasons"])
+
     def test_a_chase_article_is_relevant(self) -> None:
         from scripts.youtube_factory.core.profiles import load_profile
         from scripts.youtube_factory.phase5.relevance import assess_relevance, topic_concepts
