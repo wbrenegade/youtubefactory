@@ -57,6 +57,8 @@ STATIC = {
                 "Compare FaceFree plans for faceless YouTube videos: Starter, Creator and Pro, monthly or yearly. Your first video is free with no card needed."),
     "use-cases": ("What You Can Make with FaceFree: Video Types",
                   "Faceless explainers, top-10 lists, news recaps, narrated stories, gameplay commentary, Shorts and cartoon episodes: everything FaceFree can make."),
+    "how-to-use": ("How to Use FaceFree: Step-by-Step Guide",
+                   "Set up your account, connect your YouTube channel, make and edit a faceless video, then post or schedule it. Every FaceFree feature, step by step."),
     "signup": ("Make Your First Faceless Video Free | FaceFree", "Create a FaceFree account and make your first faceless YouTube video free. No card needed."),
     "login": ("Log in | FaceFree", "Log in to your FaceFree studio."),
     "privacy": ("Privacy Policy | FaceFree", "What FaceFree collects, why, who it is shared with, and how YouTube data is handled and deleted."),
@@ -97,9 +99,18 @@ def landing_pages(dist: Path | None = None) -> dict[str, dict[str, Any]]:
     return {}
 
 
+def guide(dist: Path | None = None) -> dict[str, Any]:
+    """The How to use guide (ui/frontend/public/how-to.json, copied into dist by the build)."""
+    for base in ([dist] if dist else []) + [REPO_PUBLIC]:
+        f = Path(base) / "how-to.json"
+        if f.is_file():
+            return json.loads(f.read_text(encoding="utf-8"))
+    return {"h1": "How to use FaceFree", "lede": STATIC["how-to-use"][1], "groups": []}
+
+
 def public_paths(dist: Path | None = None) -> list[str]:
     """Indexable paths, in sitemap order ("" is the homepage)."""
-    return ["", "pricing", "use-cases", *landing_pages(dist), "signup", "privacy", "terms", "data-deletion", "contact"]
+    return ["", "pricing", "use-cases", "how-to-use", *landing_pages(dist), "signup", "privacy", "terms", "data-deletion", "contact"]
 
 
 def _known(path: str, pages: dict[str, Any]) -> bool:
@@ -144,12 +155,12 @@ def breadcrumbs(base: str, trail: list[tuple[str, str]]) -> dict[str, Any]:
 # ---------------------------------------------------------------- static body text (replaced by React on load)
 def _nav(pages: dict[str, Any]) -> str:
     links = "".join(f'<a href="/{e(s)}">{e(p.get("nav") or p["h1"])}</a>' for s, p in pages.items())
-    return (f'<header class="pub-nav"><a class="brand" href="/">FaceFree</a><nav aria-label="Main"><a href="/use-cases">What you can make</a>'
+    return (f'<header class="pub-nav"><a class="brand" href="/">FaceFree</a><nav aria-label="Main"><a href="/how-to-use">How to use</a><a href="/use-cases">What you can make</a>'
             f'<a href="/pricing">Pricing</a><a href="/login">Log in</a><a href="/signup">Start free</a></nav></header>'), links
 
 
 def _footer(links: str) -> str:
-    return (f'<footer class="pub-footer"><nav aria-label="Video types">{links}</nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'
+    return (f'<footer class="pub-footer"><nav aria-label="Video types">{links}</nav><a href="/how-to-use">How to use</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'
             f'<a href="/data-deletion">Data deletion</a><a href="/contact">Contact</a></footer>')
 
 
@@ -194,6 +205,36 @@ def hub_body(pages: dict[str, Any]) -> str:
                  f'<div class="feature-grid">{cards}</div></section></div>', pages)
 
 
+def _rich(text: str) -> str:
+    """**bold** and [label](target) in the guide's text, everything else escaped."""
+    out = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", e(text))
+    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', out)
+
+
+def _guide_block(b: dict[str, Any]) -> str:
+    if "h" in b:
+        return f"<h3>{e(b['h'])}</h3>"
+    if "steps" in b or "list" in b:
+        tag, items = ("ol", b["steps"]) if "steps" in b else ("ul", b["list"])
+        return f"<{tag}>" + "".join(f"<li>{_rich(x)}</li>" for x in items) + f"</{tag}>"
+    if "table" in b:
+        head = "".join(f"<th>{e(x)}</th>" for x in b["table"]["head"])
+        rows = "".join("<tr>" + "".join(f"<td>{e(x)}</td>" for x in r) + "</tr>" for r in b["table"]["rows"])
+        return f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+    return f"<p>{_rich(b.get('p') or b.get('note') or '')}</p>"
+
+
+def guide_body(g: dict[str, Any], pages: dict[str, Any]) -> str:
+    out = []
+    for sec in (sec for grp in g["groups"] for sec in grp["sections"]):
+        img = sec.get("image")
+        out.append(f'<section id="{e(sec["id"])}"><h2>{e(sec["title"])}</h2>' + (f"<p>{_rich(sec['intro'])}</p>" if sec.get("intro") else "")
+                   + (f'<img src="{e(img["src"])}" alt="{e(img["alt"])}" loading="lazy" width="1200" height="750" />' if img else "")
+                   + (_faq_html(sec["faq"]) if sec.get("faq") else "") + "".join(_guide_block(b) for b in sec["blocks"]) + "</section>")
+    return _wrap(f'<div class="wrap guide-page"><header class="guide-head"><h1>{e(g["h1"])}</h1><p>{e(g["lede"])}</p></header>'
+                 f'<div class="guide-body">{"".join(out)}</div></div>', pages)
+
+
 def simple_body(title: str, description: str, pages: dict[str, Any]) -> str:
     return _wrap(f'<div class="wrap"><section class="pub-section"><h1>{e(title)}</h1><p>{e(description)}</p></section></div>', pages)
 
@@ -220,6 +261,11 @@ def page_meta(path: str, *, base: str, plans: list[dict[str, Any]], dist: Path |
         elif path == "pricing":
             body = simple_body("Pricing", desc, pages)
             graph = [software(base, plans), breadcrumbs(base, [("Home", ""), ("Pricing", "pricing")])]
+        elif path == "how-to-use":
+            g = guide(dist)
+            body = guide_body(g, pages)
+            faq = [x for grp in g["groups"] for sec in grp["sections"] for x in sec.get("faq", [])]
+            graph = ([faq_page(faq)] if faq else []) + [breadcrumbs(base, [("Home", ""), ("How to use", "how-to-use")])]
         elif path == "use-cases":
             body = hub_body(pages)
             graph = [breadcrumbs(base, [("Home", ""), ("What you can make", "use-cases")])]
@@ -256,7 +302,7 @@ def render(template: str, meta: PageMeta, *, base: str) -> str:
 
 def sitemap(base: str, dist: Path | None = None, lastmod: str | None = None) -> str:
     def entry(p: str) -> str:
-        pri = "1.0" if p == "" else "0.8" if p in landing_pages(dist) or p in ("pricing", "use-cases") else "0.3"
+        pri = "1.0" if p == "" else "0.8" if p in landing_pages(dist) or p in ("pricing", "use-cases", "how-to-use") else "0.3"
         lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
         return f"<url><loc>{e(base)}/{e(p)}</loc>{lm}<priority>{pri}</priority></url>"
     return ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -272,5 +318,5 @@ def llms_txt(base: str, plans: list[dict[str, Any]], dist: Path | None = None) -
              "download it or post it to their own channel after approving it. " + (f"Plans: {prices}; first video free." if prices else "First video free."),
              "", "## Video types", ""]
     lines += [f"- [{p.get('nav') or p['h1']}]({base}/{s}): {p['description']}" for s, p in pages.items()]
-    lines += ["", "## More", "", f"- [Pricing]({base}/pricing)", f"- [Privacy Policy]({base}/privacy)", f"- [Terms of Service]({base}/terms)"]
+    lines += ["", "## More", "", f"- [How to use FaceFree]({base}/how-to-use)", f"- [Pricing]({base}/pricing)", f"- [Privacy Policy]({base}/privacy)", f"- [Terms of Service]({base}/terms)"]
     return "\n".join(lines) + "\n"

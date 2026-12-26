@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Activity, Archive, ArchiveRestore, BarChart3, Bell, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Layers, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Mic, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Shuffle, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
+import { Activity, Archive, ArchiveRestore, BarChart3, Bell, BookOpen, CalendarClock, Camera, Check, CheckSquare, ChevronRight, Clapperboard, Copy, CreditCard, Download, Film, Folder, FolderPlus, ImagePlus, Layers, Lightbulb, LifeBuoy, LoaderCircle, LogOut, Menu, Mic, MoreHorizontal, Play, RefreshCw, RotateCcw, Settings, ShieldCheck, Shuffle, Smile, Sparkles, Trash2, UserRound, Wand2, X, Youtube } from 'lucide-react'
 import { api, requestId, type AnyRecord, ApiError } from './api'
 import { AUTO_LOOK, LookPicker, lookBody, type Look } from './design'
+import { Guide } from './guide'
 import { Brand, PlanCards, useConfig } from './root'
 
 function useData<T = AnyRecord>(path: string, pollMs = 0) {
@@ -180,7 +181,7 @@ export function CustomerApp() {
         {usage && <div className="credit-meter"><div className="cm-top"><span>{usage.planName} plan</span><span><b>{usage.videoCreditsRemaining}</b> of {usage.videoCreditsTotal} left{usage.bonusVideos ? ` +${usage.bonusVideos}` : ''}</span></div>
           <div className="meter" role="meter" aria-label="Videos left this month" aria-valuemin={0} aria-valuemax={usage.videoCreditsTotal} aria-valuenow={usage.videoCreditsRemaining}><i style={{ width: `${usage.videoCreditsTotal ? (usage.videoCreditsRemaining / usage.videoCreditsTotal) * 100 : 0}%` }} /></div>
           <Link to="/app/settings/billing">{usage.videoCreditsRemaining || usage.bonusVideos ? 'See plans' : 'Get more videos'}</Link></div>}
-        <nav className="nav-group">{link('/app/settings', 'Settings', Settings)}{me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={18} /><span>Admin</span></NavLink>}</nav>
+        <nav className="nav-group">{link('/app/help', 'How to use', BookOpen)}{link('/app/settings', 'Settings', Settings)}{me.data.isAdmin && <NavLink to="/app/admin" className={({ isActive }) => `nav-link admin ${isActive ? 'active' : ''}`}><ShieldCheck size={18} /><span>Admin</span></NavLink>}</nav>
         <div className="account"><span className="avatar" aria-hidden="true">{initial}</span><div><b>{me.data.workspace.name}</b><small>{me.data.email}</small></div>
           <button className="icon-button" aria-label="Log out" title="Log out" onClick={() => void logout()}><LogOut size={17} /></button></div></div></aside>
     <main className="main">
@@ -189,7 +190,7 @@ export function CustomerApp() {
       {(me.data.workspace.status === 'suspended' || me.data.workspace.generationDisabled || me.data.workspace.publishingDisabled) && <div className="warn-box">Some features are paused for this workspace. Your data is safe. <Link className="text-link" to="/app/settings/support">Contact support</Link></div>}
       <Routes>
         <Route index element={me.data.onboarded ? <HomePage usage={usage} onChange={() => { void ws.reload(); void videos.reload() }} /> : <Onboarding onDone={me.reload} />} />
-        <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage onChange={() => void videos.reload()} />} /><Route path="characters" element={<CharactersPage />} />
+        <Route path="topics" element={<TopicsPage />} /><Route path="videos" element={<VideosPage />} /><Route path="videos/:id" element={<VideoPage onChange={() => void videos.reload()} />} /><Route path="characters" element={<CharactersPage />} /><Route path="help" element={<Guide />} />
         {cartoonsOn && <Route path="cartoons" element={<CartoonsPage />} />}
         <Route path="series" element={<SeriesPage />} /><Route path="automation" element={<AutomationPage />} /><Route path="analytics" element={<AnalyticsPage />} /><Route path="channels" element={<ChannelsPage />} />
         <Route path="settings/*" element={<SettingsPage me={me.data} />} />{me.data.isAdmin && <Route path="admin" element={<AdminPage />} />}
@@ -205,7 +206,7 @@ function Onboarding({ onDone }: { onDone: () => void }) {
   return <div className="onboard"><ol className="onboard-steps" aria-label="Setup steps">{steps.map((s, i) => <li key={s} className={i === step ? 'cur' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Check size={12} /> : i + 1}</span>{s}</li>)}</ol>
     {cur === 'First video' ? <Composer title="Make your first video" sub="Type the question your video should answer. You can leave while it is being made; we’ll email you when it’s ready." onStarted={() => void finish()} />
       : <div className="panel onboard-body">
-        {cur === 'Welcome' && <><h1>Welcome to FaceFree</h1><p className="hint" style={{ fontSize: 16 }}>{yt ? 'In a couple of minutes you’ll have a plan, a connected channel and your first video on the way.' : 'In a minute you’ll have your first video on the way. When it’s ready you download it and upload it to your channel in YouTube Studio.'} You can skip any step.</p></>}
+        {cur === 'Welcome' && <><h1>Welcome to FaceFree</h1><p className="hint" style={{ fontSize: 16 }}>{yt ? 'In a couple of minutes you’ll have a plan, a connected channel and your first video on the way.' : 'In a minute you’ll have your first video on the way. When it’s ready you download it and upload it to your channel in YouTube Studio.'} You can skip any step. The <Link className="text-link" to="/app/help">How to use guide</Link> explains everything.</p></>}
         {cur === 'Plan' && <><h2>Choose or confirm your plan</h2><BillingPanel compact /></>}
         {cur === 'Connect YouTube' && <><h2>Connect YouTube</h2><p className="hint">Optional. Without it you download each video and upload it yourself. You can also do this later from Channels.</p><div><ConnectButton /></div></>}
         {cur === 'Channel profile' && <><h2>Pick your channel’s topic type</h2><p className="hint">This sets the research rules and tone for videos made for that channel.</p><ChannelList /></>}
@@ -1544,7 +1545,7 @@ function SettingsPage({ me }: { me: AnyRecord }) {
         <Route path="voice" element={<VoiceSettings />} />
         <Route path="notifications" element={<div className="settings-body"><div className="panel"><h2>Email me when</h2><NotificationPrefs /></div></div>} />
         <Route path="account" element={account} />
-        <Route path="support" element={<div className="settings-body"><div className="panel"><h2>Contact support</h2><p className="hint">We usually reply within two working days.</p><ContactSupport /></div></div>} />
+        <Route path="support" element={<div className="settings-body"><div className="panel"><h2>Contact support</h2><p className="hint">Most answers are in the <Link className="text-link" to="/app/help">How to use guide</Link>. We usually reply within two working days.</p><ContactSupport /></div></div>} />
         <Route path="*" element={account} />
       </Routes></div></div>
 }

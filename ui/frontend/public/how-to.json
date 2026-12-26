@@ -1,0 +1,425 @@
+{
+  "note": "The How to use guide (/how-to-use, and inside the app at /app/help). One source for the React page (saas/guide.tsx) and the server's HTML (saas/seo.py). Text may use **bold** and [links](/path). Button and field names must match the app exactly: tests/test_how_to.py checks them against the source.",
+  "title": "How to Use FaceFree: Step-by-Step Guide",
+  "description": "Set up your account, connect your YouTube channel, make and edit a faceless video, then post or schedule it. Every FaceFree feature, step by step.",
+  "h1": "How to use FaceFree",
+  "lede": "Everything from creating your account to posting your video, in the order you'll need it. New here? Do the quick start, then come back when you want more control.",
+  "groups": [
+    {
+      "name": "Get started",
+      "sections": [
+        {
+          "id": "quick-start",
+          "title": "Quick start: your first video",
+          "intro": "Your first video is free and needs no card. You also don't need a YouTube channel yet.",
+          "blocks": [
+            {"steps": [
+              "[Create an account](/signup) and open your **Studio**.",
+              "Type a topic in the big box, such as \"Why do cats purr?\", and press **Make video**.",
+              "Wait for the email. A video usually takes under an hour, and you can close the page.",
+              "Open the video, watch all of it, tick the box to say you watched it, and press **Approve video**.",
+              "Press **Download MP4** and upload it to YouTube yourself, or [connect your channel](#connect-youtube) and press **Post to YouTube**."
+            ]}
+          ]
+        },
+        {
+          "id": "account",
+          "title": "Create your account",
+          "blocks": [
+            {"steps": [
+              "Go to [Start free](/signup). Enter your email, a password of at least 10 characters and, if you like, your channel or studio name.",
+              "Press **Create account**.",
+              "Open the email we send you and click the link to verify your address. If it isn't there, check your spam folder or press **Send a new link** at the top of the app.",
+              "Follow the short setup: plan, YouTube, channel topic, first video. You can skip any step and do it later."
+            ]},
+            {"note": "Forgot your password? Use [Reset your password](/reset-password) and we'll email you a link."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "YouTube",
+      "sections": [
+        {
+          "id": "youtube-channel",
+          "title": "Set up a YouTube channel",
+          "intro": "Already have a channel? Skip to [connecting it](#connect-youtube). These steps happen on YouTube, so the wording there may change.",
+          "blocks": [
+            {"steps": [
+              "Go to [youtube.com](https://www.youtube.com) and sign in with the Google account you want to use.",
+              "Click your profile picture at the top right, then **Create a channel**.",
+              "Choose a name and a handle (the @name people see), add a picture and confirm.",
+              "Verify your phone number at [youtube.com/verify](https://www.youtube.com/verify). YouTube asks for this before it lets you use your own thumbnails or upload videos longer than 15 minutes.",
+              "Open [YouTube Studio](https://studio.youtube.com) and use **Customization** to add a banner and a short description of what the channel is about."
+            ]},
+            {"note": "Pick one subject and stay with it. It helps viewers know what to expect, and each channel in FaceFree has one topic type."}
+          ]
+        },
+        {
+          "id": "connect-youtube",
+          "title": "Connect your channel to FaceFree",
+          "intro": "Connecting is optional. It lets FaceFree upload the videos you approve, and it is needed for series and schedules.",
+          "image": {"src": "/assets/guide/channels.webp", "alt": "The Channels page with a Connect YouTube button and one connected channel", "caption": "Channels: connect, then set the topic type."},
+          "blocks": [
+            {"steps": [
+              "In the app, open [Channels](/app/channels) and press **Connect YouTube**.",
+              "Sign in on Google's own page. FaceFree never sees your Google password.",
+              "If Google shows more than one account or channel, choose the exact channel you want to post to.",
+              "Allow the permissions Google lists. FaceFree needs both: one to see which channel you chose, one to upload your videos. If there are tick boxes, tick them all.",
+              "You come back to **Channels**, where your channel now says **Connected**.",
+              "Set the channel's **Topic type**, for example History or Gaming."
+            ]},
+            {"note": "The topic type matters. A video can only be made for a channel when both have the same topic type, so pick the one that fits most of your videos."},
+            {"h": "If it doesn't connect"},
+            {"list": [
+              "**\"That Google account has no YouTube channel\"**: [create a channel](#youtube-channel) first, or sign in with the account that owns it.",
+              "**\"YouTube upload and read permissions are required\"**: a box was left unticked. Press **Connect YouTube** again and allow everything listed.",
+              "**\"Already connected to another workspace\"**: the channel is linked to a different FaceFree account. Disconnect it there first.",
+              "**\"Plan channel limit reached\"**: disconnect a channel or [move to a bigger plan](/app/settings).",
+              "**The connection link expired**: start again from **Channels** and finish the Google steps in one go."
+            ]},
+            {"h": "Reconnect or disconnect"},
+            {"p": "If a channel stops saying Connected, press **Reconnect** and sign in with the same channel. To remove FaceFree's access, press **Disconnect**, or remove it in [your Google account](https://myaccount.google.com/permissions). Videos already on YouTube are not touched."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Make a video",
+      "sections": [
+        {
+          "id": "make-a-video",
+          "title": "Make a video",
+          "image": {"src": "/assets/guide/studio.webp", "alt": "The Studio with a topic typed in and the Make video button", "caption": "The Studio: type a topic, choose a channel, press Make video."},
+          "blocks": [
+            {"steps": [
+              "Open your [Studio](/app) and type your topic.",
+              "Choose the **Topic type**. It decides which kinds of sources FaceFree looks in.",
+              "Under **Post to**, choose your channel, or leave it on **No channel: I'll download it**.",
+              "Open **More options** if you want to choose the video type, voice, music or look. You can skip this.",
+              "Press **Make video**."
+            ]},
+            {"h": "Write a topic that works"},
+            {"list": [
+              "Be specific. \"Why does my car shake at 60 mph?\" works better than \"car problems\".",
+              "Ask about one thing. Two questions make two better videos.",
+              "Choose something people have written about. FaceFree stops when it can't find enough evidence.",
+              "Use **Notes for the writer** for the angle, the audience, or things to cover or avoid."
+            ]},
+            {"h": "Video types"},
+            {"p": "FaceFree works out the type from your title. To choose it yourself, use **Video type** under **More options**."},
+            {"table": {"head": ["Type", "What you get", "Example title"], "rows": [
+              ["Explainer", "A researched answer to a question", "Why do cats purr?"],
+              ["Top list", "A countdown to #1, with up to 10 entries", "Top 5 fastest trains"],
+              ["News", "What is confirmed, kept apart from rumors", "GTA 6: everything we know"],
+              ["Story", "Original fiction with AI pictures. Nothing is researched", "A story about a lighthouse keeper"],
+              ["Commentary", "Narration over a recording you upload", "My best gameplay highlights"]
+            ]}}
+          ]
+        },
+        {
+          "id": "voice-music",
+          "title": "Choose the voice and music",
+          "blocks": [
+            {"list": [
+              "**Voice**: pick a narrator under **More options** and press **Listen** to hear it. Standard narrators come with every plan. Premium narrators need a paid plan.",
+              "**Pace**: Relaxed, Natural or Brisk.",
+              "**Background music**: **Auto** suits the video type. You can also pick a mood or **No music**. FaceFree makes the music itself.",
+              "**Your defaults**: set the voice, pace and music for every new video in [Settings, Voice and music](/app/settings/voice)."
+            ]},
+            {"h": "Use your own voice (Creator and Pro)"},
+            {"steps": [
+              "Open [Settings, Voice and music](/app/settings/voice) and find **Your own voice**.",
+              "Press **Record** and read for 20 to 30 seconds somewhere quiet, or press **Upload a recording**.",
+              "Give it a name, confirm that it is your voice or that you have permission, and press **Save voice**.",
+              "Press **Make default**, or pick it under **Voice** when you make a video."
+            ]},
+            {"note": "If a premium narrator can't read a script, for example because the voice service refuses a violent line, the whole video is read by a standard narrator instead. Listen for this when you review."}
+          ]
+        },
+        {
+          "id": "design",
+          "title": "Change the look: colors, fonts and layout",
+          "intro": "Leave **Look** on **Switch it up** and each video gets a different style. To keep one style for your channel, choose it before you make the video.",
+          "image": {"src": "/assets/guide/design.webp", "alt": "The design editor with a live preview, color fields and font menus", "caption": "The design editor shows a preview as you change things."},
+          "blocks": [
+            {"steps": [
+              "Open **More options** and find **Look**. Pick a ready-made look.",
+              "For more control, open **Advanced: customize layout, colors and fonts**.",
+              "Change the colors, fonts, title position, captions, picture movement and cover style. The preview updates as you go.",
+              "Under **Save this design**, type a name and press **Save**.",
+              "Tick **Use it for all new videos** before saving to make it your default."
+            ]},
+            {"note": "The look can't be changed after a video is made, so check the preview first. If a color would be hard to read, FaceFree adjusts the shade and tells you."}
+          ]
+        },
+        {
+          "id": "your-clips",
+          "title": "Use your own clips or gameplay (Creator and Pro)",
+          "intro": "FaceFree finds stock footage and pictures by itself. Add your own when you want viewers to see something particular.",
+          "blocks": [
+            {"h": "Add clips to a normal video"},
+            {"steps": [
+              "In the Studio, set **Video clips** to **My clips, and FaceFree fills the rest**, or to **Only my clips**.",
+              "Tick the box to confirm you have the rights to use the clips.",
+              "Press **Add clips**. You can add up to 10, as MP4, MOV, WebM or MKV, up to 2 GB each.",
+              "Say what each clip shows, such as \"#3\" or \"the bridge opening\". FaceFree uses that to put it in the right place."
+            ]},
+            {"h": "Make a commentary video"},
+            {"steps": [
+              "Put \"gameplay\" or \"highlights\" in the title, or choose the commentary type. A **Your footage** box appears.",
+              "Tick the rights box, press **Add footage** and choose your recording, up to 30 minutes each.",
+              "Press **Make video** and stay on the page until the upload finishes. FaceFree picks the best moments and talks over them."
+            ]},
+            {"note": "Only upload footage you recorded or have the rights to use. Clips copied from other creators can get your channel a copyright strike."}
+          ]
+        },
+        {
+          "id": "characters-clips",
+          "title": "Characters and AI video clips",
+          "blocks": [
+            {"list": [
+              "**Characters (Pro)**: open [Characters](/app/characters), describe an original host or mascot and press **Draw character**. Then choose it under **More options** when you make a video.",
+              "**AI video clips (Creator and Pro)**: some AI pictures become short moving clips. Under **More options** you can see how many clips you have left, choose the clip model or turn clips off."
+            ]}
+          ]
+        },
+        {
+          "id": "while-it-is-made",
+          "title": "While your video is being made",
+          "intro": "**In the works** on your Studio shows each stage: research, script, narration, visuals, render and quality check.",
+          "blocks": [
+            {"list": [
+              "You can leave the page. We email you when the video is ready.",
+              "**Cancel** stops it, though not always at once: the step in progress may finish first.",
+              "**Stopped** means FaceFree couldn't finish. The message says why. Press **Try again**, or **Drop it** and use a different topic.",
+              "A video that stops doesn't cost you one of your monthly videos. Only a finished video does."
+            ]},
+            {"note": "If it stopped because there wasn't enough evidence, make the topic more specific or choose one that has been covered more widely."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Review and edit",
+      "sections": [
+        {
+          "id": "review",
+          "title": "Review and approve",
+          "image": {"src": "/assets/guide/review.webp", "alt": "A finished video with the review box and Approve video button", "caption": "Watch it, change what you need to, then approve."},
+          "blocks": [
+            {"steps": [
+              "Open the video from **Ready for you to review** in the Studio, or from [Videos](/app/videos).",
+              "Watch it all the way through. AI can get facts wrong, and you are responsible for what you post.",
+              "Fix anything you don't like: [edit the scenes](#edit-scenes) or [change the thumbnail](#thumbnail).",
+              "Tick **I watched this video and it is ready to post** and press **Approve video**."
+            ]},
+            {"p": "While you watch, check names, dates and numbers, whether the pictures match the words, and whether the narrator says names correctly."}
+          ]
+        },
+        {
+          "id": "edit-scenes",
+          "title": "Edit the scenes",
+          "intro": "You can change what a scene says and shows, or remove it. Edits don't use up a video.",
+          "image": {"src": "/assets/guide/scenes.webp", "alt": "The scene editor with narration, headline, card text and picture choices", "caption": "Each scene has its own narration, headline, card text and picture."},
+          "blocks": [
+            {"steps": [
+              "On the video's page, press **Edit scenes**.",
+              "Click a time to jump to that scene in the player, then press **Edit** next to the scene.",
+              "Change the **Narration** (up to 90 words), the **Headline** or the **Card text**.",
+              "Under **Picture**, keep FaceFree's pick, choose **No picture, just the card**, or choose **My own picture** and upload one.",
+              "To cut a scene, press **Remove this scene**. **Put back the original** undoes your changes to it.",
+              "Change as many scenes as you need, then press **Render with changes** once.",
+              "Watch the new version and approve it again."
+            ]},
+            {"list": [
+              "Each video can be rendered again 5 times, so make all your changes before you render.",
+              "Only changed scenes get new narration.",
+              "Your current video stays in place until the new one is ready.",
+              "Edit before you post. YouTube doesn't let anyone replace a video that is already up.",
+              "Cartoon episodes can't be edited scene by scene."
+            ]},
+            {"note": "If a name is read wrongly, spell it the way it sounds in the narration, then check the captions, because they use the same words."}
+          ]
+        },
+        {
+          "id": "thumbnail",
+          "title": "Change the thumbnail",
+          "blocks": [
+            {"steps": [
+              "On the video's page, find **Thumbnail**.",
+              "Pause the video on a good moment and press **Use the paused frame**, or press **Upload an image** (PNG, JPG or WebP, up to 25 MB).",
+              "Press **Use the original** if you change your mind."
+            ]},
+            {"p": "Your image is cropped to 16:9 (1280×720). Do this before you post."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Post it",
+      "sections": [
+        {
+          "id": "post",
+          "title": "Post to YouTube from FaceFree",
+          "intro": "You need an approved video and a [connected channel](#connect-youtube).",
+          "image": {"src": "/assets/guide/post.webp", "alt": "The Post to YouTube form with title, description, visibility and schedule", "caption": "The posting form appears after you approve."},
+          "blocks": [
+            {"steps": [
+              "Open the approved video. **Post to YouTube** is beside the player.",
+              "Check the **Title**, up to 100 characters.",
+              "Fill in the **Description** and **Tags**. These boxes start empty. FaceFree has already written both: press **Copy description** and copy the tags under **Download for YouTube**, then paste them here.",
+              "Choose the **Category** and the **Visibility**: Private (only you), Unlisted (anyone with the link) or Public.",
+              "Under **When**, choose **Post now** or **Schedule for later**. A scheduled time must be at least 15 minutes and at most 180 days away.",
+              "Leave **Contains altered or synthetic content** ticked. The narration is AI-made, and YouTube asks creators to say so for realistic content.",
+              "Check the channel. If the video isn't linked to one yet, pick it and press **Use this channel**.",
+              "Press **Check before posting**, fix anything marked with a cross, then press **Post to YouTube**."
+            ]},
+            {"list": [
+              "Scheduled videos upload as Private and go live at the time you chose.",
+              "Not sure yet? Post as Private, look at it in YouTube Studio, then make it public there.",
+              "Videos are posted as not made for kids, except cartoons for young children. If your video is aimed at children, change the audience in YouTube Studio.",
+              "Captions and Shorts are not uploaded for you. [Add them yourself](#download) in YouTube Studio.",
+              "**Upload uncertain** means YouTube didn't confirm the upload. Press **Check YouTube** before you post again, so you don't end up with two copies."
+            ]}
+          ]
+        },
+        {
+          "id": "download",
+          "title": "Download and upload it yourself",
+          "intro": "This works without connecting a channel. The files appear on the video's page after you approve it.",
+          "blocks": [
+            {"steps": [
+              "Under **Download for YouTube**, press **Download MP4**, **Download thumbnail** and **Download captions**.",
+              "Open [YouTube Studio](https://studio.youtube.com), click **Create**, then **Upload videos**, and choose the MP4.",
+              "Copy the title, description and tags from FaceFree and paste them in.",
+              "Under **Thumbnail**, upload the thumbnail file.",
+              "Set the audience, and under **Altered content** choose **Yes**.",
+              "Pick the visibility or a time, then save or publish."
+            ]},
+            {"h": "Captions"},
+            {"p": "In YouTube Studio, open **Subtitles** for the video, choose the language, then **Upload file** and **With timing**, and pick the captions file."},
+            {"h": "Shorts"},
+            {"p": "Most videos come with vertical clips under **Shorts**. Download each one and upload it as its own video. YouTube treats a vertical video this short as a Short."},
+            {"note": "Download links expire after a few minutes. Reload the page to get new ones."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Do more",
+      "sections": [
+        {
+          "id": "topics",
+          "title": "Save topics for later",
+          "blocks": [
+            {"p": "Open [Topics](/app/topics), type an idea and press **Save topic**. It keeps the voice, music and look you chose. When you're ready, press **Make video** next to it. Schedules can also use your saved topics."}
+          ]
+        },
+        {
+          "id": "series",
+          "title": "Run a series (Creator and Pro)",
+          "intro": "Give FaceFree one subject. It plans each episode, makes it and posts it to your channel on the days you choose.",
+          "image": {"src": "/assets/guide/series.webp", "alt": "The New series form with subject, number of videos and posting times", "caption": "One form sets up the whole series."},
+          "blocks": [
+            {"steps": [
+              "Open [Series](/app/series) and describe what the series is about.",
+              "Give it a name and choose the channel.",
+              "Choose a set number of videos, or **Keep going until I stop it**.",
+              "Choose how often to post, the times and your timezone.",
+              "Decide whether FaceFree writes the titles and descriptions and makes the covers, or whether you supply your own.",
+              "Under **When a video is ready**, choose **Wait for my approval, then post on schedule** or **Post automatically on schedule**.",
+              "Press **Start series**. Use the switch on the series to stop it at any time."
+            ]},
+            {"note": "With **Post automatically**, videos go out without anyone watching them first. We suggest waiting for your approval, at least for the first few."}
+          ]
+        },
+        {
+          "id": "schedules",
+          "title": "Set a posting schedule (Creator and Pro)",
+          "intro": "A schedule makes videos from your topics on fixed days. Use a series instead when you want episodes on one subject.",
+          "blocks": [
+            {"steps": [
+              "Save some [topics](/app/topics) with the same topic type as your channel.",
+              "Open [Schedules](/app/automation), then fill in the name, channel, days and time.",
+              "Choose where topics come from: your saved topics, topics FaceFree discovers, or both.",
+              "Press **Save schedule**, then switch it on. New schedules start switched off."
+            ]},
+            {"p": "Each scheduled video uses one of your monthly videos. If you run out of videos or topics, that post is skipped and we email you."}
+          ]
+        },
+        {
+          "id": "cartoons",
+          "title": "Make cartoons (add-on)",
+          "intro": "Cartoon Studio is a separate monthly add-on for paid plans.",
+          "blocks": [
+            {"steps": [
+              "Open [Cartoons](/app/cartoons) and press **Add Cartoon Studio**.",
+              "Create a show: a title, a concept, the audience, the tone and one to four original characters.",
+              "Open the show, describe what happens in the episode and choose a length.",
+              "Press **Make episode**. It takes about 10 minutes, then appears in [Videos](/app/videos) to review like any other."
+            ]},
+            {"note": "Cartoons for young children are always posted as made for kids, because YouTube requires it."}
+          ]
+        },
+        {
+          "id": "organize",
+          "title": "Keep your videos organized",
+          "blocks": [
+            {"list": [
+              "**Folders**: open the menu (three dots) on a video to move it to a folder or create a new one.",
+              "**Archive**: hides a video without deleting it. Find it again under **Archived**.",
+              "**Delete**: removes the video and its files for good. A video you already posted stays on YouTube.",
+              "**Several at once**: press **Select**, tick the videos, then archive or delete them."
+            ]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Account and help",
+      "sections": [
+        {
+          "id": "plans",
+          "title": "Plans, videos and billing",
+          "blocks": [
+            {"list": [
+              "Your remaining videos are shown at the bottom of the menu. One finished video uses one.",
+              "Monthly videos reset each month and don't carry over. Extra videos you buy never expire.",
+              "Change plan, buy extra videos or get your invite link in [Settings, Plan and billing](/app/settings).",
+              "To cancel, change your card or see invoices, press **Manage billing and invoices**. A canceled plan stays active until the end of the period you paid for.",
+              "Compare the plans on the [pricing page](/pricing)."
+            ]}
+          ]
+        },
+        {
+          "id": "settings",
+          "title": "Emails, data and deleting your account",
+          "blocks": [
+            {"list": [
+              "Choose which emails you get in [Settings, Email notifications](/app/settings/notifications).",
+              "Download your data or delete your workspace in [Settings, Account and data](/app/settings/account). You have a short time to change your mind, and your YouTube videos are never deleted."
+            ]}
+          ]
+        },
+        {
+          "id": "help",
+          "title": "Common problems",
+          "faq": [
+            ["The Make video button is grayed out.", "Your topic needs at least 8 characters. If it is long enough, look for a message above the button: you may be out of videos, or there may be a payment problem."],
+            ["It says my topic's profile doesn't match the channel.", "The video and the channel have different topic types. Choose the channel's topic type in the Studio, change the channel's type on the Channels page, or pick No channel and choose one after the video is made."],
+            ["My video stopped. Did I lose a video?", "No. Only finished videos count. Read the message on the stopped video, then press Try again or change the topic."],
+            ["I can't post my video.", "Approve it first, link it to a connected channel, then press Check before posting. Anything marked with a cross says what to fix."],
+            ["My thumbnail didn't show up on YouTube.", "YouTube only accepts custom thumbnails from channels with a verified phone number. Verify at youtube.com/verify, then add the thumbnail in YouTube Studio."],
+            ["Can I edit a video after I post it?", "You can change its title, description, thumbnail and visibility in YouTube Studio. The video itself can't be replaced, so edit the scenes before you post."],
+            ["The facts or pictures are wrong.", "Don't approve it yet. Open Edit scenes, correct the narration, swap or remove the picture, and render it again."],
+            ["Will my videos get views or be monetized?", "We can't promise that. YouTube decides, and it favors original videos that add something. Review every video and add your own angle."]
+          ],
+          "blocks": [
+            {"p": "Still stuck? Write to us from [Settings, Help and support](/app/settings/support) or see [Contact](/contact). Tell us the video's title and what you expected to happen. We usually reply within two working days."}
+          ]
+        }
+      ]
+    }
+  ]
+}

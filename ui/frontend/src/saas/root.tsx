@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from '
 import { BookCheck, Check, Image as ImageIcon, LoaderCircle, Mic, ShieldCheck } from 'lucide-react'
 import { api, type AnyRecord } from './api'
 import { CustomerApp } from './app'
+import { Guide, GUIDE } from './guide'
 import seoPages from '../../public/seo-pages.json'
 
 /** Search landing pages: the same JSON the server reads to put this text into the HTML before JavaScript runs (saas/seo.py). */
@@ -41,6 +42,7 @@ export function SaasRoot() {
       <Route path="/data-deletion" element={<Legal kind="data-deletion" />} />
       <Route path="/contact" element={<Legal kind="contact" />} />
       <Route path="/use-cases" element={<UseCases />} />
+      <Route path="/how-to-use" element={<PublicPage><div className="wrap guide-page"><Guide /></div></PublicPage>} />
       {SEO_PAGES.map((p) => <Route key={p.slug} path={`/${p.slug}`} element={<UseCasePage page={p} />} />)}
       <Route path="/app/*" element={<CustomerApp />} />
       <Route path="*" element={<NotFound />} />
@@ -51,7 +53,7 @@ function PublicNav() {
   const cfg = useConfig()
   const selling = (cfg?.plans || []).some((p: AnyRecord) => p.purchasable && p.checkoutAvailable)
   return <header className="pub-nav"><Brand />
-    <nav aria-label="Main"><a href="/#how">How it works</a><Link to="/use-cases">What you can make</Link>{selling && <Link to="/pricing">Pricing</Link>}<a href="/#faq">FAQ</a>
+    <nav aria-label="Main"><Link to="/how-to-use">How to use</Link><Link to="/use-cases">What you can make</Link>{selling && <Link to="/pricing">Pricing</Link>}<a href="/#faq">FAQ</a>
       <Link className="keep" to="/login">Log in</Link><Link className="button primary small" to="/signup">Start free</Link></nav></header>
 }
 
@@ -61,7 +63,7 @@ export function Brand({ to = '/' }: { to?: string }) {
 
 function PublicFooter() {
   const draft = !legalReady(useConfig()) ? ' (draft)' : ''
-  return <footer className="pub-footer"><Brand /><nav className="footer-types" aria-label="Video types">{SEO_PAGES.map((p) => <Link key={p.slug} to={`/${p.slug}`}>{p.nav}</Link>)}</nav><Link to="/privacy">Privacy{draft}</Link><Link to="/terms">Terms{draft}</Link><Link to="/data-deletion">Data deletion</Link><Link to="/contact">Contact</Link><span>© {new Date().getFullYear()} FaceFree</span></footer>
+  return <footer className="pub-footer"><Brand /><nav className="footer-types" aria-label="Video types">{SEO_PAGES.map((p) => <Link key={p.slug} to={`/${p.slug}`}>{p.nav}</Link>)}</nav><Link to="/how-to-use">How to use</Link><Link to="/privacy">Privacy{draft}</Link><Link to="/terms">Terms{draft}</Link><Link to="/data-deletion">Data deletion</Link><Link to="/contact">Contact</Link><span>© {new Date().getFullYear()} FaceFree</span></footer>
 }
 
 function PublicPage({ children }: { children: ReactNode }) {
@@ -135,7 +137,7 @@ function Landing({ focus }: { focus?: string }) {
       <p className="hero-note">Your first video is free. No card needed. We make no promises about views, subscribers or revenue.</p></div>
       <Viewfinder /></section></div>
 
-    <section id="how" className="pub-section"><div className="wrap"><div className="section-head"><h2>From a question to a finished video</h2><p>You bring the topic and the final say. FaceFree does the work in between.</p></div>
+    <section id="how" className="pub-section"><div className="wrap"><div className="section-head"><h2>From a question to a finished video</h2><p>You bring the topic and the final say. FaceFree does the work in between. <Link className="text-link" to="/how-to-use">See the full guide</Link></p></div>
       <ol className="steps"><li><b>Type a topic</b><span>Any question your audience searches for.</span></li>
         <li><b>FaceFree makes it</b><span>Research, script, narration, visuals and rendering run in the cloud while you do something else.</span></li>
         <li><b>You review it</b><span>Watch the whole thing. Nothing goes anywhere without your approval.</span></li>
@@ -333,6 +335,7 @@ const META: Record<string, [string, string]> = {
   '/': ['FaceFree: AI Faceless YouTube Video Maker', 'Type a topic and get a finished faceless YouTube video: a researched script, AI narration, visuals, thumbnail, captions and Shorts. Your first video is free.'],
   '/pricing': ['FaceFree Pricing: Plans from $19 a Month, First Video Free', 'Compare FaceFree plans for faceless YouTube videos: Starter, Creator and Pro, monthly or yearly. Your first video is free with no card needed.'],
   '/use-cases': ['What You Can Make with FaceFree: Video Types', 'Faceless explainers, top-10 lists, news recaps, narrated stories, gameplay commentary, Shorts and cartoon episodes: everything FaceFree can make.'],
+  '/how-to-use': [GUIDE.title, GUIDE.description],
   '/signup': ['Make Your First Faceless Video Free | FaceFree', 'Create a FaceFree account and make your first faceless YouTube video free. No card needed.'],
   '/login': ['Log in | FaceFree', 'Log in to your FaceFree studio.'],
   '/privacy': ['Privacy Policy | FaceFree', ''], '/terms': ['Terms of Service | FaceFree', ''], '/data-deletion': ['Data Deletion | FaceFree', ''], '/contact': ['Contact FaceFree', ''],
