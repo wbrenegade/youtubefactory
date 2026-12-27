@@ -82,8 +82,6 @@ def enqueue_generation(s: Session, platform: Platform, ctx: TenantContext, *, to
         channel = get_owned(s, Channel, channel_id, ctx)
         if channel.status != "connected":
             raise HTTPException(status_code=409, detail="That channel is not connected. Reconnect it first.")
-        if channel.domain_profile and topic.domain != channel.domain_profile:
-            raise HTTPException(status_code=409, detail="This topic's profile does not match the selected channel.")
     BL.can_generate_video(s, platform, ctx.workspace_id).raise_if_denied()
     sub = BL.subscription_for(s, ctx.workspace_id)
     ent = BL.entitlements(platform, sub)
@@ -103,6 +101,10 @@ def enqueue_generation(s: Session, platform: Platform, ctx: TenantContext, *, to
                         priority=priority if priority is not None else (10 if ent.features.get("priority_queue") else 0), queued_at=platform.now(),
                         updated_at=platform.now(), completed_stages=[])
     s.add(job)
+    from scripts.youtube_factory.core.classify import customer_type, resolve_domain
+
+    # a type that doesn't fit the title or the channel never stops a video: the right one is found and shown on the topic
+    topic.domain = customer_type(resolve_domain(topic.domain, topic.title, channel.domain_profile if channel else None))
     topic.status = "in_production"
     s.flush()
     s.add(JobEvent(job_id=job.id, workspace_id=job.workspace_id, state="QUEUED", message="Queued"))
@@ -209,11 +211,10 @@ class JobRun:
             self.workspace_id = job.workspace_id
             self.topic_title = topic.title if topic else ""
             self.topic_notes = topic.notes if topic else ""
-            from scripts.youtube_factory.core.classify import refine_domain
+            from scripts.youtube_factory.core.classify import resolve_domain
 
             # "Automotive" means car repair to the factory; other car topics (records, how it works, history) use the "cars" profile
-            self.domain = refine_domain(channel.domain_profile if channel and channel.domain_profile else (topic.domain if topic else "general_education"),
-                                        self.topic_title)
+            self.domain = resolve_domain(topic.domain if topic else None, self.topic_title, channel.domain_profile if channel else None)
             self.meta: dict[str, Any] = dict((job.cost_estimate or {}).get("meta") or {})
             self.completed = set(job.completed_stages or [])
             self.ai_visuals_allowed = BL.can_use_ai_visuals(s, platform, job.workspace_id).ok

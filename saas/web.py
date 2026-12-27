@@ -869,8 +869,10 @@ def create_app(platform: Platform) -> FastAPI:
     @r.post("/generate", status_code=202)
     def generate(body: GenerateIn, ctx: TenantContext = Depends(ctx_dep), s: Session = Depends(db, scope="function")) -> dict[str, Any]:
         rate("generate", ctx.workspace_id)
+        before = get_owned(s, Topic, body.topicId, ctx).domain
         job = JB.enqueue_generation(s, platform, ctx, topic_id=body.topicId, channel_id=body.channelId, idempotency_key=body.requestId)
-        return job_json(s, ctx, job)
+        after = get_owned(s, Topic, body.topicId, ctx).domain
+        return {**job_json(s, ctx, job), "topicType": after, "topicTypeChanged": before != after and before != "general_education"}
 
     def topic_titles(s: Session, ctx: TenantContext, jobs_: list[GenerationJob]) -> dict[str, str]:
         """Job id -> the title shown for it: its topic's title, or for a cartoon episode (no topic) its video's title."""

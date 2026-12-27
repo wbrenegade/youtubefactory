@@ -69,7 +69,7 @@
               "You come back to **Channels**, where your channel now says **Connected**.",
               "Set the channel's **Topic type**, for example History or Gaming."
             ]},
-            {"note": "The topic type matters. A video can only be made for a channel when both have the same topic type, so pick the one that fits most of your videos."},
+            {"note": "Pick the topic type that fits most of your videos. A video about something else can still go to this channel. Schedules use this type to choose which saved topics belong here."},
             {"h": "If it doesn't connect"},
             {"list": [
               "**\"That Google account has no YouTube channel\"**: [create a channel](#youtube-channel) first, or sign in with the account that owns it.",
@@ -94,7 +94,7 @@
           "blocks": [
             {"steps": [
               "Open your [Studio](/app) and type your topic.",
-              "Choose the **Topic type**. It decides which kinds of sources FaceFree looks in.",
+              "Choose the **Topic type**. It decides which kinds of sources FaceFree looks in. If your title clearly fits another type, FaceFree switches it and tells you.",
               "Under **Post to**, choose your channel, or leave it on **No channel: I'll download it**.",
               "Open **More options** if you want to choose the video type, voice, music or look. You can skip this.",
               "Press **Make video**."
@@ -340,7 +340,7 @@
           "intro": "A schedule makes videos from your topics on fixed days. Use a series instead when you want episodes on one subject.",
           "blocks": [
             {"steps": [
-              "Save some [topics](/app/topics) with the same topic type as your channel.",
+              "Save some [topics](/app/topics) on the same subject as your channel. FaceFree skips saved topics that belong to another type.",
               "Open [Schedules](/app/automation), then fill in the name, channel, days and time.",
               "Choose where topics come from: your saved topics, topics FaceFree discovers, or both.",
               "Press **Save schedule**, then switch it on. New schedules start switched off."
@@ -407,7 +407,7 @@
           "title": "Common problems",
           "faq": [
             ["The Make video button is grayed out.", "Your topic needs at least 8 characters. If it is long enough, look for a message above the button: you may be out of videos, or there may be a payment problem."],
-            ["It says my topic's profile doesn't match the channel.", "The video and the channel have different topic types. Choose the channel's topic type in the Studio, change the channel's type on the Channels page, or pick No channel and choose one after the video is made."],
+            ["What if I pick the wrong topic type?", "Your video is still made. When the title clearly belongs to another type, FaceFree uses that one and shows it on the Topics page. If the title isn't clear, it keeps the type you picked."],
             ["My video stopped. Did I lose a video?", "No. Only finished videos count. Read the message on the stopped video, then press Try again or change the topic."],
             ["I can't post my video.", "Approve it first, link it to a connected channel, then press Check before posting. Anything marked with a cross says what to fix."],
             ["My thumbnail didn't show up on YouTube.", "YouTube only accepts custom thumbnails from channels with a verified phone number. Verify at youtube.com/verify, then add the thumbnail in YouTube Studio."],

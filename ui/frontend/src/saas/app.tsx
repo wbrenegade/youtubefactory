@@ -289,8 +289,8 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
         setMsg(`Uploading ${c.file.name}…`)
         await uploadFootage(id, c.file, (share) => setUpProgress((p) => ({ ...p, [c.file.name]: share })), c.label)
       }
-      await api('/api/generate', { body: { topicId: id, channelId: channelId || null, requestId: requestId() } })
-      setMsg('Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes(''); setFootage([]); setMyClips([]); setClipSource(''); setUpProgress({})
+      const job = await api('/api/generate', { body: { topicId: id, channelId: channelId || null, requestId: requestId() } })
+      setMsg((job.topicTypeChanged ? `We switched the topic type to ${DOMAIN_LABEL[job.topicType] || job.topicType}, because it fits your title better. ` : '') + 'Your video is being made. You can leave this page; we’ll email you when it’s ready.'); setText(''); setTopicId(''); setNotes(''); setFootage([]); setMyClips([]); setClipSource(''); setUpProgress({})
       onStarted?.(); void topics.reload(); void ws.reload()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -300,7 +300,7 @@ function Composer({ onStarted, title = 'What should your next video explain?', s
       <textarea id="composer-text" rows={2} maxLength={240} value={text} placeholder="Why does my car shake at 60 mph?" onChange={(e) => edit(e.target.value)} onKeyDown={onKey} /></div>
     {ready.length > 0 && <div className="saved-topics"><span className="hint">Or pick a saved topic</span><div className="chips">{ready.slice(0, 8).map((t) => <button type="button" key={t.id} className={`chip ${topicId === t.id ? 'on' : ''}`} aria-pressed={topicId === t.id} onClick={() => pick(t)}>{topicId === t.id && <Check size={14} />}<span>{t.title}</span></button>)}</div></div>}
     <div className="composer-row">
-      {!topicId && <label className="field">Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+      {!topicId && <label className="field">Topic type<select value={domain} onChange={(e) => setDomain(e.target.value)}>{DOMAINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><span className="hint">Not sure? If your title clearly fits another type, FaceFree switches it.</span></label>}
       {yt && <label className="field">Post to<select value={channelId} onChange={(e) => setChannelId(e.target.value)}><option value="">No channel: I’ll download it</option>{connected.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
     </div>
     {wantsFootage && <FootagePicker files={footage} onFiles={setFootage} progress={upProgress} />}

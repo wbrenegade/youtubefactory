@@ -168,3 +168,43 @@ def refine_domain(domain: str, idea: str) -> str:
     if domain == "automotive" and not is_repair_topic(idea):
         return "cars"
     return domain
+
+
+# 2026-12-26: a customer's topic type can simply be wrong ("Technology" for a true-crime title), and then research looks in the wrong
+# places and finds nothing. The title corrects it, but only when it clearly belongs to another profile. Brand names alone are not
+# enough here ("Who was Gerald Ford?" picked as History), so this is narrower than CAR_TOPIC_RE.
+CLEAR_CAR_RE = re.compile(r"(?<!cable )(?<!street )(?<!rail )(?<!train )\b(cars?|pickup trucks?|suvs?|supercars?|hypercars?|horsepower)\b", re.I)
+PICK_FITS = 2.0   # keyword score at which the picked type fits the title well enough to be kept
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def customer_type(domain: str) -> str:
+    """The topic type customers see: "cars" is the non-repair half of Automotive."""
+    return "automotive" if domain == "cars" else domain
+
+
+def resolve_domain(picked: str | None, idea: str, channel: str | None = None, root: Path | None = None) -> str:
+    """The profile to make a video with, from the type the customer picked, the title and the channel's type. Never refuses.
+
+    General education (the form's default) counts as "not chosen". A specific pick is kept when the title fits it or says nothing clear;
+    otherwise the profile the title clearly belongs to is used. Applying it to its own result changes nothing."""
+    root = root or REPO_ROOT
+    picked = picked or FALLBACK
+    default = refine_domain(FALLBACK, idea)
+    guess = classify(root, idea).domain
+    if picked == FALLBACK:
+        if default == FALLBACK and channel and guess == customer_type(channel):
+            return refine_domain(guess, idea)
+        return default
+    kept = refine_domain(picked, idea)
+    if customer_type(default) == customer_type(picked) or kept not in (picked, "cars"):
+        return kept
+    if is_event_topic(idea):
+        return kept if picked == "history" else "real_events"   # history covers real events too
+    if guess == FALLBACK and CLEAR_CAR_RE.search(idea):
+        guess = "automotive"
+    if guess in (FALLBACK, customer_type(picked)):
+        return kept
+    names = ("automotive", "cars") if customer_type(picked) == "automotive" else (picked,)
+    fits = any((root / "profiles" / f"{n}.json").is_file() and score_profile(idea, load_profile(root, n))[0] >= PICK_FITS for n in names)
+    return kept if fits else refine_domain(guess, idea)

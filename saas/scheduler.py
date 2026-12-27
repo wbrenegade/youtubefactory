@@ -52,9 +52,17 @@ def _next_topic(s: Session, p: AutomationProfile, channel: Channel) -> Topic | N
     if SR.is_series(p):
         return SR.next_topic(s, p, channel)
     q = select(Topic).where(Topic.workspace_id == p.workspace_id, Topic.status == "ready", Topic.series_id.is_(None))   # episodes stay in their series
-    if channel.domain_profile:
-        q = q.where(Topic.domain == channel.domain_profile)
-    queued = lambda: s.scalar(q.order_by(Topic.created_at).limit(1))  # noqa: E731
+
+    def queued() -> Topic | None:
+        """The oldest topic that belongs on this channel: saved with its type, or whose title shows it is (2026-12-26)."""
+        from scripts.youtube_factory.core.classify import customer_type, resolve_domain
+
+        want = channel.domain_profile
+        for t in s.scalars(q.order_by(Topic.created_at).limit(200)):
+            if not want or t.domain == want or customer_type(resolve_domain(t.domain, t.title, want)) == want:
+                return t
+        return None
+
     discovered = lambda: discover_topic(s, p.workspace_id, channel.domain_profile or "general_education")  # noqa: E731
     if p.topic_strategy == "AUTO_DISCOVERY":
         return discovered() or queued()
