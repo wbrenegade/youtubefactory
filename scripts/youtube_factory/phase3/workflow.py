@@ -170,7 +170,7 @@ def write_script_multipass(settings: Settings, project: Project, *, allow_paid: 
     progress(f"  writer: {writer.label}  (run cap ${run_cap:.2f}, lifetime cap ${writer.s.max_spend_usd:.2f}, ledger ${writer.ledger.total():.4f})")
     started = time.time()
     try:
-        result = run_multipass(writer, topic, pack, targets, progress=progress, ctx=ctx)
+        result = run_multipass(writer, topic, pack, targets, progress=progress, ctx=ctx, checkpoint=project.dir / "multipass" / "unfinished.json")
     finally:
         project.write("multipass/run_cost.json", {"writer": writer.label, **budget.summary()})
     for name in ("plan", "draft", "review", "revised"):

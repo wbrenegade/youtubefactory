@@ -10,11 +10,13 @@ Only verified claims are ever shown to the model.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from ..core.formats import ATTRIBUTION_RE
@@ -426,7 +428,30 @@ def validate_review(review: Any, script: dict[str, Any], ctx: WritingContext | N
     return errors
 
 
-def validate_revision(revised: Any, plan: dict[str, Any], verified: set[str], targets: dict[str, Any], findings: list[dict[str, Any]], ctx: WritingContext | None = None) -> list[str]:
+# 2026-12-27 ("top street racing clips"): the reviewer may ask only for a sentence's label or citations to change ("Relabel as technical
+# and cite C1, C2"). The writer did that, the words rightly stayed, and the verbatim check stopped the video as if nothing was fixed.
+RELABEL_RE = re.compile(r"^\W*(please )?(re-?label|re-?classif\w*|re-?tag|label|classify|tag|mark|cite|(add|change|correct|update|include) (the |its |a )?(\w+ )?(label|type|tag|claims?|claim ids?|citations?))\b", re.I)
+REWORD_RE = re.compile(r"\b(re-?writ\w*|re-?word\w*|re-?phras\w*|replace\w*|remove\w*|delete\w*|say|state|narrow\w*|soften\w*|qualify|clarify|split|omit|drop|revise)\b", re.I)
+
+
+def _label(s: dict[str, Any]) -> tuple[Any, ...]:
+    return s.get("type"), tuple(sorted(str(c) for c in s.get("claim_ids") or [])), s.get("procedure", "none")
+
+
+def relabel_resolved(finding: dict[str, Any], before: Any, after: Any) -> bool:
+    """The finding asked only for a new label or citations, and the unchanged sentence now carries them everywhere it appears."""
+    ask, text = str(finding.get("correction", "")), str(finding.get("sentence", "")).strip()
+    if not RELABEL_RE.search(ask) or REWORD_RE.search(ask):
+        return False
+    old = {_label(s) for _, s in _sentences(before) if s["text"].strip() == text}
+    new = [s for _, s in _sentences(after) if s["text"].strip() == text]
+    kind = re.search(r"\b(non-?technical|technical)\b", ask, re.I)
+    want = kind.group(1).lower().replace("-", "") if kind else None
+    return bool(old and new) and all(_label(s) not in old and (want is None or s.get("type") == want) for s in new)
+
+
+def validate_revision(revised: Any, plan: dict[str, Any], verified: set[str], targets: dict[str, Any], findings: list[dict[str, Any]], ctx: WritingContext | None = None,
+                      before: dict[str, Any] | None = None) -> list[str]:
     errors = validate_script(revised, plan, verified, targets, ctx=ctx)
     if errors and not isinstance(revised, dict):
         return errors
@@ -440,6 +465,8 @@ def validate_revision(revised: Any, plan: dict[str, Any], verified: set[str], ta
         if r.get("action") not in ("fixed", "removed", "missing_evidence"):
             errors.append(f"resolution for {f['id']} must have action fixed|removed|missing_evidence")
         if r.get("action") in ("fixed", "removed") and f.get("sentence", "").strip() in texts:
+            if r.get("action") == "fixed" and before is not None and relabel_resolved(f, before, revised):
+                continue
             errors.append(f"finding {f['id']} is marked {r.get('action')} but the offending sentence is still in the script verbatim")
     return errors
 
@@ -556,21 +583,69 @@ Rewrite the script to resolve every finding. You may not ignore a finding.
 {meta_rule}Keep everything else that is correct, keep the same section ids and sentence format, stay within {targets['min']}-{targets['max']} words, keep claim ids out of the spoken text.
 Return JSON: {{"sections": [{{"id": "s1", "sentences": [{{"text": "...", "type": "technical|nontechnical", "claim_ids": [], "procedure": "{ctx.procedure_values}"}}]}}],
  "resolutions": [{{"finding_id": "R1", "action": "fixed|removed|missing_evidence", "note": "what changed and which claims support it"}}]}}"""
-    return llm.generate_json(ctx.system, prompt, purpose="p31:revise", max_tokens=16000, validator=lambda d: validate_revision(d, plan, verified, targets, findings, ctx), repairs=1)
+    return llm.generate_json(ctx.system, prompt, purpose="p31:revise", max_tokens=16000, validator=lambda d: validate_revision(d, plan, verified, targets, findings, ctx, before=script), repairs=1)
 
 
-def run_multipass(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, Any], progress: Any = print, ctx: WritingContext | None = None) -> dict[str, Any]:
+class PassCheckpoint:
+    """The paid passes of an unfinished script, so a retry continues where it stopped instead of paying for them again (2026-12-27).
+    Only used for exactly the same topic, evidence, targets, rules and model; cleared once a script is finished."""
+
+    def __init__(self, path: Path, *parts: Any) -> None:
+        self.path = path
+        self.key = hashlib.sha256("\x1f".join(str(p) for p in parts).encode("utf-8")).hexdigest()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        self.passes: dict[str, Any] = data["passes"] if isinstance(data, dict) and data.get("key") == self.key and isinstance(data.get("passes"), dict) else {}
+
+    def get(self, name: str, validator: Any) -> Any:
+        """A saved pass that is still valid. An unusable one also drops the passes after it, which were built on it."""
+        saved = self.passes.get(name)
+        if saved is not None and not validator(saved):
+            return saved
+        for later in ("plan", "draft", "review")[("plan", "draft", "review").index(name):]:
+            self.passes.pop(later, None)
+        return None
+
+    def save(self, name: str, value: Any) -> None:
+        self.passes[name] = value
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"key": self.key, "passes": self.passes}, indent=1), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def clear(self) -> None:
+        self.passes = {}
+        self.path.unlink(missing_ok=True)
+
+
+def run_multipass(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, Any], progress: Any = print, ctx: WritingContext | None = None,
+                  checkpoint: Path | None = None) -> dict[str, Any]:
     ctx = ctx or AUTOMOTIVE
     if len(pack.verified_claims()) < 5 and not ctx.fiction:
         raise ValueError("Fewer than 5 verified claims: collect and verify evidence before writing a script.")
+    saved = PassCheckpoint(checkpoint, getattr(llm, "label", ""), ctx, plan_prompt(topic, pack, targets, ctx)) if checkpoint else None
+    verified = {c.id for c in pack.verified_claims()} if saved else set()
+
+    def paid_pass(name: str, make: Any, validator: Any) -> Any:
+        done = saved.get(name, validator) if saved else None
+        if done is not None:
+            progress(f"    {name} kept from the earlier attempt (not paid for again)")
+            return done
+        value = make()
+        if saved:
+            saved.save(name, value)
+        return value
+
     progress("  PASS 1 evidence plan")
-    plan = pass1_plan(llm, topic, pack, targets, ctx)
+    plan = paid_pass("plan", lambda: pass1_plan(llm, topic, pack, targets, ctx), lambda d: validate_plan(d, verified, targets, ctx))
     progress(f"    {len(plan['sections'])} sections, {len(plan.get('missing_evidence', []))} missing-evidence notes")
     progress("  PASS 2 script writer")
-    draft = pass2_write(llm, topic, pack, plan, targets, ctx)
+    draft = paid_pass("draft", lambda: pass2_write(llm, topic, pack, plan, targets, ctx), lambda d: validate_script(d, plan, verified, targets, ctx=ctx))
     progress(f"    draft {script_words(draft)} words")
     progress("  PASS 3 adversarial technical review")
-    review = pass3_review(llm, topic, pack, plan, draft, ctx)
+    review = paid_pass("review", lambda: pass3_review(llm, topic, pack, plan, draft, ctx), lambda d: validate_review(d, draft, ctx))
     sev = {k: sum(f["severity"] == k for f in review["findings"]) for k in ("blocking", "major", "minor")}
     progress(f"    findings: {sev}")
     progress("  PASS 4 revision")
@@ -598,6 +673,8 @@ def run_multipass(llm: Any, topic: str, pack: EvidencePack, targets: dict[str, A
     for sec in revised["sections"]:
         meta = next(s for s in plan["sections"] if s["id"] == sec["id"])
         sec.update({k: meta[k] for k in ("kind", "title", "purpose", "procedure_context") if k in meta})
+    if saved:
+        saved.clear()
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "plan": plan,

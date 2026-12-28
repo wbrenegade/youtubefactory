@@ -133,6 +133,7 @@ ENT_TOPIC_RE = re.compile(
 EVENT_TOPIC_RE = re.compile(
     r"\b((police|cop|car|high[- ]speed|freeway|highway) (chases?|pursuits?)|manhunts?|fugitives?|heists?|(bank|train|jewel\w*|art|armou?red \w+) (robber\w*|thefts?|thieves)|"
     r"robberies|(prison|jail|alcatraz) (escapes?|breaks?|breakouts?)|escaped? (from )?(prison|jail|alcatraz)|true crime|serial killers?|murders?|murder (cases?|mysteries)|"
+    r"street[- ]rac(e|es|ers?|ing)|street takeovers?|"   # 2026-12-27: "top street racing clips"
     r"cold cases?|unsolved (\w+ )?(cases?|mysteries|crimes?|disappearances?)|kidnappings?|disappearances|(plane|train|airline) (crash(es)?|hijackings?)|hijackings?|"
     r"shipwrecks?|survival stories|rescue (missions?|stories)|hostage (situations?|crisis|crises)|con artists?|hoaxes|mobsters?|mafia|"
     r"(craziest|wildest|dumbest|famous|notorious|infamous|worst|biggest) (\w+ )?(criminals?|crimes?|arrests?|scams?|disasters?))\b", re.I)
