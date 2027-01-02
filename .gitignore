@@ -75,3 +75,4 @@ deploy/production/runtime/
 deploy/render/.env.render
 .env.render
 deploy/production/.render-link
+deploy/production/yt-cookies.txt

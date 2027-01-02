@@ -53,9 +53,18 @@ services:
   worker:
     <<: *app
     command: [ "python", "-m", "saas.bootstrap", "worker" ]
-    environment: { YTF_ROLE: worker, HTTPS_PROXY: "http://egress-research:3128", HTTP_PROXY: "http://egress-research:3128" }
+    environment:
+      YTF_ROLE: worker
+      HTTPS_PROXY: "http://egress-research:3128"
+      HTTP_PROXY: "http://egress-research:3128"
+      http_proxy: "http://egress-research:3128"        # ffmpeg only reads the lowercase forms
+      https_proxy: "http://egress-research:3128"
+      YTF_YTDLP_COOKIES: /run/secrets/yt-cookies.txt
+      YTF_YTDLP_PLAYER_CLIENT: web
     tmpfs: [ "/tmp:size=1g,mode=1777" ]               # tmpfs uses RAM: kept small (project files and renders live on the /work volume)
-    volumes: [ "prod-work:/work" ]
+    volumes:
+      - "prod-work:/work"
+      - "/opt/facefree/deploy/production/yt-cookies.txt:/run/secrets/yt-cookies.txt"   # writable: yt-dlp rewrites the jar
     mem_limit: 4g                                      # Kokoro narration + FFmpeg rendering (sized for an 8 GB / 2 vCPU server)
     cpus: 1.8
     pids_limit: 256

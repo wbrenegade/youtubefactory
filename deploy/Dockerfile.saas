@@ -47,6 +47,11 @@ COPY --chown=root:root deploy/healthcheck.py ./deploy/healthcheck.py
 COPY --chown=root:root deploy/egress_proxy/proxy.py ./deploy/egress_proxy/proxy.py
 COPY --from=frontend --chown=root:root /src/ui/frontend/dist ./ui/frontend/dist
 COPY --from=models --chown=root:root /models ./models/kokoro
+# Deno: JS runtime for YouTube's n-challenge (yt-dlp's EJS solver). Without it only storyboard formats are offered.
+RUN python -c "import urllib.request; urllib.request.urlretrieve('https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-unknown-linux-gnu.zip','/tmp/deno.zip')" \
+    && python -c "import zipfile; zipfile.ZipFile('/tmp/deno.zip').extractall('/usr/local/bin')" \
+    && chmod 755 /usr/local/bin/deno && rm -f /tmp/deno.zip && deno --version
+COPY --chown=root:root factory.py ./factory.py
 # Application code is owned by root and not writable by the runtime user.
 USER 10001:10001
 EXPOSE 18080

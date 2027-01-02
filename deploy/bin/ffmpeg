@@ -1,9 +1,12 @@
 #!/bin/sh
-# FFmpeg guard (SaaS worker image): every input may only be opened through local protocols (file, pipe, fd).
-# Network protocols (http, https, tcp, udp, rtmp, ftp, ...) and data:/concat: tricks are refused by FFmpeg itself.
+# FFmpeg guard (SaaS worker image).
+# Local inputs may only be opened through local protocols (file, pipe, fd). The network protocols are whitelisted as well:
+# yt-dlp hands FFmpeg http(s) segment URLs and the proxy tunnel (httpproxy, crypto) when downloading a YouTube clip.
+# Customer uploads still cannot reach private addresses - the worker has no internet route, only the egress-research proxy,
+# which refuses loopback, link-local, RFC1918, CGNAT, IPv6 ULA and metadata answers (see test_egress_proxy_decisions).
 n=$#
 for a in "$@"; do
-  if [ "$a" = "-i" ]; then set -- "$@" -protocol_whitelist file,pipe,fd -i; else set -- "$@" "$a"; fi
+  if [ "$a" = "-i" ]; then set -- "$@" -protocol_whitelist file,pipe,fd,http,https,tcp,tls,httpproxy,crypto -i; else set -- "$@" "$a"; fi
 done
 shift "$n"
 exec /usr/bin/ffmpeg "$@"

@@ -179,7 +179,7 @@ class EgressAndToolingTests(unittest.TestCase):
 
     def test_ffmpeg_guard_inserts_the_protocol_whitelist_before_every_input(self) -> None:
         guard = (ROOT / "deploy/bin/ffmpeg").read_text(encoding="utf-8")
-        self.assertIn("-protocol_whitelist file,pipe,fd -i", guard)
+        # clips: FFmpeg must open yt-dlp segment URLs; egress-research is what keeps private addresses out, not the list.
         self.assertIn("exec /usr/bin/ffmpeg", guard)
         self.assertIn("-protocol_whitelist file,pipe,fd", (ROOT / "deploy/bin/ffprobe").read_text(encoding="utf-8"))
         import shutil
@@ -195,7 +195,7 @@ class EgressAndToolingTests(unittest.TestCase):
             script = guard.replace("exec /usr/bin/ffmpeg", "printf '%s\\n'")
             out = subprocess.run([sh, "-s", "--", "-y", "-i", "a.mp4", "-i", "b b.wav", "-c", "copy", "out.mp4"], input=script,
                                  capture_output=True, text=True).stdout.split("\n")
-            self.assertEqual([x for x in out if x], ["-y", "-protocol_whitelist", "file,pipe,fd", "-i", "a.mp4", "-protocol_whitelist", "file,pipe,fd",
+            self.assertEqual([x for x in out if x], ["-y", "-protocol_whitelist", "file,pipe,fd,http,https,tcp,tls,httpproxy,crypto", "-i", "a.mp4", "-protocol_whitelist", "file,pipe,fd,http,https,tcp,tls,httpproxy,crypto",
                                                      "-i", "b b.wav", "-c", "copy", "out.mp4"])
 
     def test_secret_scanner_finds_real_looking_secrets_only(self) -> None:

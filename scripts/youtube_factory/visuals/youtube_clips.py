@@ -29,6 +29,19 @@ def _ydl():
     return yt_dlp
 
 
+def _yt_options(base: dict[str, Any]) -> dict[str, Any]:
+    """Shared yt-dlp options: cookie jar (bot check), EJS solver, player client."""
+    opts = dict(base)
+    jar = os.environ.get("YTF_YTDLP_COOKIES")
+    if jar and Path(jar).is_file():
+        opts["cookiefile"] = jar
+    client = os.environ.get("YTF_YTDLP_PLAYER_CLIENT")
+    if client:
+        opts["extractor_args"] = {"youtube": {"player_client": [client]}}
+    opts["remote_components"] = ["ejs:github"]
+    return opts
+
+
 class YouTubeClipProvider(AssetProvider):
     """Rights: YouTube Standard License. Marked as declared-allowed so licensing.classify() returns 'approved';
     origin 'local' skips the provenance/human-review gate (the clip is a local file we fetched ourselves)."""
@@ -49,7 +62,7 @@ class YouTubeClipProvider(AssetProvider):
 
     def search_videos(self, query: str, limit: int = 8) -> list[Candidate]:
         yt_dlp = _ydl()
-        opts = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist", "noplaylist": True}
+        opts = _yt_options({"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist", "noplaylist": True})
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(f"ytsearch{limit}:{query}", download=False) or {}
@@ -86,13 +99,13 @@ class YouTubeClipProvider(AssetProvider):
         dest.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            opts = {
+            opts = _yt_options({
                 "quiet": True, "no_warnings": True, "noplaylist": True, "retries": 2,
                 "format": "b[height<=1080][ext=mp4]/b[height<=1080]/b/bv*[height<=1080]+ba/bv*+ba",
                 "download_ranges": lambda _info, _ydl=None: [{"start_time": start, "end_time": end}],
                 "force_keyframes_at_cuts": True,
                 "outtmpl": str(tmp / "src.%(ext)s"),
-            }
+            })
             try:
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     ydl.download([c.download_url])
