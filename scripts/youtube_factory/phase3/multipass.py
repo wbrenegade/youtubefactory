@@ -432,6 +432,10 @@ def validate_review(review: Any, script: dict[str, Any], ctx: WritingContext | N
 # and cite C1, C2"). The writer did that, the words rightly stayed, and the verbatim check stopped the video as if nothing was fixed.
 RELABEL_RE = re.compile(r"^\W*(please )?(re-?label|re-?classif\w*|re-?tag|label|classify|tag|mark|cite|(add|change|correct|update|include) (the |its |a )?(\w+ )?(label|type|tag|claims?|claim ids?|citations?))\b", re.I)
 REWORD_RE = re.compile(r"\b(re-?writ\w*|re-?word\w*|re-?phras\w*|replace\w*|remove\w*|delete\w*|say|state|narrow\w*|soften\w*|qualify|clarify|split|omit|drop|revise)\b", re.I)
+# 2026-12-31 ("top 5 fastest cars"): "Retag and cite C22 and C23, or remove." offers two fixes; doing the first one is enough.
+OR_REMOVE_RE = re.compile(r"[,;]?\s*\bor (?:else )?(?:remove|delete|omit|drop)(?: (?:it|(?:the|this) sentence))?\W*$", re.I)
+# Removing repeated or unsupported sentences shortens a script: a rewrite may end up this far under the minimum instead of stopping the video.
+REVISION_MIN_WORDS_SHARE = 0.85
 
 
 def _label(s: dict[str, Any]) -> tuple[Any, ...]:
@@ -440,7 +444,7 @@ def _label(s: dict[str, Any]) -> tuple[Any, ...]:
 
 def relabel_resolved(finding: dict[str, Any], before: Any, after: Any) -> bool:
     """The finding asked only for a new label or citations, and the unchanged sentence now carries them everywhere it appears."""
-    ask, text = str(finding.get("correction", "")), str(finding.get("sentence", "")).strip()
+    ask, text = OR_REMOVE_RE.sub("", str(finding.get("correction", ""))), str(finding.get("sentence", "")).strip()
     if not RELABEL_RE.search(ask) or REWORD_RE.search(ask):
         return False
     old = {_label(s) for _, s in _sentences(before) if s["text"].strip() == text}
@@ -452,9 +456,13 @@ def relabel_resolved(finding: dict[str, Any], before: Any, after: Any) -> bool:
 
 def validate_revision(revised: Any, plan: dict[str, Any], verified: set[str], targets: dict[str, Any], findings: list[dict[str, Any]], ctx: WritingContext | None = None,
                       before: dict[str, Any] | None = None) -> list[str]:
-    errors = validate_script(revised, plan, verified, targets, ctx=ctx)
-    if errors and not isinstance(revised, dict):
+    errors = validate_script(revised, plan, verified, targets, check_length=False, ctx=ctx)
+    if not isinstance(revised, dict) or not isinstance(revised.get("sections"), list):
         return errors
+    if not errors:
+        words = script_words(revised)
+        if not targets["min"] * REVISION_MIN_WORDS_SHARE <= words <= targets["max"] * 1.05:
+            errors.append(f"narration is {words} words; it must be {targets['min']}-{targets['max']} words")
     res = {r.get("finding_id"): r for r in revised.get("resolutions", []) if isinstance(r, dict)}
     texts = {s["text"].strip() for _, s in _sentences(revised)} if isinstance(revised.get("sections"), list) else set()
     for f in findings:
@@ -562,7 +570,8 @@ def pass4_revise(llm: Any, topic: str, pack: EvidencePack, plan: dict[str, Any],
     ctx = ctx or AUTOMOTIVE
     verified = {c.id for c in pack.verified_claims()}
     findings = review["findings"]
-    meta_rule = f"- {NO_META_RULE}\n" if ctx.no_meta else ""
+    meta_rule = (f"- {NO_META_RULE}\n- When you remove sentences, make up the length with verified facts the script has not used yet, never by repeating a point.\n"
+                 if ctx.no_meta else "")
     prompt = f"""Topic: "{topic}"
 CURRENT SCRIPT (JSON):
 {json.dumps({"sections": script["sections"]}, indent=1)}

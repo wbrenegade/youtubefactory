@@ -36,14 +36,38 @@ class RelabelTests(unittest.TestCase):
         for ask in ("Relabel as technical and cite C1, C2, C7.", "Relabel as technical and cite C16 and C17.", "Cite C1.", "Mark as technical."):
             self.assertEqual(self.errors(ask), [], ask)
 
+    def test_relabel_or_remove_accepts_the_relabel(self):
+        """2026-12-31, "top 5 fastest cars": a good rewrite was refused because the finding also offered removal."""
+        for ask in ("Retag and cite C22 and C23, or remove.", "Relabel as technical, or remove the sentence.", "Cite C1; or delete it."):
+            self.assertEqual(self.errors(ask), [], ask)
+
     def test_everything_else_stays_strict(self):
         self.assertTrue(self.errors("Relabel as technical and cite C1.", after=self.before))           # label not changed
         self.assertTrue(self.errors("Relabel as nontechnical."))                                        # changed to the wrong label
         self.assertTrue(self.errors("A video shared by Elon Musk drew over 150 million views."))        # new wording was asked for
-        self.assertTrue(self.errors("Relabel as technical, or remove the sentence."))
+        self.assertTrue(self.errors("Relabel as technical, or remove the sentence.", after=self.before))  # neither was done
+        self.assertTrue(self.errors("Relabel as technical, or rewrite it without the number."))
+        self.assertTrue(self.errors("Retag and cite C1, or remove.", action="removed"))                   # says removed, still there
         self.assertTrue(self.errors("Cite C1 and rewrite the claim about surges."))
         self.assertTrue(self.errors("Relabel as technical and cite C1.", action="removed"))
         self.assertTrue(self.errors("Relabel as technical and cite C1.", before=False))
+
+
+class RevisionLengthTests(unittest.TestCase):
+    def length_errors(self, words_over_min):
+        script = draft_fixture()
+        verified = {c.id for c in pack_fixture().verified_claims()}
+        n = M.script_words(script)
+        targets = dict(TARGETS, min=round(n / words_over_min), max=n * 3)
+        revised = dict(script, resolutions=[])
+        pick = lambda errs: [e for e in errs if "narration is" in e]  # noqa: E731
+        return pick(M.validate_revision(revised, plan_fixture(), verified, targets, [])), pick(M.validate_script(script, plan_fixture(), verified, targets))
+
+    def test_a_rewrite_may_be_a_little_short_but_not_gutted(self):
+        revision, first_draft = self.length_errors(0.916)   # the real case: 1030 of 1124 words
+        self.assertEqual(revision, [])
+        self.assertTrue(first_draft)                        # the first draft keeps the full minimum
+        self.assertTrue(self.length_errors(0.75)[0])
 
 
 class CheckpointTests(unittest.TestCase):
