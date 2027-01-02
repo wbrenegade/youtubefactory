@@ -4,6 +4,7 @@
 
 !requirements.txt
 !requirements-saas.txt
+!factory.py
 !saas/
 !scripts/
 !profiles/
